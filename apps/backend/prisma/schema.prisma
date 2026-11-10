@@ -1,0 +1,266 @@
+// Prisma Schema para Mecánica Gordillo (Mecanica-Maxi)
+// PostgreSQL en Docker (local) y Railway (producción)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// -------------------------------------------------------------
+// ENUMS DE DOMINIO
+// -------------------------------------------------------------
+
+enum RolUsuario {
+  ADMIN
+  MECANICO
+}
+
+enum TipoVehiculo {
+  AUTO
+  MOTO
+  CAMIONETA
+  UTILITARIO
+}
+
+enum EstadoOrden {
+  EN_TALLER        // Recién ingresado, en boxes
+  COTIZADO         // Presupuesto generado, esperando decisión de cliente
+  APROBADO         // Cliente firmó y aprobó motivos (total o parcial)
+  EN_REPARACION    // Trabajo en curso por los mecánicos
+  LISTO            // Trabajo finalizado, esperando retiro
+  ENTREGADO        // Entregado al cliente con conformidad
+  CANCELADO
+}
+
+enum EstadoMotivo {
+  PENDIENTE
+  APROBADO
+  RECHAZADO
+}
+
+enum TipoItem {
+  MANO_DE_OBRA
+  REPUESTO
+}
+
+enum TipoEvidencia {
+  INGRESO            // Fotos generales al recibir el auto (golpes previos, tablero)
+  DIAGNOSTICO        // Pieza rota detectada en elevador
+  REPUESTO_DANIADO   // Repuesto viejo extraído
+  REPUESTO_NUEVO     // Repuesto nuevo colocado
+  ENTREGA            // Auto terminado listo para entrega
+}
+
+// -------------------------------------------------------------
+// MODELOS DE AUTENTICACIÓN Y USUARIOS
+// -------------------------------------------------------------
+
+model Usuario {
+  id           String      @id @default(uuid())
+  email        String      @unique
+  passwordHash String
+  nombre       String
+  rol          RolUsuario  @default(MECANICO)
+  activo       Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  ordenesAsignadas OrdenServicio[]
+
+  @@map("usuarios")
+}
+
+// -------------------------------------------------------------
+// MODELOS DE CLIENTES Y VEHÍCULOS (Fichero Histórico)
+// -------------------------------------------------------------
+
+model Cliente {
+  id          String   @id @default(uuid())
+  nombre      String
+  telefono    String   // Número para WhatsApp (ej: +5493804XXXXXX)
+  email       String?
+  localidad   String   @default("La Rioja")
+  direccion   String?
+  notas       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  vehiculosHistoricos VehiculoTitular[]
+  ordenes            OrdenServicio[]
+
+  @@index([telefono])
+  @@index([nombre])
+  @@map("clientes")
+}
+
+model Vehiculo {
+  id                  String       @id @default(uuid())
+  patente             String       @unique // Normalizada: ej "AD 482 TL" o "TRAM-123456"
+  sinPatenteEnTramite Boolean      @default(false)
+  marca               String       // ej: Toyota, Ford, Honda
+  modelo              String       // ej: Hilux 2.8, Ranger, Wave 110
+  anio                Int
+  tipo                TipoVehiculo @default(AUTO)
+  combustible         String?      // Nafta, Diésel, GNC
+  vin                 String?      // Número de chasis
+  color               String?
+  kilometrajeActual   Int          @default(0)
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  titulares VehiculoTitular[]
+  ordenes   OrdenServicio[]
+
+  @@index([patente])
+  @@map("vehiculos")
+}
+
+// Tabla intermedia para historial de dueños sin perder historial del vehículo
+model VehiculoTitular {
+  id          String    @id @default(uuid())
+  vehiculoId  String
+  clienteId   String
+  desdeFecha  DateTime  @default(now())
+  hastaFecha  DateTime?
+  esActual    Boolean   @default(true)
+
+  vehiculo Vehiculo @relation(fields: [vehiculoId], references: [id], onDelete: Cascade)
+  cliente  Cliente  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+
+  @@index([vehiculoId, esActual])
+  @@index([clienteId])
+  @@map("vehiculo_titulares")
+}
+
+// -------------------------------------------------------------
+// SECUENCIA DIARIA ATÓMICA DE ÓRDENES (#YYYYMMDDXXXX)
+// -------------------------------------------------------------
+
+model SecuenciaDiariaOrden {
+  id           String   @id @default(uuid())
+  fecha        String   @unique // Formato 'YYYYMMDD' (ej: '20261025')
+  ultimoNumero Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("secuencias_diarias_orden")
+}
+
+// -------------------------------------------------------------
+// ORDEN DE SERVICIO, MOTIVOS Y PRESUPUESTO INTERACTIVO
+// -------------------------------------------------------------
+
+model OrdenServicio {
+  id                     String      @id @default(uuid())
+  codigoOrden            String      @unique // #YYYYMMDDXXXX (ej: #202610250001)
+  vehiculoId             String
+  clienteId              String
+  usuarioId              String?     // Mecánico asignado
+  estado                 EstadoOrden @default(EN_TALLER)
+  kilometrajeIngreso     Int
+  nivelCombustible       String?     // 1/4, 1/2, 3/4, Lleno
+  fechaIngreso           DateTime    @default(now())
+  fechaEstimadaEntrega   DateTime?
+  fechaEntregaReal       DateTime?
+  totalCotizado          Decimal     @default(0) @db.Decimal(12, 2)
+  totalAprobado          Decimal     @default(0) @db.Decimal(12, 2)
+  hashToken              String      @unique // Token único seguro para /orden/:hash
+  observacionesRecepcion String?     @db.Text
+  createdAt              DateTime    @default(now())
+  updatedAt              DateTime    @updatedAt
+
+  vehiculo   Vehiculo        @relation(fields: [vehiculoId], references: [id])
+  cliente    Cliente         @relation(fields: [clienteId], references: [id])
+  mecanico   Usuario?        @relation(fields: [usuarioId], references: [id])
+  motivos    MotivoIngreso[]
+  evidencias EvidenciaFoto[]
+  firma      FirmaCliente?
+
+  @@index([codigoOrden])
+  @@index([hashToken])
+  @@index([estado])
+  @@index([fechaIngreso])
+  @@map("ordenes_servicio")
+}
+
+model MotivoIngreso {
+  id          String       @id @default(uuid())
+  ordenId     String
+  titulo      String       // ej: "Service 10.000 KM", "Frenos Delanteros"
+  diagnostico String       @db.Text
+  estado      EstadoMotivo @default(PENDIENTE)
+  ordenVisual Int          @default(0)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  orden OrdenServicio      @relation(fields: [ordenId], references: [id], onDelete: Cascade)
+  items ItemPresupuesto[]
+
+  @@index([ordenId])
+  @@map("motivos_ingreso")
+}
+
+model ItemPresupuesto {
+  id                  String   @id @default(uuid())
+  motivoId            String
+  tipo                TipoItem @default(REPUESTO)
+  descripcion         String
+  precioUnitario      Decimal  @db.Decimal(12, 2)
+  cantidad            Decimal  @default(1) @db.Decimal(8, 2)
+  descuentoPorcentaje Decimal  @default(0) @db.Decimal(5, 2)
+  baseImponible       Decimal  @db.Decimal(12, 2)
+  impuestoPorcentaje  Decimal  @default(21) @db.Decimal(5, 2)
+  subtotal            Decimal  @db.Decimal(12, 2)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  motivo MotivoIngreso @relation(fields: [motivoId], references: [id], onDelete: Cascade)
+
+  @@index([motivoId])
+  @@map("items_presupuesto")
+}
+
+// -------------------------------------------------------------
+// EVIDENCIAS FOTOGRÁFICAS (Cloudinary)
+// -------------------------------------------------------------
+
+model EvidenciaFoto {
+  id          String        @id @default(uuid())
+  ordenId     String
+  url         String        // Cloudinary secure_url
+  publicId    String?       // Cloudinary public_id
+  tipo        TipoEvidencia @default(INGRESO)
+  descripcion String?
+  pesoBytes   Int?
+  anchoPx     Int?
+  altoPx      Int?
+  createdAt   DateTime      @default(now())
+
+  orden OrdenServicio @relation(fields: [ordenId], references: [id], onDelete: Cascade)
+
+  @@index([ordenId])
+  @@map("evidencias_fotos")
+}
+
+// -------------------------------------------------------------
+// FIRMA DIGITAL TÁCTIL Y AUDITORÍA
+// -------------------------------------------------------------
+
+model FirmaCliente {
+  id                      String   @id @default(uuid())
+  ordenId                 String   @unique
+  firmaUrl                String   // URL de la imagen en Cloudinary
+  fechaHora               DateTime @default(now())
+  ipOrigen                String?
+  userAgent               String?
+  motivosAprobadosSnapshot Json     // Snapshot inmutable JSON de los motivos aprobados
+  createdAt               DateTime @default(now())
+
+  orden OrdenServicio @relation(fields: [ordenId], references: [id], onDelete: Cascade)
+
+  @@map("firmas_clientes")
+}

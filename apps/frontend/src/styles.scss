@@ -1,0 +1,47 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import 'boxicons/css/boxicons.min.css';
+
+/* Reset y optimizaciones táctiles para smartphones */
+html, body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: #F2F3F5;
+  color: #111111;
+  font-family: 'Plus Jakarta Sans', Inter, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Clases auxiliares para Glassmorphism Bento */
+.glass-cockpit {
+  background: rgba(255, 255, 255, 0.80);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.60);
+}
+
+.glass-cockpit-dark {
+  background: rgba(17, 19, 21, 0.85);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(35, 38, 42, 0.80);
+}
+
+/* Scrollbar sutil para listas Bento */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(107, 114, 128, 0.25);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(107, 114, 128, 0.50);
+}

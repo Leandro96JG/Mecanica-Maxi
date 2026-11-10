@@ -1,0 +1,27 @@
+{
+  "name": "mecanica-maxi-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Monorepo para Mecanica-Maxi (Mecánica Gordillo - La Rioja, Argentina)",
+  "scripts": {
+    "dev": "concurrently \"pnpm run dev:backend\" \"pnpm run dev:frontend\"",
+    "dev:backend": "pnpm --filter backend start:dev",
+    "dev:frontend": "pnpm --filter frontend start",
+    "build": "pnpm --filter backend build && pnpm --filter frontend build",
+    "build:backend": "pnpm --filter backend build",
+    "build:frontend": "pnpm --filter frontend build",
+    "test": "pnpm --filter backend test && pnpm --filter frontend test",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f postgres",
+    "prisma:generate": "pnpm --filter backend prisma:generate",
+    "prisma:migrate": "pnpm --filter backend prisma:migrate",
+    "prisma:studio": "pnpm --filter backend prisma:studio"
+  },
+  "devDependencies": {
+    "@esbuild/win32-x64": "0.28.2",
+    "concurrently": "^9.1.2",
+    "esbuild": "0.28.2"
+  },
+  "packageManager": "pnpm@11.9.0"
+}
