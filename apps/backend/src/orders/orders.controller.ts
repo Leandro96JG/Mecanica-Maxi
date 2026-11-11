@@ -7,7 +7,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Public } from '../auth/decorators/public.decorator';
 import { EstadoOrden } from '@prisma/client';
 
-@ApiTags('Órdenes de Servicio y Presupuestos (Tuulapp Engine)')
+@ApiTags('Órdenes de Servicio y Presupuestos')
 @Controller('orders')
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}

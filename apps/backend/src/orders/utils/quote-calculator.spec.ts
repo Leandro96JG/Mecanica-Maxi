@@ -1,9 +1,9 @@
 import { calculateItemFinancials, calculateDualTotals } from './quote-calculator';
 import { TipoItem, EstadoMotivo } from '@prisma/client';
 
-describe('QuoteCalculator - Tuulapp Financial Engine (Impuesto 0% por defecto)', () => {
+describe('QuoteCalculator - Financial Engine (Impuesto 0% por defecto)', () => {
   describe('calculateItemFinancials', () => {
-    it('debe calcular con impuesto 0% por defecto (Base Imponible = Subtotal en Tuulapp)', () => {
+    it('debe calcular con impuesto 0% por defecto (Base Imponible = Subtotal)', () => {
       const item = calculateItemFinancials({
         tipo: TipoItem.REPUESTO,
         descripcion: 'Aceite Sintético 5W30 4L',

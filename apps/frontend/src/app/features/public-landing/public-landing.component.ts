@@ -136,7 +136,7 @@ import { normalizePlateSearch } from '../../core/utils/plate-formatter';
                     <i class="bx bx-barcode-reader text-volt text-sm"></i>
                     <span class="font-bold text-zinc-200 uppercase tracking-widest">TRACKER DE ORDEN EN VIVO</span>
                   </div>
-                  <span class="text-volt font-bold">PROTOCOLO TUULAPP ONLINE</span>
+                  <span class="text-volt font-bold">PRESUPUESTOS ONLINE EN TIEMPO REAL</span>
                 </div>
 
                 <div class="mt-3 flex flex-col sm:flex-row items-center gap-3">
@@ -220,7 +220,7 @@ import { normalizePlateSearch } from '../../core/utils/plate-formatter';
                     <i class="bx bx-camera"></i>
                   </div>
                   <div>
-                    <span class="text-[9px] font-mono uppercase font-bold text-zinc-400 block leading-tight tracking-wider">SISTEMA TUULAPP</span>
+                    <span class="text-[9px] font-mono uppercase font-bold text-zinc-400 block leading-tight tracking-wider">SISTEMA DIGITAL</span>
                     <span class="font-mono text-xs font-bold text-white">EVIDENCIA HD + FIRMA DIGITAL</span>
                   </div>
                   <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
@@ -458,7 +458,7 @@ import { normalizePlateSearch } from '../../core/utils/plate-formatter';
               </h2>
 
               <p class="font-sans text-xs sm:text-sm text-zinc-400 mb-6 leading-relaxed">
-                Olvidate de las sorpresas en la cuenta final. Mecánica Gordillo opera con el motor de presupuestos de Tuulapp: recibís por WhatsApp el desglose exacto de piezas, fotos de las averías y decidís qué autorizar.
+                Olvidate de las sorpresas en la cuenta final. Mecánica Gordillo opera con presupuestos interactivos transparentes: recibís por WhatsApp el desglose exacto de piezas, fotos de las averías y decidís qué autorizar.
               </p>
 
               <a
@@ -747,7 +747,7 @@ import { normalizePlateSearch } from '../../core/utils/plate-formatter';
             <span class="font-mono text-[10px] text-zinc-500">· LA RIOJA, ARGENTINA</span>
           </div>
           <p class="font-mono text-[11px] text-zinc-500">
-            © 2026 Mecánica Gordillo. Sistema PWA con motor Tuulapp. Todos los derechos reservados.
+            © 2026 Mecánica Gordillo. Todos los derechos reservados. Sistema Integral de Taller.
           </p>
         </div>
       </footer>

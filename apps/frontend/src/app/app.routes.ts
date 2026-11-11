@@ -31,7 +31,7 @@ export const routes: Routes = [
       import('./features/admin/admin-shell.component').then(
         (m) => m.AdminShellComponent
       ),
-    title: 'Bento Cockpit · Dashboard de Taller',
+    title: 'Panel de Taller · Mecánica Gordillo',
   },
   {
     path: '**',

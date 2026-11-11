@@ -33,7 +33,7 @@ export interface MotivoWithItems {
  */
 export function calculateItemFinancials(item: RawItemInput): CalculatedItem {
   const desc = item.descuentoPorcentaje ?? 0;
-  const imp = item.impuestoPorcentaje ?? 0; // Default 0% (Base Imponible = Total en Tuulapp local)
+  const imp = item.impuestoPorcentaje ?? 0; // Default 0% (Base Imponible = Subtotal)
   const cant = item.cantidad > 0 ? item.cantidad : 1;
 
   // Base imponible con descuento aplicado: (P * Q) * (1 - Desc/100)

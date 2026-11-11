@@ -409,7 +409,7 @@ interface MotivoForm {
               <div class="p-4 rounded-2xl bg-carbon text-white flex items-center justify-between">
                 <div>
                   <span class="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block">Total Cotizado Estimado</span>
-                  <span class="text-xs text-zinc-400 font-sans">Impuesto 0% por defecto (Estilo Tuulapp)</span>
+                  <span class="text-xs text-zinc-400 font-sans">Impuesto 0% por defecto (Presupuesto directo)</span>
                 </div>
                 <div class="font-mono text-xl sm:text-2xl font-bold text-volt">
                   \${{ totalCotizadoEstimado() | number:'1.0-0' }} ARS

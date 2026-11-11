@@ -131,7 +131,7 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
             </div>
           }
 
-          <!-- 4. Desglose Interactivo de Motivos de Ingreso (Estilo Tuulapp) -->
+          <!-- 4. Desglose Interactivo de Motivos de Ingreso -->
           <div class="rounded-3xl bg-white p-5 sm:p-6 border border-border-subtle shadow-sm mb-6">
             <div class="flex items-center justify-between pb-4 border-b border-border-subtle">
               <div>
@@ -222,7 +222,7 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
             </div>
           </div>
 
-          <!-- 5. Tarjeta Resumen Financiero Dual (Tuulapp Bar) -->
+          <!-- 5. Tarjeta Resumen Financiero Dual -->
           <div class="rounded-3xl bg-carbon text-white p-6 shadow-xl mb-6 border border-zinc-800 tech-bracket">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 items-center">
               <div>

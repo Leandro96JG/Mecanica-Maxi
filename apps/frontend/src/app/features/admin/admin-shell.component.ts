@@ -33,13 +33,13 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
             <div>
               <div class="flex items-center gap-2">
                 <span class="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-carbon leading-none">
-                  BENTO <span class="text-volt bg-carbon px-1.5 py-0.5 rounded text-xs font-tech">COCKPIT</span>
+                  MECÁNICA <span class="text-volt bg-carbon px-1.5 py-0.5 rounded text-xs font-tech">GORDILLO</span>
                 </span>
-                <span class="hidden sm:inline-block px-1.5 py-0.2 rounded bg-zinc-100 font-mono text-[9px] text-zinc-500 font-bold border border-zinc-200">
-                  v2.6
+                <span class="hidden sm:inline-block px-2 py-0.5 rounded bg-zinc-100 font-mono text-[9px] text-zinc-600 font-bold border border-zinc-200">
+                  PANEL TALLER
                 </span>
               </div>
-              <span class="font-mono text-[10px] text-muted block mt-0.5">Mecánica Gordillo · La Rioja Capital</span>
+              <span class="font-mono text-[10px] text-muted block mt-0.5">Gestión Operativa · La Rioja Capital</span>
             </div>
           </div>
 
@@ -138,7 +138,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
             <button
               type="button"
               (click)="activeTab.set('ordenes')"
-              [title]="'Cockpit de Órdenes'"
+              [title]="'Órdenes de Trabajo'"
               class="h-10 w-10 rounded-full flex items-center justify-center transition-all duration-200 active:scale-95"
               [class.bg-carbon]="activeTab() === 'ordenes'"
               [class.text-white]="activeTab() === 'ordenes'"
@@ -833,7 +833,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                     TELEMETRÍA Y CONTROL DE GESTIÓN MENSUAL
                   </h2>
                   <p class="text-xs text-muted font-sans mt-0.5">
-                    Facturación, balance Tuulapp y rendimiento operativo del taller de Maxi.
+                    Facturación, presupuestos aprobados y rendimiento operativo del taller de Maxi.
                   </p>
                 </div>
 
