@@ -8,21 +8,27 @@
    VARIABLES SEMÁNTICAS DUAL THEME (LIGHT / DARK GORDILLO)
    ============================================================== */
 :root {
-  --bg-canvas: #F4F5F7;
+  --bg-canvas: #F3F4F6;
   --bg-surface: #FFFFFF;
   --bg-card: #FFFFFF;
+  --bg-elevated: #F9FAFB;
   --text-primary: #111315;
+  --text-secondary: #374151;
   --text-muted: #6B7280;
   --border-subtle: #E2E4E8;
+  --stage-gradient: linear-gradient(145deg, #E5E7EB 0%, #F3F4F6 55%, #D1D5DB 100%);
 }
 
 html.dark {
-  --bg-canvas: #0A0B0D;
-  --bg-surface: #121417;
-  --bg-card: #16191E;
+  --bg-canvas: #090A0C;
+  --bg-surface: #111317;
+  --bg-card: #161920;
+  --bg-elevated: #1E222B;
   --text-primary: #F9FAFB;
+  --text-secondary: #D1D5DB;
   --text-muted: #9CA3AF;
-  --border-subtle: #242830;
+  --border-subtle: #252932;
+  --stage-gradient: linear-gradient(145deg, #1A1D24 0%, #111318 55%, #0B0C0E 100%);
 }
 
 html {
@@ -83,14 +89,17 @@ html.dark .bg-tech-grid {
   background: rgba(255, 255, 255, 0.75);
   border: 1px solid rgba(255, 255, 255, 0.85);
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
-  color: #111315;
+  color: var(--text-primary);
+  * {
+    color: inherit;
+  }
 }
 
 html.dark .glass-pill {
-  background: rgba(22, 25, 30, 0.78);
+  background: rgba(22, 25, 32, 0.82);
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
-  color: #F9FAFB;
+  color: var(--text-primary);
 }
 
 .glass-pill-dark {

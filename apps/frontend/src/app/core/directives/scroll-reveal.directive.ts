@@ -1,0 +1,90 @@
+import {
+  Directive,
+  ElementRef,
+  OnInit,
+  DestroyRef,
+  inject,
+  input,
+  Renderer2,
+} from '@angular/core';
+
+export type ScrollRevealStyle = 'fade-up' | 'fade-left' | 'fade-right' | 'zoom';
+
+@Directive({
+  selector: '[appScrollReveal]',
+  standalone: true,
+})
+export class ScrollRevealDirective implements OnInit {
+  private readonly el = inject(ElementRef);
+  private readonly renderer = inject(Renderer2);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly delay = input<number>(0);
+  readonly revealStyle = input<ScrollRevealStyle>('fade-up');
+
+  private observer: IntersectionObserver | null = null;
+
+  ngOnInit(): void {
+    if (typeof window === 'undefined' || !('IntersectionObserver' in window)) {
+      return; // Fallback SSR / entornos sin soporte
+    }
+
+    const nativeEl = this.el.nativeElement as HTMLElement;
+
+    // Estado inicial oculto y desplazado
+    this.renderer.setStyle(nativeEl, 'opacity', '0');
+    this.renderer.setStyle(
+      nativeEl,
+      'transition',
+      `opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1)`
+    );
+    this.renderer.setStyle(
+      nativeEl,
+      'transition-delay',
+      `${this.delay()}ms`
+    );
+    this.renderer.setStyle(nativeEl, 'will-change', 'opacity, transform');
+
+    this.applyInitialTransform(nativeEl);
+
+    this.observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            this.renderer.setStyle(nativeEl, 'opacity', '1');
+            this.renderer.setStyle(nativeEl, 'transform', 'translate3d(0, 0, 0) scale(1)');
+            this.observer?.unobserve(nativeEl);
+          }
+        }
+      },
+      {
+        threshold: 0.12,
+        rootMargin: '0px 0px -40px 0px',
+      }
+    );
+
+    this.observer.observe(nativeEl);
+
+    this.destroyRef.onDestroy(() => {
+      this.observer?.disconnect();
+    });
+  }
+
+  private applyInitialTransform(el: HTMLElement): void {
+    switch (this.revealStyle()) {
+      case 'fade-left':
+        this.renderer.setStyle(el, 'transform', 'translate3d(-32px, 0, 0)');
+        break;
+      case 'fade-right':
+        this.renderer.setStyle(el, 'transform', 'translate3d(32px, 0, 0)');
+        break;
+      case 'zoom':
+        this.renderer.setStyle(el, 'transform', 'scale(0.92)');
+        break;
+      case 'fade-up':
+      default:
+        this.renderer.setStyle(el, 'transform', 'translate3d(0, 32px, 0)');
+        break;
+    }
+  }
+}

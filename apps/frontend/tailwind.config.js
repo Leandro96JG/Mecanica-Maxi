@@ -10,6 +10,7 @@ module.exports = {
         canvas: 'var(--bg-canvas, #0A0B0D)',      // Fondo general (negro en dark / gris en light)
         surface: 'var(--bg-surface, #121417)',    // Superficie de tarjetas
         card: 'var(--bg-card, #16191E)',          // Tarjetas Bento interiores
+        elevated: 'var(--bg-elevated, #1E222B)',  // Elementos elevados / inputs
         carbon: '#111315',                        // Negro carbón profundo
         'carbon-card': '#181A1D',                 // Negro carbón secundario
         // Token volt mapeado a Rojo Competición (#EF1A2D) para compatibilidad total con clases existentes
@@ -30,10 +31,11 @@ module.exports = {
           dark: '#242830',
         },
         primary: 'var(--text-primary, #F9FAFB)',
+        secondary: 'var(--text-secondary, #D1D5DB)',
         muted: 'var(--text-muted, #9CA3AF)',
       },
       backgroundImage: {
-        'vehicle-stage': 'linear-gradient(145deg, #1A1D24 0%, #121417 55%, #0D0F12 100%)',
+        'vehicle-stage': 'var(--stage-gradient)',
         'carbon-gradient': 'linear-gradient(180deg, #181A1D 0%, #111315 100%)',
       },
       borderRadius: {
