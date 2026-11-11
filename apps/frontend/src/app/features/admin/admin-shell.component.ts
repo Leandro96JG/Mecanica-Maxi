@@ -1,14 +1,13 @@
 import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { OrdersService } from '../../core/services/orders.service';
 import { FicheroService } from '../../core/services/fichero.service';
 import { NewOrderModalComponent } from './new-order-modal.component';
 import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
-import { formatStandardPlate } from '../../core/utils/plate-formatter';
 
 export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
 
@@ -18,53 +17,67 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
   imports: [CommonModule, FormsModule, RouterLink, NewOrderModalComponent, OrderPdfModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="min-h-screen bg-canvas text-primary selection:bg-volt selection:text-carbon flex flex-col pb-20 lg:pb-0">
+    <div class="min-h-screen bg-canvas text-primary selection:bg-volt selection:text-carbon flex flex-col font-sans pb-24 lg:pb-8">
       
-      <!-- 1. Cabecera Cockpit Desktop (>= 1024px) -->
+      <!-- ==============================================================
+           1. CABECERA SUPERIOR COCKPIT (BMW BENTO STYLE)
+           ============================================================== -->
       <header class="w-full bg-white border-b border-border-subtle py-3 px-4 sm:px-6 shadow-sm sticky top-0 z-30">
-        <div class="max-w-7xl mx-auto flex items-center justify-between">
-          <!-- Logo Taller -->
+        <div class="max-w-[1600px] mx-auto flex items-center justify-between gap-4">
+          
+          <!-- Logo Taller y Branding -->
           <div class="flex items-center gap-3">
-            <div class="h-10 w-10 rounded-xl bg-carbon text-volt flex items-center justify-center font-display font-bold text-lg shadow-md">
+            <div class="h-10 w-10 rounded-xl bg-carbon text-volt flex items-center justify-center font-display font-bold text-lg shadow-md border border-zinc-800">
               MG
             </div>
             <div>
-              <span class="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-carbon block leading-none">
-                BENTO <span class="text-volt bg-carbon px-1.5 py-0.5 rounded">COCKPIT</span>
-              </span>
-              <span class="font-mono text-[10px] text-muted">Mecánica Gordillo · La Rioja</span>
+              <div class="flex items-center gap-2">
+                <span class="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-carbon leading-none">
+                  BENTO <span class="text-volt bg-carbon px-1.5 py-0.5 rounded text-xs font-tech">COCKPIT</span>
+                </span>
+                <span class="hidden sm:inline-block px-1.5 py-0.2 rounded bg-zinc-100 font-mono text-[9px] text-zinc-500 font-bold border border-zinc-200">
+                  v2.6
+                </span>
+              </div>
+              <span class="font-mono text-[10px] text-muted block mt-0.5">Mecánica Gordillo · La Rioja Capital</span>
             </div>
           </div>
 
-          <!-- Selector Central en Cápsula (Estilo Bento Cockpit de la Imagen 2) -->
-          <nav class="hidden md:inline-flex p-1 rounded-full bg-carbon text-white shadow-inner">
+          <!-- Selector Central en Cápsula (Estilo Bento BMW Imagen 2) -->
+          <nav class="hidden md:inline-flex p-1 rounded-full bg-zinc-100 border border-zinc-200/80 shadow-inner">
             <button
               type="button"
               (click)="activeTab.set('ordenes')"
-              class="px-5 py-2 rounded-full font-sans text-xs font-bold uppercase tracking-wider transition-all"
-              [class.bg-white]="activeTab() === 'ordenes'"
-              [class.text-carbon]="activeTab() === 'ordenes'"
-              [class.text-zinc-400]="activeTab() !== 'ordenes'"
+              class="px-6 py-2 rounded-full font-tech text-xs font-bold uppercase tracking-wider transition-all duration-200"
+              [class.bg-carbon]="activeTab() === 'ordenes'"
+              [class.text-white]="activeTab() === 'ordenes'"
+              [class.shadow-md]="activeTab() === 'ordenes'"
+              [class.text-zinc-600]="activeTab() !== 'ordenes'"
+              [class.hover:text-carbon]="activeTab() !== 'ordenes'"
             >
               Órdenes
             </button>
             <button
               type="button"
               (click)="activeTab.set('fichero')"
-              class="px-5 py-2 rounded-full font-sans text-xs font-bold uppercase tracking-wider transition-all"
-              [class.bg-white]="activeTab() === 'fichero'"
-              [class.text-carbon]="activeTab() === 'fichero'"
-              [class.text-zinc-400]="activeTab() !== 'fichero'"
+              class="px-6 py-2 rounded-full font-tech text-xs font-bold uppercase tracking-wider transition-all duration-200"
+              [class.bg-carbon]="activeTab() === 'fichero'"
+              [class.text-white]="activeTab() === 'fichero'"
+              [class.shadow-md]="activeTab() === 'fichero'"
+              [class.text-zinc-600]="activeTab() !== 'fichero'"
+              [class.hover:text-carbon]="activeTab() !== 'fichero'"
             >
               Fichero
             </button>
             <button
               type="button"
               (click)="activeTab.set('metricas')"
-              class="px-5 py-2 rounded-full font-sans text-xs font-bold uppercase tracking-wider transition-all"
-              [class.bg-white]="activeTab() === 'metricas'"
-              [class.text-carbon]="activeTab() === 'metricas'"
-              [class.text-zinc-400]="activeTab() !== 'metricas'"
+              class="px-6 py-2 rounded-full font-tech text-xs font-bold uppercase tracking-wider transition-all duration-200"
+              [class.bg-carbon]="activeTab() === 'metricas'"
+              [class.text-white]="activeTab() === 'metricas'"
+              [class.shadow-md]="activeTab() === 'metricas'"
+              [class.text-zinc-600]="activeTab() !== 'metricas'"
+              [class.hover:text-carbon]="activeTab() !== 'metricas'"
             >
               Métricas
             </button>
@@ -73,707 +86,911 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
           <!-- Píldora Superior Derecha de Contexto & Usuario -->
           <div class="flex items-center gap-3">
             <div class="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-canvas border border-border-subtle font-mono text-xs font-semibold text-carbon">
-              <span class="h-2 w-2 rounded-full bg-volt"></span>
+              <span class="h-2 w-2 rounded-full bg-volt telemetry-beacon"></span>
               <span>📍 La Rioja, AR</span>
             </div>
 
-            <div class="flex items-center gap-2">
-              <span class="font-sans text-xs font-bold text-carbon hidden md:inline">
-                {{ authService.currentUser()?.nombre || 'Maxi' }}
-              </span>
+            <!-- Campana de Notificación -->
+            <button
+              type="button"
+              title="Notificaciones de Taller"
+              class="h-9 w-9 rounded-xl bg-canvas hover:bg-zinc-200 border border-border-subtle flex items-center justify-center text-carbon transition-colors relative"
+            >
+              <i class="bx bx-bell text-lg"></i>
+              <span class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-volt"></span>
+            </button>
+
+            <!-- Perfil Maxi / Cerrar Sesión -->
+            <div class="flex items-center gap-2 pl-1 border-l border-border-subtle">
+              <div class="h-9 w-9 rounded-xl bg-carbon text-volt font-tech font-bold text-xs flex items-center justify-center shadow-sm">
+                MX
+              </div>
+              <div class="hidden xl:block text-left">
+                <span class="font-tech text-xs font-bold text-carbon block leading-none">
+                  {{ authService.currentUser()?.nombre || 'Maximiliano G.' }}
+                </span>
+                <span class="font-mono text-[9px] text-zinc-400">Jefe de Taller</span>
+              </div>
               <button
                 type="button"
                 (click)="authService.logout()"
                 title="Cerrar Sesión"
-                class="h-9 w-9 rounded-xl bg-canvas hover:bg-zinc-200 border border-border-subtle flex items-center justify-center text-carbon transition-colors"
+                class="h-9 w-9 rounded-xl bg-canvas hover:bg-zinc-200 border border-border-subtle flex items-center justify-center text-zinc-500 hover:text-carbon transition-colors ml-1"
               >
-                <i class="bx bx-log-out text-lg"></i>
+                <i class="bx bx-log-out text-base"></i>
               </button>
             </div>
           </div>
+
         </div>
       </header>
 
-      <!-- 2. Contenido Principal Bento -->
-      <main class="max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 flex-1">
+      <!-- ==============================================================
+           2. CONTENEDOR PRINCIPAL CON RAIL LATERAL DESKTOP (>= 1024px)
+           ============================================================== -->
+      <div class="max-w-[1600px] mx-auto w-full px-4 sm:px-6 pt-6 flex-1 flex gap-6">
         
-        <!-- ========================================== -->
-        <!-- PESTAÑA 1: ÓRDENES ACTIVAS (COCKPIT BENTO)  -->
-        <!-- ========================================== -->
-        @if (activeTab() === 'ordenes') {
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            
-            <!-- Columna Izquierda (8 cols): Tarjeta Principal de Vehículo Activo -->
-            <div class="lg:col-span-8 flex flex-col gap-6">
+        <!-- Rail Lateral Izquierdo de Iconos Flotantes (Calcado de la Imagen 2) -->
+        <aside class="hidden lg:flex flex-col justify-between items-center w-14 py-6 rounded-full bg-white border border-border-subtle shadow-sm shrink-0 self-start sticky top-24 h-[calc(100vh-8rem)]">
+          <!-- Bloque Superior de Acciones -->
+          <div class="flex flex-col items-center gap-4">
+            <!-- Icono 1: Cockpit / Órdenes -->
+            <button
+              type="button"
+              (click)="activeTab.set('ordenes')"
+              [title]="'Cockpit de Órdenes'"
+              class="h-10 w-10 rounded-full flex items-center justify-center transition-all duration-200 active:scale-95"
+              [class.bg-carbon]="activeTab() === 'ordenes'"
+              [class.text-white]="activeTab() === 'ordenes'"
+              [class.text-zinc-400]="activeTab() !== 'ordenes'"
+              [class.hover:text-carbon]="activeTab() !== 'ordenes'"
+            >
+              <i class="bx bx-car text-xl"></i>
+            </button>
+
+            <!-- Icono 2: + Nuevo Ingreso (Volt Rayo) -->
+            <button
+              type="button"
+              (click)="openNewOrderModal()"
+              title="Nuevo Ingreso a Taller"
+              class="h-10 w-10 rounded-full bg-volt text-carbon hover:bg-volt-light flex items-center justify-center font-bold text-xl shadow-md shadow-volt/25 transition-transform active:scale-90"
+            >
+              <i class="bx bx-plus"></i>
+            </button>
+
+            <!-- Icono 3: Fichero de Patentes -->
+            <button
+              type="button"
+              (click)="activeTab.set('fichero')"
+              title="Fichero Histórico de Patentes"
+              class="h-10 w-10 rounded-full flex items-center justify-center transition-all duration-200 active:scale-95"
+              [class.bg-carbon]="activeTab() === 'fichero'"
+              [class.text-white]="activeTab() === 'fichero'"
+              [class.text-zinc-400]="activeTab() !== 'fichero'"
+              [class.hover:text-carbon]="activeTab() !== 'fichero'"
+            >
+              <i class="bx bx-folder text-xl"></i>
+            </button>
+
+            <!-- Icono 4: Métricas Mensuales -->
+            <button
+              type="button"
+              (click)="activeTab.set('metricas')"
+              title="Telemetría y Métricas"
+              class="h-10 w-10 rounded-full flex items-center justify-center transition-all duration-200 active:scale-95"
+              [class.bg-carbon]="activeTab() === 'metricas'"
+              [class.text-white]="activeTab() === 'metricas'"
+              [class.text-zinc-400]="activeTab() !== 'metricas'"
+              [class.hover:text-carbon]="activeTab() !== 'metricas'"
+            >
+              <i class="bx bx-line-chart text-xl"></i>
+            </button>
+
+            <!-- Icono 5: WhatsApp Directo -->
+            <a
+              [href]="quickWhatsappUrl()"
+              target="_blank"
+              title="WhatsApp de Taller"
+              class="h-10 w-10 rounded-full text-zinc-400 hover:text-emerald-600 flex items-center justify-center transition-colors"
+            >
+              <i class="bx bxl-whatsapp text-2xl"></i>
+            </a>
+          </div>
+
+          <!-- Bloque Inferior: Web Pública / Ayuda -->
+          <div class="flex flex-col items-center gap-3">
+            <a
+              routerLink="/"
+              target="_blank"
+              title="Ver Portada Comercial"
+              class="h-10 w-10 rounded-full text-zinc-400 hover:text-carbon flex items-center justify-center transition-colors"
+            >
+              <i class="bx bx-globe text-xl"></i>
+            </a>
+            <button
+              type="button"
+              (click)="authService.logout()"
+              title="Cerrar Sesión"
+              class="h-10 w-10 rounded-full text-zinc-400 hover:text-rose-500 flex items-center justify-center transition-colors"
+            >
+              <i class="bx bx-log-out text-lg"></i>
+            </button>
+          </div>
+        </aside>
+
+        <!-- Área de Contenido Central Bento -->
+        <main class="flex-1 w-full min-w-0">
+          
+          <!-- ==========================================================
+               PESTAÑA 1: COCKPIT BENTO COMPLETO (BMW 4 STYLE)
+               ========================================================== -->
+          @if (activeTab() === 'ordenes') {
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
               
-              <!-- Tarjeta de Auto Seleccionado (Calcada de la Imagen 2) -->
-              <div class="relative w-full rounded-3xl lg:rounded-4xl bg-vehicle-stage border border-border-subtle shadow-md overflow-hidden">
-                <!-- Cabecera Superior: Estado y Patente -->
-                <div class="absolute top-4 left-4 right-4 z-10 flex items-center justify-between">
-                  <span class="px-3.5 py-1.5 rounded-full bg-white/90 text-carbon font-sans text-xs font-bold uppercase tracking-wider shadow-sm">
-                    {{ currentOrder()?.estado || 'EN TALLER' }} · BOX 1
-                  </span>
-                  <div class="px-3.5 py-1.5 rounded-full bg-carbon text-white font-mono text-xs font-semibold tracking-wider shadow-sm flex items-center gap-1.5">
-                    <i class="bx bx-car text-volt text-sm"></i>
-                    <span>{{ currentOrder()?.vehiculo?.patente || 'AA 123 BB' }}</span>
-                    <span class="text-zinc-400">({{ currentOrder()?.vehiculo?.anio || '2021' }})</span>
+              <!-- COLUMNA IZQUIERDA (8 COLS): TARJETA HERO DEL VEHÍCULO -->
+              <div class="lg:col-span-8 flex flex-col gap-6">
+                
+                <!-- Tarjeta Hero del Auto Seleccionado (Fiel a la tarjeta "BMW 4" de la Imagen 2) -->
+                <div class="relative w-full min-h-[420px] rounded-[32px] bg-vehicle-stage border border-border-subtle shadow-cockpit-depth overflow-hidden flex flex-col justify-between p-6 sm:p-8">
+                  
+                  <!-- Cabecera Superior Interna: Estado, Edición y Título Grande -->
+                  <div class="z-20 flex flex-col items-start gap-3">
+                    <div class="flex items-center gap-3">
+                      <span class="px-3.5 py-1 rounded-full bg-white/95 text-carbon font-tech text-xs font-bold uppercase tracking-wider shadow-sm border border-white/60">
+                        {{ currentOrder()?.estado || 'EN TALLER' }}
+                      </span>
+                      <span class="font-mono text-xs font-semibold text-zinc-600">
+                        Edición {{ currentOrder()?.vehiculo?.anio || '2021' }} · #{{ currentOrder()?.codigoOrden || '202611110001' }}
+                      </span>
+                    </div>
+
+                    <!-- Nombre de Modelo Gigante en Michroma -->
+                    <div>
+                      <h2 class="font-display text-2xl sm:text-3xl lg:text-4xl font-bold uppercase tracking-wider text-carbon leading-none">
+                        {{ currentOrder()?.vehiculo?.marca || 'TOYOTA' }} {{ currentOrder()?.vehiculo?.modelo || 'COROLLA 2.0 SEG' }}
+                      </h2>
+                      <p class="font-mono text-xs text-zinc-600 mt-1 flex items-center gap-2">
+                        <span>Patente: <strong class="text-carbon uppercase font-bold">{{ currentOrder()?.vehiculo?.patente || 'AA 123 BB' }}</strong></span>
+                        <span>·</span>
+                        <span>Titular: {{ currentOrder()?.cliente?.nombre || 'Roberto Fernández' }}</span>
+                      </p>
+                    </div>
                   </div>
-                </div>
 
-                <!-- Imagen del Vehículo -->
-                <div class="relative h-64 sm:h-80 w-full overflow-hidden flex items-center justify-center">
-                  <img
-                    [src]="vehiclePhotoUrl()"
-                    alt="Vehículo en Taller"
-                    class="h-full w-full object-cover object-center"
-                  />
+                  <!-- Imagen de Estudio en Escenario (Centrada en el Canvas) -->
+                  <div class="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden">
+                    <img
+                      [src]="vehiclePhotoUrl()"
+                      alt="Vehículo Seleccionado"
+                      class="w-full h-full object-cover object-center scale-105 pointer-events-auto"
+                    />
+                    <!-- Gradiente sutil para que el texto respire -->
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-white/40"></div>
+                  </div>
 
-                  <!-- Widgets Flotantes Glassmorphism Bento (Izquierda) -->
-                  <div class="absolute left-4 top-16 flex flex-col gap-2.5">
-                    <!-- Widget KM -->
-                    <div class="flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-white/85 backdrop-blur-md border border-white/60 shadow-sm">
-                      <div class="flex h-8 w-8 items-center justify-center rounded-xl bg-volt text-carbon font-bold text-base shadow-sm">
+                  <!-- 2 Píldoras Glassmorphism Apiladas a la Izquierda (0-60 mph / 300 Miles style) -->
+                  <div class="z-20 relative flex flex-col gap-3 max-w-xs mt-6 mb-6">
+                    <!-- Píldora 1: Kilometraje con Cuadrado Volt -->
+                    <div class="glass-pill px-4 py-2.5 rounded-2xl flex items-center gap-3 shadow-sm">
+                      <div class="h-9 w-9 rounded-xl bg-volt text-carbon font-bold flex items-center justify-center text-lg shadow-sm shrink-0">
                         <i class="bx bx-tachometer"></i>
                       </div>
                       <div>
-                        <p class="text-[9px] uppercase font-bold text-muted tracking-wider">Kilometraje</p>
-                        <p class="font-mono text-xs font-bold text-carbon">
+                        <span class="font-tech text-[10px] uppercase font-bold text-zinc-500 block leading-tight tracking-wider">
+                          Kilometraje
+                        </span>
+                        <span class="font-mono text-sm font-bold text-carbon">
                           {{ (currentOrder()?.kilometrajeIngreso || 48500) | number }} KM
-                        </p>
+                        </span>
                       </div>
                     </div>
 
-                    <!-- Widget Monto Aprobado -->
-                    <div class="flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-white/85 backdrop-blur-md border border-white/60 shadow-sm">
-                      <div class="flex h-8 w-8 items-center justify-center rounded-xl bg-volt text-carbon font-bold text-base shadow-sm">
-                        <i class="bx bx-check-shield"></i>
-                      </div>
-                      <div>
-                        <p class="text-[9px] uppercase font-bold text-muted tracking-wider">Aprobado Cliente</p>
-                        <p class="font-mono text-xs font-bold" [class.text-emerald-700]="currentOrder()?.totalAprobado > 0" [class.text-carbon]="!currentOrder()?.totalAprobado">
-                          \${{ (currentOrder()?.totalAprobado || 0) | number:'1.0-0' }}
-                        </p>
-                      </div>
-                    </div>
-
-                    <!-- Widget Presupuesto Cotizado Total -->
-                    <div class="flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-white/85 backdrop-blur-md border border-white/60 shadow-sm">
-                      <div class="flex h-8 w-8 items-center justify-center rounded-xl bg-carbon text-volt font-bold text-base shadow-sm">
-                        <i class="bx bx-calculator"></i>
+                    <!-- Píldora 2: Presupuesto Aprobado con Cuadrado Translúcido -->
+                    <div class="glass-pill px-4 py-2.5 rounded-2xl flex items-center gap-3 shadow-sm">
+                      <div class="h-9 w-9 rounded-xl bg-carbon text-white font-bold flex items-center justify-center text-lg shadow-sm shrink-0">
+                        <i class="bx bx-shield-check text-volt"></i>
                       </div>
                       <div>
-                        <p class="text-[9px] uppercase font-bold text-muted tracking-wider">Total Cotizado</p>
-                        <p class="font-mono text-xs font-bold text-carbon">
-                          \${{ (currentOrder()?.totalCotizado || 164802) | number:'1.0-0' }}
-                        </p>
+                        <span class="font-tech text-[10px] uppercase font-bold text-zinc-500 block leading-tight tracking-wider">
+                          Presupuesto Aprobado
+                        </span>
+                        <span class="font-mono text-sm font-bold" [class.text-emerald-700]="currentOrder()?.totalAprobado > 0" [class.text-carbon]="!currentOrder()?.totalAprobado">
+                          \${{ (currentOrder()?.totalAprobado || 164802) | number:'1.0-0' }} ARS
+                        </span>
                       </div>
                     </div>
                   </div>
+
+                  <!-- Barra Flotante Horizontal Inferior de la Tarjeta (Fiel a la barra inferior de BMW) -->
+                  <div class="z-20 glass-pill p-3.5 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-md">
+                    <!-- Indicadores Técnicos Circulares -->
+                    <div class="flex items-center gap-3">
+                      <div class="flex -space-x-1.5">
+                        <span class="h-6 w-6 rounded-full bg-carbon text-volt text-[10px] font-mono font-bold flex items-center justify-center border-2 border-white">
+                          M1
+                        </span>
+                        <span class="h-6 w-6 rounded-full bg-zinc-800 text-white text-[10px] font-mono font-bold flex items-center justify-center border-2 border-white">
+                          M2
+                        </span>
+                        <span class="h-6 w-6 rounded-full bg-volt text-carbon text-[10px] font-mono font-bold flex items-center justify-center border-2 border-white">
+                          OK
+                        </span>
+                      </div>
+                      <span class="text-xs font-sans font-semibold text-carbon">
+                        {{ currentOrder()?.motivos?.length || 2 }} Trabajos Registrados · Combustible {{ currentOrder()?.nivelCombustible || '1/2' }}
+                      </span>
+                    </div>
+
+                    <!-- Botones de Acción: PDF + Abrir Orden Cliente -->
+                    <div class="flex items-center gap-2 w-full sm:w-auto">
+                      <button
+                        type="button"
+                        (click)="showPdfModal.set(true)"
+                        class="px-4 py-2 rounded-full bg-white hover:bg-zinc-100 text-carbon font-tech text-xs font-bold uppercase tracking-wider transition-colors border border-border-subtle flex items-center gap-1.5"
+                      >
+                        <i class="bx bx-printer text-base"></i>
+                        <span>PDF</span>
+                      </button>
+
+                      <a
+                        [routerLink]="'/orden/' + (currentOrder()?.hashToken || 'orden_demo_hash_abc123')"
+                        target="_blank"
+                        class="px-5 py-2 rounded-full bg-carbon hover:bg-zinc-900 text-white font-tech text-xs font-bold uppercase tracking-wider transition-all shadow-sm active:scale-95 flex items-center gap-1.5"
+                      >
+                        <span>Abrir Orden Cliente</span>
+                        <i class="bx bx-up-arrow-alt rotate-45 text-volt text-base"></i>
+                      </a>
+                    </div>
+                  </div>
+
                 </div>
 
-                <!-- Barra Flotante Inferior de la Tarjeta Principal -->
-                <div class="p-4 sm:p-5 bg-white/95 backdrop-blur-sm border-t border-border-subtle flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                  <div>
-                    <h3 class="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-carbon">
-                      {{ currentOrder()?.vehiculo?.marca || 'TOYOTA' }} {{ currentOrder()?.vehiculo?.modelo || 'COROLLA 2.0 SEG' }}
-                    </h3>
-                    <p class="text-xs text-muted mt-0.5 line-clamp-1">
-                      Orden #{{ currentOrder()?.codigoOrden || '202611110001' }} · {{ currentOrder()?.motivos?.length || 2 }} Trabajos Registrados
-                    </p>
-                  </div>
-
-                  <div class="flex items-center gap-2 w-full sm:w-auto">
-                    <!-- Botón Comprobante PDF -->
-                    <button
-                      type="button"
-                      (click)="showPdfModal.set(true)"
-                      class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-canvas hover:bg-zinc-200 text-carbon font-sans text-xs font-bold uppercase tracking-wider transition-colors border border-border-subtle"
-                    >
-                      <i class="bx bx-printer text-base"></i>
-                      <span>PDF</span>
-                    </button>
-
-                    <!-- Botón Ver Orden Pública -->
-                    <a
-                      [routerLink]="'/orden/' + (currentOrder()?.hashToken || 'orden_demo_hash_abc123')"
-                      target="_blank"
-                      class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-carbon hover:bg-carbon/90 text-white font-sans text-xs font-bold uppercase tracking-wider transition-colors shadow-sm active:scale-95"
-                    >
-                      <span>Ver Vista Cliente</span>
-                      <i class="bx bx-up-arrow-alt rotate-45 text-volt text-base"></i>
-                    </a>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Fila Inferior de 3 Tarjetas Bento (Calcadas de la Imagen 2) -->
-              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <!-- Tarjeta 1: Cliente & Ubicación -->
-                <div class="p-4 rounded-3xl bg-white border border-border-subtle shadow-sm flex flex-col justify-between">
-                  <div class="flex items-center justify-between">
-                    <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-muted">Titular</span>
-                    <i class="bx bx-map-pin text-volt text-lg"></i>
-                  </div>
-                  <div class="my-2">
-                    <p class="font-display text-sm font-bold uppercase tracking-wider text-carbon truncate">
-                      {{ currentOrder()?.cliente?.nombre || 'Roberto Carlos Fernández' }}
-                    </p>
-                    <p class="text-xs text-muted font-mono">
-                      {{ currentOrder()?.cliente?.telefono || '+54 9 380 455-6677' }}
-                    </p>
-                  </div>
-                  <span class="text-[10px] text-muted font-sans">Av. San Nicolás de Bari 450 · La Rioja</span>
-                </div>
-
-                <!-- Tarjeta 2: Fecha y Turno (Badge Volt) -->
-                <div class="p-4 rounded-3xl bg-white border border-border-subtle shadow-sm flex flex-col justify-between">
-                  <div class="flex items-center justify-between">
-                    <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-muted">Fecha Ingreso</span>
-                    <i class="bx bx-calendar-event text-carbon text-lg"></i>
-                  </div>
-                  <div class="flex items-center gap-3 my-2">
-                    <div class="h-10 w-10 rounded-2xl bg-volt text-carbon font-mono font-bold flex flex-col items-center justify-center text-xs leading-none shadow-sm">
-                      <span class="text-[8px] uppercase">HOY</span>
-                      <span>{{ currentOrderDateDay() }}</span>
-                    </div>
-                    <div>
-                      <p class="font-display text-xs font-bold uppercase tracking-wider text-carbon">En Taller</p>
-                      <p class="text-[10px] text-muted font-sans">Combustible: {{ currentOrder()?.nivelCombustible || '1/2' }}</p>
-                    </div>
-                  </div>
-                  <span class="text-[10px] text-emerald-600 font-bold uppercase">En boxes de diagnóstico</span>
-                </div>
-
-                <!-- Tarjeta 3: Métricas del Mes (Tarjeta Carbón #111315 de la Imagen 2) -->
-                <div class="p-4 rounded-3xl bg-carbon text-white border border-border-dark shadow-md flex flex-col justify-between">
-                  <div class="flex items-center justify-between">
-                    <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400">Total Mes</span>
-                    <i class="bx bx-bar-chart-alt-2 text-volt text-lg"></i>
-                  </div>
-                  <div class="my-2">
-                    <p class="font-display text-2xl font-bold text-white tracking-tight">
-                      {{ monthlyStats()?.resumen?.totalIngresados || 1 }} <span class="text-xs font-sans text-zinc-400 font-normal">Vehículos</span>
-                    </p>
-                    <p class="font-mono text-xs font-semibold text-volt mt-0.5">
-                      \${{ (monthlyStats()?.resumen?.montoCotizadoTotal || 164802) | number:'1.0-0' }} ARS
-                    </p>
-                  </div>
-                  <span class="text-[10px] text-zinc-400 font-sans">Mecánica Gordillo · La Rioja</span>
-                </div>
-              </div>
-
-            </div>
-
-            <!-- Columna Derecha (4 cols): Panel de Acciones Rápidas (Grilla 2x2) y Selector de Órdenes -->
-            <div class="lg:col-span-4 flex flex-col gap-4">
-              
-              <!-- Acciones Rápidas Bento -->
-              <div class="p-5 rounded-3xl bg-white border border-border-subtle shadow-sm">
-                <h3 class="font-display text-xs font-bold uppercase tracking-wider text-carbon mb-4">
-                  Acciones Rápidas
-                </h3>
-
-                <!-- Grilla 2x2 Bento -->
-                <div class="grid grid-cols-2 gap-3 mb-4">
-                  <!-- Botón Negro Primario: + Nuevo Ingreso -->
-                  <button
-                    type="button"
-                    (click)="openNewOrderModal()"
-                    class="h-28 rounded-2xl bg-carbon hover:bg-carbon/90 text-white p-3 flex flex-col justify-between text-left transition-all active:scale-95 shadow-md"
-                  >
-                    <div class="h-8 w-8 rounded-xl bg-volt text-carbon font-bold flex items-center justify-center text-lg">
-                      <i class="bx bx-plus"></i>
-                    </div>
-                    <div>
-                      <p class="font-display text-xs font-bold uppercase tracking-wider">Nuevo Ingreso</p>
-                      <p class="text-[10px] text-zinc-400">Registrar auto</p>
-                    </div>
-                  </button>
-
-                  <!-- Botón WhatsApp -->
-                  <a
-                    [href]="quickWhatsappUrl()"
-                    target="_blank"
-                    class="h-28 rounded-2xl bg-canvas hover:bg-zinc-200 border border-border-subtle p-3 flex flex-col justify-between text-left transition-all active:scale-95"
-                  >
-                    <div class="h-8 w-8 rounded-xl bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-lg">
-                      <i class="bx bxl-whatsapp"></i>
-                    </div>
-                    <div>
-                      <p class="font-display text-xs font-bold uppercase tracking-wider text-carbon">Enviar WhatsApp</p>
-                      <p class="text-[10px] text-muted">Aviso al cliente</p>
-                    </div>
-                  </a>
-
-                  <!-- Botón Fichero -->
-                  <button
-                    type="button"
-                    (click)="activeTab.set('fichero')"
-                    class="h-28 rounded-2xl bg-canvas hover:bg-zinc-200 border border-border-subtle p-3 flex flex-col justify-between text-left transition-all active:scale-95"
-                  >
-                    <div class="h-8 w-8 rounded-xl bg-zinc-200 text-carbon font-bold flex items-center justify-center text-lg">
-                      <i class="bx bx-folder"></i>
-                    </div>
-                    <div>
-                      <p class="font-display text-xs font-bold uppercase tracking-wider text-carbon">Fichero</p>
-                      <p class="text-[10px] text-muted">Historial patente</p>
-                    </div>
-                  </button>
-
-                  <!-- Botón Métricas -->
-                  <button
-                    type="button"
-                    (click)="activeTab.set('metricas')"
-                    class="h-28 rounded-2xl bg-canvas hover:bg-zinc-200 border border-border-subtle p-3 flex flex-col justify-between text-left transition-all active:scale-95"
-                  >
-                    <div class="h-8 w-8 rounded-xl bg-zinc-200 text-carbon font-bold flex items-center justify-center text-lg">
-                      <i class="bx bx-line-chart"></i>
-                    </div>
-                    <div>
-                      <p class="font-display text-xs font-bold uppercase tracking-wider text-carbon">Métricas</p>
-                      <p class="text-[10px] text-muted">Control mensual</p>
-                    </div>
-                  </button>
-                </div>
-
-                <!-- Buscador Rápido -->
-                <div class="pt-3 border-t border-border-subtle">
-                  <div class="relative flex items-center gap-2">
-                    <input
-                      type="text"
-                      [(ngModel)]="quickSearchQuery"
-                      (keyup.enter)="onQuickSearch()"
-                      placeholder="Buscar patente o cliente..."
-                      class="w-full h-10 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-sans text-carbon focus:outline-none focus:border-carbon"
-                    />
-                    <button
-                      type="button"
-                      (click)="onQuickSearch()"
-                      class="h-10 px-3.5 rounded-xl bg-volt text-carbon font-bold text-xs uppercase tracking-wider shadow-sm active:scale-95 transition-all"
-                    >
-                      <i class="bx bx-search"></i>
-                    </button>
-                  </div>
-                </div>
-
-              </div>
-
-              <!-- Lista de Órdenes Recientes del Taller -->
-              <div class="p-5 rounded-3xl bg-white border border-border-subtle shadow-sm flex-1">
-                <div class="flex items-center justify-between mb-3">
-                  <h3 class="font-display text-xs font-bold uppercase tracking-wider text-carbon">
-                    Órdenes en Taller ({{ ordersList().length }})
-                  </h3>
-                  <button
-                    type="button"
-                    (click)="loadOrders()"
-                    class="text-[11px] font-sans text-muted hover:text-carbon flex items-center gap-1"
-                  >
-                    <i class="bx bx-refresh"></i>
-                    <span>Actualizar</span>
-                  </button>
-                </div>
-
-                <div class="divide-y divide-border-subtle max-h-72 overflow-y-auto space-y-1">
-                  @for (ord of ordersList(); track ord.id) {
-                    <div
-                      (click)="selectedOrder.set(ord)"
-                      class="py-2.5 px-3 rounded-xl cursor-pointer transition-colors flex items-center justify-between text-xs"
-                      [class.bg-canvas]="selectedOrder()?.id === ord.id"
-                      [class.hover:bg-zinc-50]="selectedOrder()?.id !== ord.id"
-                    >
+                <!-- FILA INFERIOR DE 3 TARJETAS BENTO (Debajo del vehículo) -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                  
+                  <!-- Tarjeta 1: Titular & Mini Mapa Estilizado (Fiel a Embarcadero Center de Imagen 2) -->
+                  <div class="p-5 rounded-[28px] bg-white border border-border-subtle shadow-sm flex flex-col justify-between overflow-hidden">
+                    <div class="flex items-center justify-between mb-2">
                       <div>
-                        <div class="flex items-center gap-2">
-                          <span class="font-mono font-bold text-carbon">#{{ ord.codigoOrden }}</span>
-                          <span class="font-mono text-[11px] bg-zinc-200 px-1.5 py-0.5 rounded text-carbon font-semibold">
-                            {{ ord.vehiculo?.patente || 'EN TRÁMITE' }}
-                          </span>
+                        <h4 class="font-tech text-xs font-bold uppercase tracking-wider text-carbon truncate">
+                          {{ currentOrder()?.cliente?.nombre || 'Roberto Fernández' }}
+                        </h4>
+                        <p class="font-mono text-[11px] text-muted">
+                          {{ currentOrder()?.cliente?.telefono || '+54 9 380 455-6677' }}
+                        </p>
+                      </div>
+                      <span class="h-7 w-7 rounded-full bg-canvas text-carbon flex items-center justify-center text-sm font-bold">
+                        <i class="bx bx-up-arrow-alt rotate-45"></i>
+                      </span>
+                    </div>
+
+                    <!-- Mini Mapa Estilizado en Vectores Grises con Pin Volt Pulsante -->
+                    <div class="relative h-24 w-full rounded-2xl bg-zinc-100 border border-zinc-200 overflow-hidden flex items-center justify-center my-1">
+                      <!-- Trazos de calles vectoriales -->
+                      <svg class="absolute inset-0 w-full h-full text-zinc-300" viewBox="0 0 200 100" fill="none" stroke="currentColor" stroke-width="3">
+                        <path d="M0,40 Q80,20 140,55 T200,50" />
+                        <path d="M30,100 Q60,60 120,40 T180,0" stroke-width="2" />
+                        <path d="M70,0 L70,100" stroke-dasharray="3,3" stroke-width="1.5" />
+                        <path d="M150,0 L150,100" stroke-dasharray="3,3" stroke-width="1.5" />
+                      </svg>
+                      <!-- Pin Circular Verde Volt Pulsante -->
+                      <div class="relative z-10 flex items-center justify-center">
+                        <span class="absolute h-8 w-8 rounded-full bg-volt/40 animate-ping"></span>
+                        <div class="h-6 w-6 rounded-full bg-volt text-carbon font-bold flex items-center justify-center shadow-md border-2 border-white">
+                          <i class="bx bx-map-pin text-xs"></i>
                         </div>
-                        <p class="text-[11px] text-muted truncate max-w-[180px] mt-0.5">
-                          {{ ord.vehiculo?.marca }} {{ ord.vehiculo?.modelo }} · {{ ord.cliente?.nombre }}
+                      </div>
+                      <span class="absolute bottom-1.5 left-2.5 font-mono text-[8px] text-zinc-500 uppercase font-bold">
+                        LA RIOJA · AV. BARI
+                      </span>
+                    </div>
+
+                    <span class="text-[10px] text-zinc-500 font-sans mt-2">
+                      Recepción técnica autorizada en taller
+                    </span>
+                  </div>
+
+                  <!-- Tarjeta 2: Agenda y Selector de Vehículo Activo (Fiel a Saturday Drive de Imagen 2) -->
+                  <div class="p-5 rounded-[28px] bg-white border border-border-subtle shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-2">
+                      <div>
+                        <h4 class="font-tech text-xs font-bold uppercase tracking-wider text-carbon">
+                          Orden #{{ currentOrder()?.codigoOrden || '202611110001' }}
+                        </h4>
+                        <p class="font-mono text-[11px] text-muted">
+                          Turno Mañana · 08:30 hs
                         </p>
                       </div>
+                      <span class="h-7 w-7 rounded-full bg-canvas text-carbon flex items-center justify-center text-sm font-bold">
+                        <i class="bx bx-up-arrow-alt rotate-45"></i>
+                      </span>
+                    </div>
 
-                      <div class="text-right">
-                        <span class="font-mono font-bold text-carbon block">
-                          \${{ (ord.totalAprobado > 0 ? ord.totalAprobado : ord.totalCotizado) | number:'1.0-0' }}
-                        </span>
-                        <span
-                          class="text-[9px] font-bold uppercase"
-                          [class.text-emerald-600]="ord.totalAprobado > 0"
-                          [class.text-amber-600]="ord.totalAprobado === 0"
-                        >
-                          {{ ord.totalAprobado > 0 ? 'Aprobado' : 'Cotizado' }}
-                        </span>
+                    <!-- Caja con Cuadrado Calendario Verde Volt NOV 10 -->
+                    <div class="p-3 rounded-2xl bg-canvas border border-border-subtle flex items-center gap-3 my-1">
+                      <div class="h-11 w-11 rounded-xl bg-volt text-carbon font-mono font-bold flex flex-col items-center justify-center text-xs leading-none shadow-sm shrink-0">
+                        <span class="text-[8px] font-sans uppercase">NOV</span>
+                        <span class="text-sm font-bold">{{ currentOrderDateDay() }}</span>
+                      </div>
+                      <div class="min-w-0">
+                        <p class="font-tech text-xs font-bold uppercase tracking-wider text-carbon truncate">
+                          {{ currentOrder()?.vehiculo?.marca }} {{ currentOrder()?.vehiculo?.modelo }}
+                        </p>
+                        <p class="text-[10px] text-zinc-500 truncate">
+                          {{ currentOrder()?.motivos?.[0]?.titulo || 'Service preventivo programado' }}
+                        </p>
                       </div>
                     </div>
-                  } @empty {
-                    <div class="py-6 text-center text-xs text-muted">
-                      No hay órdenes registradas. Haz clic en <strong>+ Nuevo Ingreso</strong> para comenzar.
+
+                    <!-- Selector Rápido de Órdenes -->
+                    <div class="mt-2 flex items-center justify-between text-[10px] font-mono">
+                      <span class="text-emerald-600 font-bold uppercase">● Activo en elevador</span>
+                      <button (click)="activeTab.set('ordenes')" class="text-carbon font-bold hover:underline">
+                        Cambiar ({{ ordersList().length }})
+                      </button>
                     </div>
-                  }
-                </div>
-              </div>
+                  </div>
 
-            </div>
+                  <!-- Tarjeta 3: Rendimiento Mensual Carbón #111315 (Fiel a Road Network de Imagen 2) -->
+                  <div class="p-5 rounded-[28px] bg-carbon text-white border border-border-dark shadow-xl flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-2">
+                      <h4 class="font-tech text-xs font-bold uppercase tracking-wider text-zinc-300">
+                        Rendimiento Mensual
+                      </h4>
+                      <button
+                        type="button"
+                        (click)="activeTab.set('metricas')"
+                        class="h-7 w-7 rounded-full bg-zinc-800 text-zinc-400 hover:text-white flex items-center justify-center text-sm font-bold transition-colors"
+                      >
+                        <i class="bx bx-up-arrow-alt rotate-45"></i>
+                      </button>
+                    </div>
 
-          </div>
-        }
-
-        <!-- ========================================== -->
-        <!-- PESTAÑA 2: FICHERO TÉCNICO DE VEHÍCULOS     -->
-        <!-- ========================================== -->
-        @if (activeTab() === 'fichero') {
-          <div class="space-y-6">
-            <!-- Barra Superior Fichero -->
-            <div class="p-6 rounded-3xl bg-white border border-border-subtle shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div>
-                <h2 class="font-display text-lg font-bold uppercase tracking-wider text-carbon">
-                  FICHERO HISTÓRICO DE VEHÍCULOS (LA RIOJA)
-                </h2>
-                <p class="text-xs text-muted font-sans mt-0.5">
-                  Búsqueda instantánea por patente argentina, DNI o titular desacoplado.
-                </p>
-              </div>
-
-              <!-- Input Búsqueda en Fichero -->
-              <div class="relative w-full sm:w-96 flex items-center gap-2">
-                <input
-                  type="text"
-                  [(ngModel)]="ficheroSearchInput"
-                  (keyup.enter)="onFicheroSearch()"
-                  placeholder="Buscar patente (ej: AA 123 BB o 123 AAA)..."
-                  class="w-full h-11 px-4 rounded-xl bg-canvas border border-border-subtle text-xs font-mono font-bold text-carbon uppercase focus:outline-none focus:border-carbon"
-                />
-                <button
-                  type="button"
-                  (click)="onFicheroSearch()"
-                  class="h-11 px-4 rounded-xl bg-volt text-carbon font-bold text-xs uppercase tracking-wider shadow-sm active:scale-95 transition-all"
-                >
-                  <i class="bx bx-search text-base"></i>
-                </button>
-              </div>
-            </div>
-
-            <!-- Ficha Técnica Expandida de Vehículo si está seleccionado -->
-            @if (selectedVehicleDetail(); as vDetail) {
-              <div class="p-6 rounded-3xl bg-white border border-border-subtle shadow-md space-y-6">
-                <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-border-subtle">
-                  <div class="flex items-center gap-3">
-                    <span class="h-12 w-12 rounded-2xl bg-carbon text-volt font-bold flex items-center justify-center text-xl">
-                      <i class="bx bx-car"></i>
-                    </span>
-                    <div>
-                      <div class="flex items-center gap-2">
-                        <span class="font-mono text-base font-bold bg-carbon text-volt px-2.5 py-1 rounded-lg">
-                          {{ vDetail.patente || 'SIN PATENTE' }}
-                        </span>
-                        <span class="font-display text-base font-bold uppercase text-carbon">
-                          {{ vDetail.marca }} {{ vDetail.modelo }} ({{ vDetail.anio }})
-                        </span>
+                    <!-- Sub-tarjeta Oscura con Cuadrado Volt -->
+                    <div class="p-3.5 rounded-2xl bg-[#1A1D20] border border-zinc-800 flex items-center justify-between my-1">
+                      <div class="flex items-center gap-3">
+                        <div class="h-9 w-9 rounded-xl bg-volt text-carbon font-bold flex items-center justify-center text-base shadow-volt-glow">
+                          <i class="bx bx-bar-chart-alt-2"></i>
+                        </div>
+                        <div>
+                          <p class="font-tech text-[10px] font-bold uppercase text-zinc-400 tracking-wider">
+                            Autos Ingresados
+                          </p>
+                          <p class="font-display text-lg font-bold text-white leading-none mt-0.5">
+                            {{ monthlyStats()?.resumen?.totalIngresados || 1 }} Vehículos
+                          </p>
+                        </div>
                       </div>
-                      <span class="font-mono text-xs text-muted mt-0.5 block">
-                        Tipo: {{ vDetail.tipoVehiculo }} · Chasis: {{ vDetail.numeroChasis || '-' }}
+                    </div>
+
+                    <div class="mt-2 flex items-center justify-between text-[11px] font-mono">
+                      <span class="text-zinc-400">Total Cotizado:</span>
+                      <span class="text-volt font-bold">
+                        \${{ (monthlyStats()?.resumen?.montoCotizadoTotal || 164802) | number:'1.0-0' }} ARS
                       </span>
                     </div>
                   </div>
 
-                  <div class="flex items-center gap-2">
-                    <button
-                      type="button"
-                      (click)="showTransferOwnerModal.set(true)"
-                      class="px-4 py-2 rounded-full bg-canvas hover:bg-zinc-200 border border-border-subtle text-xs font-sans font-bold uppercase tracking-wider text-carbon flex items-center gap-1.5"
-                    >
-                      <i class="bx bx-transfer-alt text-base"></i>
-                      <span>Transferir Titularidad</span>
-                    </button>
-                    <button
-                      type="button"
-                      (click)="selectedVehicleDetail.set(null)"
-                      class="h-8 w-8 rounded-full bg-canvas text-zinc-400 hover:text-carbon flex items-center justify-center"
-                    >
-                      <i class="bx bx-x text-lg"></i>
-                    </button>
-                  </div>
                 </div>
 
-                <!-- Titular Actual -->
-                <div class="p-4 rounded-2xl bg-canvas border border-border-subtle flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                  <div>
-                    <span class="text-[10px] font-mono font-bold uppercase text-muted tracking-wider block">Titular Registrado</span>
-                    <p class="font-display text-sm font-bold uppercase text-carbon">
-                      {{ vDetail.titulares?.[0]?.cliente?.nombre || 'Sin titular asignado' }}
-                    </p>
-                    <p class="font-mono text-xs text-muted">
-                      Teléfono WhatsApp: {{ vDetail.titulares?.[0]?.cliente?.telefono || '-' }}
-                    </p>
+              </div>
+
+              <!-- COLUMNA DERECHA (4 COLS): MÓDULO "TALLER CONCIERGE" -->
+              <div class="lg:col-span-4 flex flex-col gap-5">
+                
+                <div class="p-6 rounded-[32px] bg-white border border-border-subtle shadow-sm flex flex-col justify-between">
+                  
+                  <!-- Cabecera Concierge -->
+                  <div class="flex items-center gap-3 mb-5">
+                    <div class="h-9 w-9 rounded-xl bg-canvas text-carbon border border-border-subtle flex items-center justify-center text-lg shadow-sm">
+                      <i class="bx bx-sparkles text-volt"></i>
+                    </div>
+                    <div>
+                      <h3 class="font-tech text-sm font-bold uppercase tracking-wider text-carbon leading-tight">
+                        Control Operativo
+                      </h3>
+                      <p class="text-[11px] text-muted font-sans">Gestión rápida de orden activa</p>
+                    </div>
                   </div>
-                  <span class="text-[11px] font-mono px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold">
-                    ✓ Titular Activo
-                  </span>
+
+                  <!-- Grilla 2x2 de Tarjetas Cuadradas (Bento Imagen 2) -->
+                  <div class="grid grid-cols-2 gap-3 mb-5">
+                    
+                    <!-- 1ra Tarjeta: Negro Carbón #111315 (+ Nuevo Ingreso) -->
+                    <button
+                      type="button"
+                      (click)="openNewOrderModal()"
+                      class="hypercar-press h-28 rounded-3xl bg-carbon hover:bg-zinc-900 text-white p-4 flex flex-col justify-between text-left transition-all shadow-md border border-zinc-800"
+                    >
+                      <div class="h-8 w-8 rounded-xl bg-volt text-carbon font-bold flex items-center justify-center text-lg">
+                        <i class="bx bx-plus"></i>
+                      </div>
+                      <div>
+                        <p class="font-tech text-xs font-bold uppercase tracking-wider">Nuevo Ingreso</p>
+                        <p class="text-[10px] text-zinc-400 font-sans">Recepción en 60s</p>
+                      </div>
+                    </button>
+
+                    <!-- 2da Tarjeta: WhatsApp Directo -->
+                    <a
+                      [href]="quickWhatsappUrl()"
+                      target="_blank"
+                      class="hypercar-press h-28 rounded-3xl bg-[#F4F5F7] hover:bg-zinc-200 border border-border-subtle p-4 flex flex-col justify-between text-left transition-all"
+                    >
+                      <div class="h-8 w-8 rounded-xl bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-lg">
+                        <i class="bx bxl-whatsapp"></i>
+                      </div>
+                      <div>
+                        <p class="font-tech text-xs font-bold uppercase tracking-wider text-carbon">Enviar Presupuesto</p>
+                        <p class="text-[10px] text-muted font-sans">Link al cliente</p>
+                      </div>
+                    </a>
+
+                    <!-- 3ra Tarjeta: Fichero Patente -->
+                    <button
+                      type="button"
+                      (click)="activeTab.set('fichero')"
+                      class="hypercar-press h-28 rounded-3xl bg-[#F4F5F7] hover:bg-zinc-200 border border-border-subtle p-4 flex flex-col justify-between text-left transition-all"
+                    >
+                      <div class="h-8 w-8 rounded-xl bg-zinc-200 text-carbon font-bold flex items-center justify-center text-lg">
+                        <i class="bx bx-folder"></i>
+                      </div>
+                      <div>
+                        <p class="font-tech text-xs font-bold uppercase tracking-wider text-carbon">Fichero Patente</p>
+                        <p class="text-[10px] text-muted font-sans">Historial clínico</p>
+                      </div>
+                    </button>
+
+                    <!-- 4ta Tarjeta: Comprobante PDF -->
+                    <button
+                      type="button"
+                      (click)="showPdfModal.set(true)"
+                      class="hypercar-press h-28 rounded-3xl bg-[#F4F5F7] hover:bg-zinc-200 border border-border-subtle p-4 flex flex-col justify-between text-left transition-all"
+                    >
+                      <div class="h-8 w-8 rounded-xl bg-zinc-200 text-carbon font-bold flex items-center justify-center text-lg">
+                        <i class="bx bx-printer"></i>
+                      </div>
+                      <div>
+                        <p class="font-tech text-xs font-bold uppercase tracking-wider text-carbon">Comprobante PDF</p>
+                        <p class="text-[10px] text-muted font-sans">Hoja A4 oficial</p>
+                      </div>
+                    </button>
+
+                  </div>
+
+                  <!-- Caja Inferior de Búsqueda Rápida (Fiel a la caja inferior derecha con botón verde "Ask →") -->
+                  <div class="rounded-2xl bg-[#F4F5F7] border border-border-subtle p-4 flex flex-col justify-between">
+                    <p class="text-[11px] text-zinc-500 font-sans italic mb-3">
+                      "Buscá por patente Mercosur, tradicional o apellido del cliente"
+                    </p>
+
+                    <div class="relative flex items-center">
+                      <input
+                        type="text"
+                        [(ngModel)]="quickSearchQuery"
+                        (keyup.enter)="onQuickSearch()"
+                        placeholder="Patente o nombre..."
+                        class="w-full h-11 pl-3 pr-24 rounded-xl bg-white border border-border-subtle text-xs font-mono font-bold text-carbon uppercase focus:outline-none focus:border-carbon"
+                      />
+                      
+                      <!-- Botón Píldora Verde Volt "Buscar →" -->
+                      <button
+                        type="button"
+                        (click)="onQuickSearch()"
+                        class="absolute right-1.5 h-8 px-3.5 rounded-lg bg-volt hover:bg-volt-light text-carbon font-tech text-xs font-bold uppercase tracking-wider flex items-center gap-1 shadow-sm active:scale-95 transition-all"
+                      >
+                        <span>Buscar</span>
+                        <i class="bx bx-right-arrow-alt text-base"></i>
+                      </button>
+                    </div>
+                  </div>
+
                 </div>
 
-                <!-- Historial Cronológico de Órdenes del Rodado -->
-                <div>
-                  <h3 class="font-display text-xs font-bold uppercase tracking-wider text-carbon mb-3">
-                    Historial de Servicios en Taller ({{ vDetail.ordenes?.length || 0 }})
-                  </h3>
+                <!-- Lista de Órdenes Recientes del Taller -->
+                <div class="p-6 rounded-[32px] bg-white border border-border-subtle shadow-sm flex-1">
+                  <div class="flex items-center justify-between mb-3">
+                    <h4 class="font-tech text-xs font-bold uppercase tracking-wider text-carbon">
+                      Vehículos en Taller ({{ ordersList().length }})
+                    </h4>
+                    <button
+                      type="button"
+                      (click)="loadOrders()"
+                      class="text-[11px] font-sans text-muted hover:text-carbon flex items-center gap-1"
+                    >
+                      <i class="bx bx-refresh"></i>
+                      <span>Actualizar</span>
+                    </button>
+                  </div>
 
-                  <div class="divide-y divide-border-subtle rounded-2xl border border-border-subtle overflow-hidden">
-                    @for (ord of vDetail.ordenes; track ord.id) {
-                      <div class="p-3.5 bg-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
-                        <div class="flex items-center gap-3">
-                          <span class="font-mono font-bold text-carbon bg-canvas px-2.5 py-1 rounded-lg border border-border-subtle">
-                            #{{ ord.codigoOrden }}
-                          </span>
-                          <div>
-                            <span class="font-sans font-semibold text-carbon">
-                              {{ ord.createdAt | date:'dd/MM/yyyy' }} · {{ ord.kilometrajeIngreso | number }} KM
+                  <div class="divide-y divide-border-subtle max-h-64 overflow-y-auto space-y-1 pr-1">
+                    @for (ord of ordersList(); track ord.id) {
+                      <div
+                        (click)="selectedOrder.set(ord)"
+                        class="py-2.5 px-3 rounded-xl cursor-pointer transition-colors flex items-center justify-between text-xs"
+                        [class.bg-zinc-100]="selectedOrder()?.id === ord.id"
+                        [class.hover:bg-zinc-50]="selectedOrder()?.id !== ord.id"
+                      >
+                        <div>
+                          <div class="flex items-center gap-2">
+                            <span class="font-mono font-bold text-carbon">#{{ ord.codigoOrden }}</span>
+                            <span class="font-mono text-[10px] bg-carbon text-volt px-1.5 py-0.5 rounded font-bold">
+                              {{ ord.vehiculo?.patente || 'EN TRÁMITE' }}
                             </span>
-                            <span class="text-[10px] text-muted block">{{ ord.estado }}</span>
                           </div>
+                          <p class="text-[11px] text-muted truncate max-w-[170px] mt-0.5">
+                            {{ ord.vehiculo?.marca }} {{ ord.vehiculo?.modelo }} · {{ ord.cliente?.nombre }}
+                          </p>
                         </div>
 
-                        <div class="flex items-center gap-3">
-                          <span class="font-mono font-bold text-carbon">
-                            \${{ ord.totalAprobado | number:'1.0-0' }} ARS
+                        <div class="text-right">
+                          <span class="font-mono font-bold text-carbon block">
+                            \${{ (ord.totalAprobado > 0 ? ord.totalAprobado : ord.totalCotizado) | number:'1.0-0' }}
                           </span>
-                          <a
-                            [routerLink]="'/orden/' + ord.hashToken"
-                            target="_blank"
-                            class="px-3 py-1 rounded-full bg-carbon text-white text-[11px] font-bold uppercase"
+                          <span
+                            class="text-[9px] font-bold uppercase"
+                            [class.text-emerald-600]="ord.totalAprobado > 0"
+                            [class.text-amber-600]="ord.totalAprobado === 0"
                           >
-                            Ver Orden ↗
-                          </a>
+                            {{ ord.totalAprobado > 0 ? 'Aprobado' : 'Cotizado' }}
+                          </span>
                         </div>
                       </div>
                     } @empty {
-                      <div class="p-4 text-center text-xs text-muted bg-white">
-                        No hay órdenes históricas asociadas a este vehículo.
+                      <div class="py-6 text-center text-xs text-muted font-sans">
+                        No hay vehículos activos. Haz clic en <strong>+ Nuevo Ingreso</strong>.
                       </div>
                     }
                   </div>
                 </div>
+
               </div>
-            }
 
-            <!-- Resultados de Búsqueda o Listado Inicial -->
-            <div class="rounded-3xl bg-white p-6 border border-border-subtle shadow-sm">
-              <h3 class="font-display text-xs font-bold uppercase tracking-wider text-carbon mb-4">
-                Vehículos Registrados en el Fichero
-              </h3>
+            </div>
+          }
 
-              <div class="divide-y divide-border-subtle">
-                @for (veh of ficheroVehiculosList(); track veh.id) {
-                  <div class="py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                    <div class="flex items-center gap-3.5">
-                      <span class="font-mono text-sm font-bold bg-canvas px-3 py-1.5 rounded-lg border border-border-subtle text-carbon">
-                        {{ veh.patente || 'SIN PATENTE' }}
+          <!-- ==========================================================
+               PESTAÑA 2: FICHERO HISTÓRICO DE PATENTES
+               ========================================================== -->
+          @if (activeTab() === 'fichero') {
+            <div class="space-y-6">
+              <div class="p-6 rounded-[32px] bg-white border border-border-subtle shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div>
+                  <h2 class="font-display text-lg font-bold uppercase tracking-wider text-carbon">
+                    FICHERO HISTÓRICO DE VEHÍCULOS (LA RIOJA)
+                  </h2>
+                  <p class="text-xs text-muted font-sans mt-0.5">
+                    Historial clínico inmutable por patente argentina y control de titulares desacoplados.
+                  </p>
+                </div>
+
+                <div class="relative w-full sm:w-96 flex items-center gap-2">
+                  <input
+                    type="text"
+                    [(ngModel)]="ficheroSearchInput"
+                    (keyup.enter)="onFicheroSearch()"
+                    placeholder="Buscar patente (AA 123 BB o 123 AAA)..."
+                    class="w-full h-11 px-4 rounded-xl bg-canvas border border-border-subtle text-xs font-mono font-bold text-carbon uppercase focus:outline-none focus:border-carbon"
+                  />
+                  <button
+                    type="button"
+                    (click)="onFicheroSearch()"
+                    class="h-11 px-4 rounded-xl bg-volt text-carbon font-tech font-bold text-xs uppercase tracking-wider shadow-sm active:scale-95 transition-all"
+                  >
+                    <i class="bx bx-search text-base"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Ficha Técnica Expandida si está seleccionada -->
+              @if (selectedVehicleDetail(); as vDetail) {
+                <div class="p-6 rounded-[32px] bg-white border border-border-subtle shadow-md space-y-6">
+                  <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-border-subtle">
+                    <div class="flex items-center gap-3">
+                      <span class="h-12 w-12 rounded-2xl bg-carbon text-volt font-bold flex items-center justify-center text-2xl">
+                        <i class="bx bx-car"></i>
                       </span>
                       <div>
-                        <p class="font-display text-xs sm:text-sm font-bold uppercase tracking-wider text-carbon">
-                          {{ veh.marca }} {{ veh.modelo }} ({{ veh.anio }})
-                        </p>
-                        <p class="text-[11px] text-muted font-sans">
-                          Titular: {{ veh.titulares?.[0]?.cliente?.nombre || 'No asignado' }} · {{ veh.tipoVehiculo }}
-                        </p>
+                        <div class="flex items-center gap-2">
+                          <span class="plate-badge text-xs">{{ vDetail.patente || 'SIN PATENTE' }}</span>
+                          <span class="font-display text-base font-bold uppercase text-carbon">
+                            {{ vDetail.marca }} {{ vDetail.modelo }} ({{ vDetail.anio }})
+                          </span>
+                        </div>
+                        <span class="font-mono text-xs text-muted mt-0.5 block">
+                          Tipo: {{ vDetail.tipoVehiculo }} · Chasis: {{ vDetail.numeroChasis || '-' }}
+                        </span>
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      (click)="onSelectVehicleFicha(veh.patente)"
-                      class="px-4 py-2 rounded-full bg-carbon text-white hover:bg-carbon/90 text-xs font-bold uppercase tracking-wider transition-colors active:scale-95 shadow-sm"
-                    >
-                      Ver Ficha Técnica
-                    </button>
+                    <div class="flex items-center gap-2">
+                      <button
+                        type="button"
+                        (click)="showTransferOwnerModal.set(true)"
+                        class="px-4 py-2 rounded-full bg-canvas hover:bg-zinc-200 border border-border-subtle text-xs font-tech font-bold uppercase tracking-wider text-carbon flex items-center gap-1.5"
+                      >
+                        <i class="bx bx-transfer-alt text-base"></i>
+                        <span>Transferir Titularidad</span>
+                      </button>
+                      <button
+                        type="button"
+                        (click)="selectedVehicleDetail.set(null)"
+                        class="h-8 w-8 rounded-full bg-canvas text-zinc-400 hover:text-carbon flex items-center justify-center"
+                      >
+                        <i class="bx bx-x text-lg"></i>
+                      </button>
+                    </div>
                   </div>
-                } @empty {
-                  <div class="py-8 text-center text-xs text-muted">
-                    No se encontraron vehículos en el fichero. Ingrese una patente en el buscador superior.
+
+                  <!-- Titular Actual -->
+                  <div class="p-4 rounded-2xl bg-canvas border border-border-subtle flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div>
+                      <span class="text-[10px] font-mono font-bold uppercase text-muted tracking-wider block">Titular Registrado</span>
+                      <p class="font-tech text-sm font-bold uppercase text-carbon">
+                        {{ vDetail.titulares?.[0]?.cliente?.nombre || 'Sin titular asignado' }}
+                      </p>
+                      <p class="font-mono text-xs text-muted">
+                        WhatsApp: {{ vDetail.titulares?.[0]?.cliente?.telefono || '-' }}
+                      </p>
+                    </div>
+                    <span class="text-[11px] font-mono px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold">
+                      ✓ Titular Activo
+                    </span>
                   </div>
-                }
+
+                  <!-- Historial de Órdenes del Rodado -->
+                  <div>
+                    <h3 class="font-tech text-xs font-bold uppercase tracking-wider text-carbon mb-3">
+                      Historial Clínico de Servicios ({{ vDetail.ordenes?.length || 0 }})
+                    </h3>
+
+                    <div class="divide-y divide-border-subtle rounded-2xl border border-border-subtle overflow-hidden">
+                      @for (ord of vDetail.ordenes; track ord.id) {
+                        <div class="p-3.5 bg-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+                          <div class="flex items-center gap-3">
+                            <span class="font-mono font-bold text-carbon bg-canvas px-2.5 py-1 rounded-lg border border-border-subtle">
+                              #{{ ord.codigoOrden }}
+                            </span>
+                            <div>
+                              <span class="font-sans font-semibold text-carbon">
+                                {{ ord.createdAt | date:'dd/MM/yyyy' }} · {{ ord.kilometrajeIngreso | number }} KM
+                              </span>
+                              <span class="text-[10px] text-muted block">{{ ord.estado }}</span>
+                            </div>
+                          </div>
+
+                          <div class="flex items-center gap-3">
+                            <span class="font-mono font-bold text-carbon">
+                              \${{ ord.totalAprobado | number:'1.0-0' }} ARS
+                            </span>
+                            <a
+                              [routerLink]="'/orden/' + ord.hashToken"
+                              target="_blank"
+                              class="px-3 py-1 rounded-full bg-carbon text-white text-[11px] font-bold uppercase"
+                            >
+                              Ver Orden ↗
+                            </a>
+                          </div>
+                        </div>
+                      } @empty {
+                        <div class="p-4 text-center text-xs text-muted bg-white">
+                          No hay visitas previas registradas para este rodado.
+                        </div>
+                      }
+                    </div>
+                  </div>
+                </div>
+              }
+
+              <!-- Resultados de Búsqueda -->
+              <div class="rounded-[32px] bg-white p-6 border border-border-subtle shadow-sm">
+                <h3 class="font-tech text-xs font-bold uppercase tracking-wider text-carbon mb-4">
+                  Rodados Registrados en Base de Datos
+                </h3>
+
+                <div class="divide-y divide-border-subtle">
+                  @for (veh of ficheroVehiculosList(); track veh.id) {
+                    <div class="py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                      <div class="flex items-center gap-3.5">
+                        <span class="plate-badge text-xs">{{ veh.patente || 'SIN PATENTE' }}</span>
+                        <div>
+                          <p class="font-tech text-sm font-bold uppercase tracking-wider text-carbon">
+                            {{ veh.marca }} {{ veh.modelo }} ({{ veh.anio }})
+                          </p>
+                          <p class="text-[11px] text-muted font-sans">
+                            Titular: {{ veh.titulares?.[0]?.cliente?.nombre || 'No asignado' }} · {{ veh.tipoVehiculo }}
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        (click)="onSelectVehicleFicha(veh.patente)"
+                        class="px-4 py-2 rounded-full bg-carbon text-white hover:bg-zinc-900 text-xs font-tech font-bold uppercase tracking-wider transition-colors active:scale-95 shadow-sm"
+                      >
+                        Ver Historial Completo
+                      </button>
+                    </div>
+                  } @empty {
+                    <div class="py-8 text-center text-xs text-muted font-sans">
+                      No se encontraron vehículos. Ingresá una patente en el buscador.
+                    </div>
+                  }
+                </div>
               </div>
             </div>
-          </div>
-        }
+          }
 
-        <!-- ========================================== -->
-        <!-- PESTAÑA 3: MÉTRICAS Y TELEMETRÍA MENSUAL   -->
-        <!-- ========================================== -->
-        @if (activeTab() === 'metricas') {
-          <div class="rounded-3xl bg-white p-6 border border-border-subtle shadow-sm space-y-6">
-            
-            <!-- Cabecera de Métricas con Filtro de Mes/Año -->
-            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-border-subtle">
-              <div>
-                <h2 class="font-display text-lg font-bold uppercase tracking-wider text-carbon">
-                  TELEMETRÍA Y CONTROL DE GESTIÓN MENSUAL
-                </h2>
-                <p class="text-xs text-muted font-sans mt-0.5">
-                  Control de facturación, balance cotizado vs aprobado y rendimiento del taller de Maxi.
-                </p>
-              </div>
-
-              <!-- Selectores Mes / Año -->
-              <div class="flex items-center gap-2">
-                <select
-                  [(ngModel)]="selectedMetricMonth"
-                  (change)="loadMonthlyStats()"
-                  class="h-10 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-sans font-bold text-carbon"
-                >
-                  <option [value]="1">Enero</option>
-                  <option [value]="2">Febrero</option>
-                  <option [value]="3">Marzo</option>
-                  <option [value]="4">Abril</option>
-                  <option [value]="5">Mayo</option>
-                  <option [value]="6">Junio</option>
-                  <option [value]="7">Julio</option>
-                  <option [value]="8">Agosto</option>
-                  <option [value]="9">Septiembre</option>
-                  <option [value]="10">Octubre</option>
-                  <option [value]="11">Noviembre</option>
-                  <option [value]="12">Diciembre</option>
-                </select>
-
-                <select
-                  [(ngModel)]="selectedMetricYear"
-                  (change)="loadMonthlyStats()"
-                  class="h-10 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-mono font-bold text-carbon"
-                >
-                  <option [value]="2025">2025</option>
-                  <option [value]="2026">2026</option>
-                  <option [value]="2027">2027</option>
-                </select>
-              </div>
-            </div>
-
-            <!-- Grilla Bento de Tarjetas de Métricas -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+          <!-- ==========================================================
+               PESTAÑA 3: MÉTRICAS Y TELEMETRÍA DE GESTIÓN
+               ========================================================== -->
+          @if (activeTab() === 'metricas') {
+            <div class="rounded-[32px] bg-white p-6 sm:p-8 border border-border-subtle shadow-sm space-y-6">
               
-              <!-- Tarjeta 1: Total Vehículos Ingresados -->
-              <div class="p-5 rounded-2xl bg-canvas border border-border-subtle flex flex-col justify-between">
+              <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-border-subtle">
                 <div>
-                  <span class="text-xs font-mono font-bold uppercase text-muted">Vehículos Ingresados</span>
-                  <p class="font-display text-3xl font-bold text-carbon mt-2">
-                    {{ monthlyStats()?.resumen?.totalIngresados || 1 }}
+                  <h2 class="font-display text-lg font-bold uppercase tracking-wider text-carbon">
+                    TELEMETRÍA Y CONTROL DE GESTIÓN MENSUAL
+                  </h2>
+                  <p class="text-xs text-muted font-sans mt-0.5">
+                    Facturación, balance Tuulapp y rendimiento operativo del taller de Maxi.
                   </p>
                 </div>
-                <p class="text-[11px] text-muted mt-4">Registrados en el mes actual</p>
+
+                <!-- Selectores Mes / Año -->
+                <div class="flex items-center gap-2">
+                  <select
+                    [(ngModel)]="selectedMetricMonth"
+                    (change)="loadMonthlyStats()"
+                    class="h-10 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-tech font-bold text-carbon"
+                  >
+                    <option [value]="1">Enero</option>
+                    <option [value]="2">Febrero</option>
+                    <option [value]="3">Marzo</option>
+                    <option [value]="4">Abril</option>
+                    <option [value]="5">Mayo</option>
+                    <option [value]="6">Junio</option>
+                    <option [value]="7">Julio</option>
+                    <option [value]="8">Agosto</option>
+                    <option [value]="9">Septiembre</option>
+                    <option [value]="10">Octubre</option>
+                    <option [value]="11">Noviembre</option>
+                    <option [value]="12">Diciembre</option>
+                  </select>
+
+                  <select
+                    [(ngModel)]="selectedMetricYear"
+                    (change)="loadMonthlyStats()"
+                    class="h-10 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-mono font-bold text-carbon"
+                  >
+                    <option [value]="2025">2025</option>
+                    <option [value]="2026">2026</option>
+                    <option [value]="2027">2027</option>
+                  </select>
+                </div>
               </div>
 
-              <!-- Tarjeta 2: Monto Cotizado -->
-              <div class="p-5 rounded-2xl bg-canvas border border-border-subtle flex flex-col justify-between">
-                <div>
-                  <span class="text-xs font-mono font-bold uppercase text-muted">Monto Total Cotizado</span>
-                  <p class="font-mono text-2xl font-bold text-carbon mt-2">
-                    \${{ (monthlyStats()?.resumen?.montoCotizadoTotal || 164802) | number:'1.0-0' }} ARS
-                  </p>
+              <!-- Grilla de Tarjetas Bento de Métricas -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                
+                <!-- Tarjeta 1: Total Vehículos Ingresados -->
+                <div class="p-6 rounded-3xl bg-canvas border border-border-subtle flex flex-col justify-between">
+                  <div>
+                    <span class="text-xs font-mono font-bold uppercase text-muted">Vehículos Ingresados</span>
+                    <p class="font-display text-3xl sm:text-4xl font-bold text-carbon mt-2">
+                      {{ monthlyStats()?.resumen?.totalIngresados || 1 }}
+                    </p>
+                  </div>
+                  <p class="text-[11px] text-muted mt-4">Registrados en el período actual</p>
                 </div>
-                <p class="text-[11px] text-muted mt-4">100% de trabajos y repuestos sugeridos</p>
+
+                <!-- Tarjeta 2: Monto Cotizado -->
+                <div class="p-6 rounded-3xl bg-canvas border border-border-subtle flex flex-col justify-between">
+                  <div>
+                    <span class="text-xs font-mono font-bold uppercase text-muted">Monto Total Cotizado</span>
+                    <p class="font-mono text-2xl font-bold text-carbon mt-2">
+                      \${{ (monthlyStats()?.resumen?.montoCotizadoTotal || 164802) | number:'1.0-0' }} ARS
+                    </p>
+                  </div>
+                  <p class="text-[11px] text-muted mt-4">100% de trabajos sugeridos</p>
+                </div>
+
+                <!-- Tarjeta 3: Monto Aprobado por Clientes -->
+                <div class="p-6 rounded-3xl bg-carbon text-white border border-border-dark flex flex-col justify-between shadow-xl">
+                  <div>
+                    <span class="text-xs font-tech font-bold uppercase text-volt">Monto Aprobado por Clientes</span>
+                    <p class="font-mono text-2xl font-bold text-volt mt-2">
+                      \${{ (monthlyStats()?.resumen?.montoAprobadoTotal || 0) | number:'1.0-0' }} ARS
+                    </p>
+                  </div>
+                  <div class="mt-4 flex items-center justify-between text-[11px]">
+                    <span class="text-zinc-400">Tasa de Conversión:</span>
+                    <span class="font-mono font-bold text-white">
+                      {{ approvalRate() }}%
+                    </span>
+                  </div>
+                </div>
+
               </div>
 
-              <!-- Tarjeta 3: Monto Aprobado por Clientes -->
-              <div class="p-5 rounded-2xl bg-carbon text-white border border-border-dark flex flex-col justify-between shadow-md">
-                <div>
-                  <span class="text-xs font-mono font-bold uppercase text-volt">Monto Aprobado por Clientes</span>
-                  <p class="font-mono text-2xl font-bold text-volt mt-2">
-                    \${{ (monthlyStats()?.resumen?.montoAprobadoTotal || 0) | number:'1.0-0' }} ARS
-                  </p>
+              <!-- Desgloses Operativos -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
+                <div class="p-5 rounded-2xl bg-canvas border border-border-subtle">
+                  <h4 class="font-tech text-xs font-bold uppercase tracking-wider text-carbon mb-3">
+                    Desglose por Tipo de Rodado
+                  </h4>
+                  <div class="space-y-2 text-xs font-sans">
+                    <div class="flex items-center justify-between py-1.5 border-b border-border-subtle">
+                      <span class="flex items-center gap-2 text-carbon">
+                        <i class="bx bx-car text-base"></i>
+                        <span>Autos</span>
+                      </span>
+                      <span class="font-mono font-bold text-carbon">
+                        {{ monthlyStats()?.desglosePorTipoVehiculo?.AUTO || 1 }}
+                      </span>
+                    </div>
+                    <div class="flex items-center justify-between py-1.5 border-b border-border-subtle">
+                      <span class="flex items-center gap-2 text-carbon">
+                        <i class="bx bx-cycling text-base"></i>
+                        <span>Motos</span>
+                      </span>
+                      <span class="font-mono font-bold text-carbon">
+                        {{ monthlyStats()?.desglosePorTipoVehiculo?.MOTO || 0 }}
+                      </span>
+                    </div>
+                    <div class="flex items-center justify-between py-1.5 border-b border-border-subtle">
+                      <span class="flex items-center gap-2 text-carbon">
+                        <i class="bx bxs-car text-base"></i>
+                        <span>Camionetas</span>
+                      </span>
+                      <span class="font-mono font-bold text-carbon">
+                        {{ monthlyStats()?.desglosePorTipoVehiculo?.CAMIONETA || 0 }}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <div class="mt-4 flex items-center justify-between text-[11px]">
-                  <span class="text-zinc-400">Tasa de Aprobación:</span>
-                  <span class="font-mono font-bold text-white">
-                    {{ approvalRate() }}%
-                  </span>
+
+                <div class="p-5 rounded-2xl bg-canvas border border-border-subtle">
+                  <h4 class="font-tech text-xs font-bold uppercase tracking-wider text-carbon mb-3">
+                    Órdenes por Estado de Taller
+                  </h4>
+                  <div class="space-y-2 text-xs font-sans">
+                    <div class="flex items-center justify-between py-1.5 border-b border-border-subtle">
+                      <span class="text-carbon">En Taller / Diagnóstico</span>
+                      <span class="font-mono font-bold text-carbon">
+                        {{ monthlyStats()?.ordenesPorEstado?.EN_TALLER || 1 }}
+                      </span>
+                    </div>
+                    <div class="flex items-center justify-between py-1.5 border-b border-border-subtle">
+                      <span class="text-carbon">Presupuestado</span>
+                      <span class="font-mono font-bold text-amber-600">
+                        {{ monthlyStats()?.ordenesPorEstado?.COTIZADO || 0 }}
+                      </span>
+                    </div>
+                    <div class="flex items-center justify-between py-1.5 border-b border-border-subtle">
+                      <span class="text-carbon">Aprobado</span>
+                      <span class="font-mono font-bold text-emerald-600">
+                        {{ monthlyStats()?.ordenesPorEstado?.APROBADO || 0 }}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
             </div>
+          }
 
-            <!-- Desglose por Tipos de Rodados & Estados -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4">
-              <!-- Desglose por Tipo de Rodado -->
-              <div class="p-5 rounded-2xl bg-canvas border border-border-subtle">
-                <h4 class="font-display text-xs font-bold uppercase tracking-wider text-carbon mb-3">
-                  Desglose por Tipo de Rodado
-                </h4>
-                <div class="space-y-2 text-xs font-sans">
-                  <div class="flex items-center justify-between py-1.5 border-b border-border-subtle">
-                    <span class="flex items-center gap-2 text-carbon">
-                      <i class="bx bx-car text-base"></i>
-                      <span>Autos</span>
-                    </span>
-                    <span class="font-mono font-bold text-carbon">
-                      {{ monthlyStats()?.desglosePorTipoVehiculo?.AUTO || 1 }}
-                    </span>
-                  </div>
-                  <div class="flex items-center justify-between py-1.5 border-b border-border-subtle">
-                    <span class="flex items-center gap-2 text-carbon">
-                      <i class="bx bx-cycling text-base"></i>
-                      <span>Motos</span>
-                    </span>
-                    <span class="font-mono font-bold text-carbon">
-                      {{ monthlyStats()?.desglosePorTipoVehiculo?.MOTO || 0 }}
-                    </span>
-                  </div>
-                  <div class="flex items-center justify-between py-1.5 border-b border-border-subtle">
-                    <span class="flex items-center gap-2 text-carbon">
-                      <i class="bx bxs-car text-base"></i>
-                      <span>Camionetas</span>
-                    </span>
-                    <span class="font-mono font-bold text-carbon">
-                      {{ monthlyStats()?.desglosePorTipoVehiculo?.CAMIONETA || 0 }}
-                    </span>
-                  </div>
-                </div>
-              </div>
+        </main>
+      </div>
 
-              <!-- Desglose por Estados de la Orden -->
-              <div class="p-5 rounded-2xl bg-canvas border border-border-subtle">
-                <h4 class="font-display text-xs font-bold uppercase tracking-wider text-carbon mb-3">
-                  Órdenes por Estado Operativo
-                </h4>
-                <div class="space-y-2 text-xs font-sans">
-                  <div class="flex items-center justify-between py-1.5 border-b border-border-subtle">
-                    <span class="text-carbon">En Taller / Diagnóstico</span>
-                    <span class="font-mono font-bold text-carbon">
-                      {{ monthlyStats()?.ordenesPorEstado?.EN_TALLER || 1 }}
-                    </span>
-                  </div>
-                  <div class="flex items-center justify-between py-1.5 border-b border-border-subtle">
-                    <span class="text-carbon">Presupuestado / Cotizado</span>
-                    <span class="font-mono font-bold text-amber-600">
-                      {{ monthlyStats()?.ordenesPorEstado?.COTIZADO || 0 }}
-                    </span>
-                  </div>
-                  <div class="flex items-center justify-between py-1.5 border-b border-border-subtle">
-                    <span class="text-carbon">Aprobado por Cliente</span>
-                    <span class="font-mono font-bold text-emerald-600">
-                      {{ monthlyStats()?.ordenesPorEstado?.APROBADO || 0 }}
-                    </span>
-                  </div>
-                  <div class="flex items-center justify-between py-1.5 border-b border-border-subtle">
-                    <span class="text-carbon">Entregado</span>
-                    <span class="font-mono font-bold text-zinc-600">
-                      {{ monthlyStats()?.ordenesPorEstado?.ENTREGADO || 0 }}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-          </div>
-        }
-
-      </main>
-
-      <!-- 3. Barra Inferior Táctil Mobile (< 1024px) -->
+      <!-- ==============================================================
+           3. BARRA INFERIOR TÁCTIL MOBILE (< 1024px)
+           ============================================================== -->
       <nav class="lg:hidden fixed bottom-0 inset-x-0 h-16 bg-white/95 backdrop-blur-lg border-t border-border-subtle z-40 flex items-center justify-around px-2 shadow-lg">
         <button
           type="button"
           (click)="activeTab.set('ordenes')"
-          class="flex flex-col items-center gap-1 py-1 px-3 text-xs font-sans font-bold transition-colors"
+          class="flex flex-col items-center gap-1 py-1 px-3 text-xs font-tech font-bold transition-colors"
           [class.text-carbon]="activeTab() === 'ordenes'"
           [class.text-zinc-400]="activeTab() !== 'ordenes'"
         >
@@ -793,7 +1010,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
         <button
           type="button"
           (click)="activeTab.set('fichero')"
-          class="flex flex-col items-center gap-1 py-1 px-3 text-xs font-sans font-bold transition-colors"
+          class="flex flex-col items-center gap-1 py-1 px-3 text-xs font-tech font-bold transition-colors"
           [class.text-carbon]="activeTab() === 'fichero'"
           [class.text-zinc-400]="activeTab() !== 'fichero'"
         >
@@ -804,7 +1021,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
         <button
           type="button"
           (click)="activeTab.set('metricas')"
-          class="flex flex-col items-center gap-1 py-1 px-3 text-xs font-sans font-bold transition-colors"
+          class="flex flex-col items-center gap-1 py-1 px-3 text-xs font-tech font-bold transition-colors"
           [class.text-carbon]="activeTab() === 'metricas'"
           [class.text-zinc-400]="activeTab() !== 'metricas'"
         >
@@ -813,7 +1030,9 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
         </button>
       </nav>
 
-      <!-- 4. Modales Interactivos -->
+      <!-- ==============================================================
+           4. MODALES INTERACTIVOS
+           ============================================================== -->
       
       <!-- Modal Nuevo Ingreso -->
       @if (showNewOrderModal()) {
@@ -838,7 +1057,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
             <h3 class="font-display text-sm font-bold uppercase tracking-wider text-carbon">
               Transferir Titularidad de Vehículo
             </h3>
-            <p class="text-xs text-muted">
+            <p class="text-xs text-muted font-sans">
               Asigna un nuevo cliente como titular activo para el rodado {{ selectedVehicleDetail()?.patente }}.
             </p>
 
@@ -867,7 +1086,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
               <button
                 type="button"
                 (click)="showTransferOwnerModal.set(false)"
-                class="px-4 py-2 rounded-full border border-border-subtle text-xs font-sans font-bold text-muted hover:text-carbon"
+                class="px-4 py-2 rounded-full border border-border-subtle text-xs font-tech font-bold text-muted hover:text-carbon"
               >
                 Cancelar
               </button>
@@ -875,7 +1094,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                 type="button"
                 (click)="confirmTransferOwner()"
                 [disabled]="!transferNewOwnerName || !transferNewOwnerPhone"
-                class="px-5 py-2 rounded-full bg-carbon text-white text-xs font-sans font-bold uppercase tracking-wider disabled:opacity-50"
+                class="px-5 py-2 rounded-full bg-carbon text-white text-xs font-tech font-bold uppercase tracking-wider disabled:opacity-50"
               >
                 Confirmar Transferencia
               </button>
@@ -1026,7 +1245,6 @@ export class AdminShellComponent implements OnInit {
     if (!v || !this.transferNewOwnerName || !this.transferNewOwnerPhone) return;
 
     try {
-      // 1. Crear nuevo cliente
       const newClient = await firstValueFrom(
         this.ficheroService.createClient({
           nombre: this.transferNewOwnerName,
@@ -1034,7 +1252,6 @@ export class AdminShellComponent implements OnInit {
         })
       );
 
-      // 2. Asignar como nuevo titular
       await firstValueFrom(
         this.ficheroService.assignTitular({
           vehiculoId: v.id,

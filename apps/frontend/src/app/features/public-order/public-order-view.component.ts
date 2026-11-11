@@ -13,25 +13,26 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
   template: `
     <div class="min-h-screen bg-canvas text-primary selection:bg-volt selection:text-carbon pb-24">
       <!-- 1. Cabecera Oficial Taller -->
-      <header class="w-full bg-white border-b border-border-subtle py-4 px-4 sm:px-6 shadow-sm">
+      <header class="w-full bg-white border-b border-border-subtle py-4 px-4 sm:px-6 shadow-sm sticky top-0 z-30 backdrop-blur-md bg-white/90">
         <div class="max-w-4xl mx-auto flex items-center justify-between">
           <div class="flex items-center gap-3">
-            <div class="h-10 w-10 rounded-xl bg-carbon text-volt flex items-center justify-center font-display font-bold text-lg">
+            <div class="h-10 w-10 rounded-xl bg-carbon text-volt flex items-center justify-center font-display font-bold text-lg shadow-md border border-zinc-800">
               MG
             </div>
             <div>
               <h1 class="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-carbon leading-none">
-                MECÁNICA <span class="text-volt bg-carbon px-1.5 py-0.5 rounded">GORDILLO</span>
+                MECÁNICA <span class="text-volt bg-carbon px-1.5 py-0.5 rounded text-xs font-tech">GORDILLO</span>
               </h1>
-              <p class="font-sans text-[11px] text-muted">Presupuesto Interactivo Oficial · La Rioja</p>
+              <p class="font-mono text-[10px] text-muted tracking-tight mt-0.5">PRESUPUESTO INTERACTIVO · LA RIOJA [29°24'S]</p>
             </div>
           </div>
 
           <a
             routerLink="/"
-            class="text-xs font-sans text-muted hover:text-carbon font-semibold uppercase tracking-wider transition-colors"
+            class="text-xs font-tech text-muted hover:text-carbon font-bold uppercase tracking-wider transition-colors flex items-center gap-1"
           >
-            Web Comercial ↗
+            <span>Web Comercial</span>
+            <i class="bx bx-up-arrow-alt rotate-45 text-volt text-sm"></i>
           </a>
         </div>
       </header>
@@ -40,14 +41,14 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
         @if (isLoading()) {
           <div class="p-12 text-center text-muted font-sans text-sm">
             <i class="bx bx-loader-alt bx-spin text-3xl text-carbon mb-2"></i>
-            <p>Cargando presupuesto de su vehículo...</p>
+            <p class="font-tech text-xs uppercase tracking-wider">Cargando telemetría y presupuesto del vehículo...</p>
           </div>
         } @else if (errorMessage()) {
           <div class="p-8 rounded-3xl bg-white border border-rose-200 text-center shadow-sm">
             <i class="bx bx-error-circle text-4xl text-rose-600 mb-2"></i>
             <h2 class="font-display text-lg font-bold uppercase text-carbon">Orden no encontrada</h2>
             <p class="text-xs text-muted mt-1">{{ errorMessage() }}</p>
-            <a routerLink="/" class="mt-4 inline-block px-5 py-2.5 rounded-full bg-carbon text-white text-xs font-bold uppercase">
+            <a routerLink="/" class="mt-4 inline-block px-5 py-2.5 rounded-full bg-carbon text-white text-xs font-tech font-bold uppercase">
               Ir a la Portada
             </a>
           </div>
@@ -58,7 +59,7 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
               <div>
                 <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-muted">Orden de Trabajo</span>
                 <h2 class="font-mono text-xl sm:text-2xl font-bold text-carbon">
-                  {{ data.orden.codigoOrden }}
+                  #{{ data.orden.codigoOrden }}
                 </h2>
               </div>
 
@@ -66,44 +67,45 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
                 <button
                   type="button"
                   (click)="showPdfModal.set(true)"
-                  class="px-3.5 py-1.5 rounded-full bg-carbon text-white hover:bg-zinc-800 text-xs font-sans font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors shadow-sm"
+                  class="px-4 py-2 rounded-full bg-carbon text-white hover:bg-zinc-800 text-xs font-tech font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors shadow-sm"
                 >
                   <i class="bx bx-printer text-volt text-sm"></i>
                   <span>Comprobante PDF</span>
                 </button>
 
                 <span
-                  class="px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider font-sans"
+                  class="px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider font-tech flex items-center gap-1.5"
                   [class.bg-emerald-100]="data.orden.estaAprobada"
                   [class.text-emerald-800]="data.orden.estaAprobada"
                   [class.bg-amber-100]="!data.orden.estaAprobada"
                   [class.text-amber-800]="!data.orden.estaAprobada"
                 >
-                  {{ data.orden.estaAprobada ? '✓ Aprobado por Cliente' : '⏳ Pendiente de Aprobación' }}
+                  <span class="h-2 w-2 rounded-full" [class.bg-emerald-500]="data.orden.estaAprobada" [class.bg-amber-500]="!data.orden.estaAprobada"></span>
+                  <span>{{ data.orden.estaAprobada ? 'Aprobado por Cliente' : 'Pendiente de Aprobación' }}</span>
                 </span>
               </div>
             </div>
 
             <!-- Datos Técnicos -->
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 items-center">
               <div>
-                <p class="text-[10px] font-sans font-bold uppercase tracking-wider text-muted">Vehículo</p>
+                <p class="text-[10px] font-mono font-bold uppercase tracking-wider text-muted">Vehículo</p>
                 <p class="font-display text-sm font-bold text-carbon uppercase">{{ data.vehiculo.marcaModelo }}</p>
               </div>
 
               <div>
-                <p class="text-[10px] font-sans font-bold uppercase tracking-wider text-muted">Patente / Dominio</p>
-                <p class="font-mono text-sm font-bold text-carbon">{{ data.vehiculo.patente }}</p>
+                <p class="text-[10px] font-mono font-bold uppercase tracking-wider text-muted mb-1">Chapa Patente</p>
+                <span class="plate-badge text-[10px]">{{ data.vehiculo.patente }}</span>
               </div>
 
               <div>
-                <p class="text-[10px] font-sans font-bold uppercase tracking-wider text-muted">Kilometraje</p>
+                <p class="text-[10px] font-mono font-bold uppercase tracking-wider text-muted">Kilometraje</p>
                 <p class="font-mono text-sm font-bold text-carbon">{{ data.orden.kilometraje | number }} KM</p>
               </div>
 
               <div>
-                <p class="text-[10px] font-sans font-bold uppercase tracking-wider text-muted">Titular</p>
-                <p class="font-sans text-sm font-bold text-carbon">{{ data.cliente.nombre }}</p>
+                <p class="text-[10px] font-mono font-bold uppercase tracking-wider text-muted">Titular</p>
+                <p class="font-tech text-sm font-bold text-carbon uppercase">{{ data.cliente.nombre }}</p>
               </div>
             </div>
           </div>
@@ -221,40 +223,58 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
           </div>
 
           <!-- 5. Tarjeta Resumen Financiero Dual (Tuulapp Bar) -->
-          <div class="rounded-3xl bg-carbon text-white p-6 shadow-xl mb-6">
+          <div class="rounded-3xl bg-carbon text-white p-6 shadow-xl mb-6 border border-zinc-800 tech-bracket">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 items-center">
               <div>
-                <p class="text-xs font-sans font-bold uppercase tracking-wider text-zinc-400">Total Cotizado (100%)</p>
-                <p class="font-mono text-xl sm:text-2xl font-bold text-zinc-300">
-                  $ {{ calculatedCotizado() | number:'1.0-0' }}
+                <p class="text-xs font-tech font-bold uppercase tracking-wider text-zinc-400">Total Cotizado (100%)</p>
+                <p class="font-mono text-xl sm:text-2xl font-bold text-zinc-300 mt-0.5">
+                  $ {{ calculatedCotizado() | number:'1.0-0' }} ARS
                 </p>
                 <p class="text-[11px] text-zinc-500 mt-1">Suma total de todos los trabajos sugeridos</p>
               </div>
 
               <div class="sm:text-right border-t sm:border-t-0 sm:border-l border-zinc-800 pt-4 sm:pt-0 sm:pl-6">
-                <p class="text-xs font-sans font-bold uppercase tracking-wider text-volt">Monto Aprobado por Vos</p>
-                <p class="font-mono text-2xl sm:text-3xl font-bold text-volt">
-                  $ {{ calculatedAprobado() | number:'1.0-0' }}
+                <p class="text-xs font-tech font-bold uppercase tracking-wider text-volt">Monto Aprobado por Vos</p>
+                <p class="font-mono text-2xl sm:text-3xl font-bold text-volt transition-all duration-300 mt-0.5">
+                  $ {{ calculatedAprobado() | number:'1.0-0' }} ARS
                 </p>
                 <p class="text-[11px] text-zinc-400 mt-1">Monto final sujeto a tu confirmación</p>
               </div>
             </div>
           </div>
 
-          <!-- 6. Canvas de Firma Digital Táctil -->
-          <div class="rounded-3xl bg-white p-5 sm:p-6 border border-border-subtle shadow-sm mb-6">
-            <h3 class="font-display text-sm font-bold uppercase tracking-wider text-carbon mb-2 flex items-center gap-2">
-              <i class="bx bx-pen text-volt text-lg"></i>
-              <span>Firma Digital de Conformidad</span>
-            </h3>
+          <!-- 6. Terminal de Certificación y Firma Digital -->
+          <div class="rounded-3xl bg-white p-5 sm:p-6 border border-border-subtle shadow-sm mb-6 tech-bracket">
+            <!-- Barra Superior Terminal -->
+            <div class="flex items-center justify-between pb-3 border-b border-border-subtle text-[10px] font-mono mb-4">
+              <span class="text-zinc-500 font-bold uppercase tracking-wider flex items-center gap-2">
+                <i class="bx bx-pen text-volt text-base"></i>
+                TERMINAL DE CERTIFICACIÓN MG-DS-2026
+              </span>
+              <span class="text-emerald-600 font-bold uppercase">
+                {{ hasSignature() ? '✓ TRAZO CAPTURADO' : '● ESPERANDO TRAZO' }}
+              </span>
+            </div>
+
             <p class="text-xs text-muted font-sans mb-4">
-              Dibujá tu firma con el dedo en el recuadro blanco para autorizar las reparaciones seleccionadas.
+              Dibujá tu firma con el dedo en el recuadro blanco para autorizar legalmente las reparaciones seleccionadas.
             </p>
 
-            <div class="relative w-full h-44 rounded-2xl bg-canvas border-2 border-dashed border-zinc-300 overflow-hidden touch-none mb-3">
+            <div class="relative w-full h-48 rounded-2xl bg-zinc-50 border-2 border-dashed border-zinc-300 overflow-hidden touch-none mb-3 shadow-inner">
+              <!-- Marca de Agua de Fondo -->
+              <div class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-5 select-none font-display font-black text-2xl sm:text-4xl text-carbon uppercase tracking-widest -rotate-6">
+                MECÁNICA GORDILLO
+              </div>
+
+              <!-- Línea Punteada Guía de Firma -->
+              <div class="pointer-events-none absolute bottom-8 inset-x-8 border-b border-dashed border-zinc-300 flex justify-between text-[9px] font-mono text-zinc-400 pb-1">
+                <span>FIRMA DEL CLIENTE / TITULAR</span>
+                <span>LA RIOJA</span>
+              </div>
+
               <canvas
                 #signatureCanvas
-                class="w-full h-full cursor-crosshair"
+                class="relative z-10 w-full h-full cursor-crosshair"
                 (mousedown)="startDrawing($event)"
                 (mousemove)="draw($event)"
                 (mouseup)="stopDrawing()"
@@ -265,7 +285,7 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
               ></canvas>
 
               @if (!hasSignature()) {
-                <div class="pointer-events-none absolute inset-0 flex items-center justify-center text-zinc-400 font-sans text-xs uppercase tracking-wider">
+                <div class="pointer-events-none absolute inset-0 flex items-center justify-center text-zinc-400 font-tech text-xs uppercase tracking-widest z-0">
                   ✍️ Firme aquí con su dedo
                 </div>
               }
@@ -275,13 +295,13 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
               <button
                 type="button"
                 (click)="clearSignature()"
-                class="px-4 py-2 rounded-xl border border-border-subtle text-xs font-sans font-bold text-muted hover:text-carbon uppercase tracking-wider transition-colors"
+                class="px-4 py-2 rounded-xl border border-border-subtle text-xs font-tech font-bold text-muted hover:text-carbon uppercase tracking-wider transition-colors"
               >
                 Borrar Firma
               </button>
 
-              <span class="text-[11px] text-muted font-sans">
-                Firma vinculante · Mecánica Gordillo
+              <span class="text-[11px] text-muted font-mono">
+                Certificación vinculante · Mecánica Gordillo
               </span>
             </div>
           </div>
@@ -292,7 +312,7 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
               type="button"
               [disabled]="isConfirming() || !hasSignature()"
               (click)="confirmarOrden('SI')"
-              class="w-full sm:flex-1 h-14 rounded-2xl bg-volt hover:bg-volt-hover text-carbon font-display text-xs sm:text-sm font-bold uppercase tracking-wider shadow-lg shadow-volt/30 flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+              class="hypercar-press w-full sm:flex-1 h-14 rounded-2xl bg-volt hover:bg-volt-light text-carbon font-tech text-xs sm:text-sm font-bold uppercase tracking-wider shadow-lg shadow-volt/30 flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <span>{{ isConfirming() ? 'ENVIANDO APROBACIÓN...' : '✓ SÍ, APRUEBO EL TRABAJO' }}</span>
             </button>
@@ -300,7 +320,7 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
             <a
               [href]="whatsappConsultUrl()"
               target="_blank"
-              class="w-full sm:w-auto h-14 px-8 rounded-2xl bg-canvas hover:bg-zinc-200 text-carbon font-sans text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors border border-border-subtle"
+              class="w-full sm:w-auto h-14 px-8 rounded-2xl bg-canvas hover:bg-zinc-200 text-carbon font-tech text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors border border-border-subtle"
             >
               <i class="bx bxl-whatsapp text-xl text-emerald-600"></i>
               <span>NO, CONSULTAR CON MAXI</span>
