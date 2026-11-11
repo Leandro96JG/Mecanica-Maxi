@@ -1,0 +1,268 @@
+import { Component, ChangeDetectionStrategy, input, output } from '@angular/core';
+import { CommonModule } from '@angular/common';
+
+@Component({
+  selector: 'app-order-pdf-modal',
+  standalone: true,
+  imports: [CommonModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-carbon/80 backdrop-blur-sm overflow-y-auto print:p-0 print:bg-white print:static">
+      <div class="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-border-subtle overflow-hidden flex flex-col max-h-[95vh] print:max-h-none print:shadow-none print:border-none print:rounded-none">
+        
+        <!-- Barra de Acciones Superior (Oculta al Imprimir) -->
+        <header class="px-6 py-4 bg-carbon text-white flex items-center justify-between shrink-0 print:hidden">
+          <div class="flex items-center gap-3">
+            <div class="h-9 w-9 rounded-xl bg-volt text-carbon font-bold flex items-center justify-center text-lg">
+              <i class="bx bx-printer"></i>
+            </div>
+            <div>
+              <h3 class="font-display text-sm font-bold uppercase tracking-wider text-white">
+                Comprobante Oficial de Presupuesto / Servicio
+              </h3>
+              <span class="font-mono text-[11px] text-zinc-400">Orden #{{ order()?.codigoOrden }} · Mecánica Gordillo</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              (click)="printPdf()"
+              class="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-volt text-carbon font-sans text-xs font-bold uppercase tracking-wider hover:bg-volt-light active:scale-95 transition-all shadow-sm"
+            >
+              <i class="bx bx-download text-base"></i>
+              <span>Imprimir / Guardar PDF</span>
+            </button>
+            <button
+              type="button"
+              (click)="close.emit()"
+              class="h-8 w-8 rounded-full bg-zinc-800 text-zinc-400 hover:text-white flex items-center justify-center"
+            >
+              <i class="bx bx-x text-xl"></i>
+            </button>
+          </div>
+        </header>
+
+        <!-- Contenedor del Documento A4 Imprimible -->
+        <div id="printable-order-sheet" class="p-6 sm:p-10 overflow-y-auto space-y-6 flex-1 text-primary print:p-0 print:overflow-visible font-sans bg-white">
+          
+          <!-- Encabezado Membretado Oficial -->
+          <div class="border-b-2 border-carbon pb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+              <div class="h-14 w-14 rounded-2xl bg-carbon text-volt font-display font-bold text-2xl flex items-center justify-center shadow-md print:border print:border-black">
+                MG
+              </div>
+              <div>
+                <h1 class="font-display text-xl sm:text-2xl font-bold uppercase tracking-wider text-carbon leading-none">
+                  MECÁNICA GORDILLO
+                </h1>
+                <p class="text-xs text-muted font-sans mt-1">Inyección Electrónica · Frenos · Diagnóstico Computarizado</p>
+                <p class="text-[11px] text-muted font-sans">Av. San Nicolás de Bari 450 · La Rioja Capital · Tel: +54 9 380 455-6677</p>
+              </div>
+            </div>
+
+            <!-- Datos de la Orden -->
+            <div class="text-left sm:text-right">
+              <span class="inline-block px-3 py-1 rounded-lg bg-carbon text-volt font-mono text-sm font-bold tracking-wider mb-1">
+                #{{ order()?.codigoOrden || order()?.orden?.codigoOrden }}
+              </span>
+              <p class="text-[11px] text-muted font-mono">
+                Fecha: {{ (order()?.createdAt || order()?.fechaIngreso || order()?.orden?.fechaIngreso) | date:'dd/MM/yyyy HH:mm' }}
+              </p>
+              <p class="text-[10px] text-zinc-500 font-mono truncate max-w-xs">
+                Hash: {{ order()?.hashToken || order()?.orden?.hashToken || 'VERIFICADO-MG' }}
+              </p>
+            </div>
+          </div>
+
+          <!-- Grilla de Cliente y Vehículo -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-canvas print:bg-zinc-100 print:border border border-border-subtle text-xs">
+            <!-- Datos del Cliente -->
+            <div class="space-y-1">
+              <p class="font-mono text-[10px] uppercase font-bold text-muted tracking-wider">Cliente / Titular</p>
+              <p class="font-display text-sm font-bold uppercase tracking-wider text-carbon">
+                {{ order()?.cliente?.nombre || order()?.vehiculo?.titulares?.[0]?.cliente?.nombre || 'Cliente Registrado' }}
+              </p>
+              <p class="font-mono text-xs text-muted">
+                Tel: {{ order()?.cliente?.telefono || order()?.vehiculo?.titulares?.[0]?.cliente?.telefono || order()?.taller?.telefonoWhatsApp || '-' }}
+              </p>
+              @if (order()?.cliente?.dni) {
+                <p class="font-mono text-xs text-muted">DNI: {{ order()?.cliente?.dni }}</p>
+              }
+            </div>
+
+            <!-- Datos del Rodado -->
+            <div class="space-y-1">
+              <p class="font-mono text-[10px] uppercase font-bold text-muted tracking-wider">Vehículo</p>
+              <div class="flex items-center gap-2">
+                <span class="font-display text-sm font-bold uppercase tracking-wider text-carbon">
+                  {{ order()?.vehiculo?.marcaModelo || (order()?.vehiculo?.marca + ' ' + order()?.vehiculo?.modelo) }}
+                  @if (order()?.vehiculo?.anio) {
+                    ({{ order()?.vehiculo?.anio }})
+                  }
+                </span>
+                <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-carbon text-white print:border print:text-black print:bg-transparent">
+                  {{ order()?.vehiculo?.patente || 'EN TRÁMITE' }}
+                </span>
+              </div>
+              <p class="font-mono text-xs text-muted">
+                Kilometraje de Ingreso: {{ (order()?.kilometrajeIngreso || order()?.orden?.kilometraje) | number }} KM · Combustible: {{ order()?.nivelCombustible || order()?.orden?.nivelCombustible || '-' }}
+              </p>
+            </div>
+          </div>
+
+          <!-- Observaciones de Recepción si existen -->
+          @if (order()?.observacionesRecepcion || order()?.orden?.observaciones) {
+            <div class="p-3 rounded-xl bg-zinc-50 border border-zinc-200 text-xs">
+              <span class="font-mono font-bold text-[10px] text-muted uppercase">Observaciones Técnicas de Recepción:</span>
+              <p class="text-zinc-700 mt-0.5">{{ order()?.observacionesRecepcion || order()?.orden?.observaciones }}</p>
+            </div>
+          }
+
+          <!-- Desglose de Motivos e Ítems -->
+          <div class="space-y-4">
+            <h3 class="font-display text-xs font-bold uppercase tracking-wider text-carbon border-b pb-1">
+              Detalle de Trabajos y Repuestos
+            </h3>
+
+            @for (motivo of order()?.motivos; track motivo.id; let mIdx = $index) {
+              <div class="border border-border-subtle rounded-xl overflow-hidden print:border-black">
+                <!-- Cabecera del Motivo -->
+                <div class="bg-zinc-100 p-2.5 flex items-center justify-between border-b border-border-subtle">
+                  <div class="flex items-center gap-2">
+                    <span class="h-5 w-5 rounded bg-carbon text-white text-[10px] font-bold flex items-center justify-center">
+                      {{ mIdx + 1 }}
+                    </span>
+                    <span class="font-display text-xs font-bold uppercase tracking-wider text-carbon">
+                      {{ motivo.titulo }}
+                    </span>
+                  </div>
+
+                  <span
+                    class="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase"
+                    [class.bg-emerald-100]="motivo.estado === 'APROBADO'"
+                    [class.text-emerald-800]="motivo.estado === 'APROBADO'"
+                    [class.bg-rose-100]="motivo.estado === 'RECHAZADO'"
+                    [class.text-rose-800]="motivo.estado === 'RECHAZADO'"
+                    [class.bg-zinc-200]="motivo.estado === 'PENDIENTE'"
+                    [class.text-zinc-800]="motivo.estado === 'PENDIENTE'"
+                  >
+                    {{ motivo.estado }}
+                  </span>
+                </div>
+
+                <!-- Tabla de Ítems del Motivo -->
+                <table class="w-full text-left text-xs font-sans">
+                  <thead class="bg-zinc-50 border-b border-border-subtle text-[10px] font-mono uppercase text-muted">
+                    <tr>
+                      <th class="p-2">Tipo</th>
+                      <th class="p-2">Descripción</th>
+                      <th class="p-2 text-center">Cant.</th>
+                      <th class="p-2 text-right">P. Unitario</th>
+                      <th class="p-2 text-right">Subtotal</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-border-subtle">
+                    @for (item of motivo.items; track item.id) {
+                      <tr>
+                        <td class="p-2 font-mono text-[10px] text-muted">
+                          {{ item.tipo === 'REPUESTO' ? 'Repuesto' : 'Mano Obra' }}
+                        </td>
+                        <td class="p-2 font-medium text-carbon">{{ item.descripcion }}</td>
+                        <td class="p-2 font-mono text-center">{{ item.cantidad }}</td>
+                        <td class="p-2 font-mono text-right">\${{ item.precioUnitario | number:'1.0-0' }}</td>
+                        <td class="p-2 font-mono text-right font-bold text-carbon">
+                          \${{ item.subtotal | number:'1.0-0' }}
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </div>
+
+          <!-- Resumen Financiero: Presupuesto Cotizado vs Aprobado -->
+          <div class="border-t-2 border-carbon pt-4 flex flex-col sm:flex-row items-end sm:items-center justify-between gap-4">
+            <div class="text-[11px] text-muted max-w-sm">
+              <p class="font-bold text-carbon">Presupuesto válido por 15 días corridos.</p>
+              <p>Los precios están sujetos a variaciones de proveedores de repuestos. Impuesto 0% incluido.</p>
+            </div>
+
+            <div class="w-full sm:w-72 space-y-2 bg-zinc-100 p-3.5 rounded-xl border border-zinc-200">
+              <div class="flex items-center justify-between text-xs font-mono text-muted">
+                <span>Total Cotizado:</span>
+                <span class="font-bold text-carbon">\${{ order()?.totalCotizado | number:'1.0-0' }} ARS</span>
+              </div>
+              <div class="flex items-center justify-between text-sm sm:text-base font-mono font-bold text-carbon border-t border-zinc-300 pt-1.5">
+                <span>TOTAL APROBADO:</span>
+                <span class="text-emerald-700 font-extrabold">\${{ order()?.totalAprobado | number:'1.0-0' }} ARS</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bloque de Firma Digital y Conformidad -->
+          <div class="border-t border-border-subtle pt-6 grid grid-cols-1 sm:grid-cols-2 gap-6 items-end">
+            <!-- Firma del Cliente -->
+            <div class="border border-zinc-300 rounded-xl p-3 bg-zinc-50 text-center min-h-[110px] flex flex-col justify-between">
+              <span class="text-[10px] font-mono uppercase text-muted block mb-1">Firma de Conformidad del Cliente</span>
+              
+              @if (order()?.firma?.firmaUrl || order()?.firma?.trazoSvgUrl || order()?.firmaCliente?.trazoSvgUrl) {
+                <div class="h-16 flex items-center justify-center">
+                  <img
+                    [src]="order()?.firma?.firmaUrl || order()?.firma?.trazoSvgUrl || order()?.firmaCliente?.trazoSvgUrl"
+                    alt="Firma Digital Cliente"
+                    class="h-full max-w-[200px] object-contain"
+                  />
+                </div>
+                <div class="text-[9px] font-mono text-zinc-500 mt-1">
+                  Firmado digitalmente el {{ (order()?.firma?.fechaHora || order()?.firma?.firmadoEn || order()?.firmaCliente?.firmadoEn) | date:'dd/MM/yyyy HH:mm' }}
+                </div>
+              } @else {
+                <div class="h-14 border-b border-dashed border-zinc-400 mx-6 mb-2"></div>
+                <span class="text-[10px] font-mono text-zinc-400">Aclaración y Firma Manuscrita</span>
+              }
+            </div>
+
+            <!-- Firma del Taller -->
+            <div class="border border-zinc-300 rounded-xl p-3 bg-zinc-50 text-center min-h-[110px] flex flex-col justify-between">
+              <span class="text-[10px] font-mono uppercase text-muted block mb-1">Mecánica Gordillo · Responsable Técnico</span>
+              <div class="h-14 flex items-center justify-center font-display text-sm font-bold uppercase text-carbon tracking-wider">
+                Maximiliano Gordillo
+              </div>
+              <span class="text-[9px] font-mono text-zinc-500">La Rioja, República Argentina</span>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </div>
+  `,
+  styles: [`
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #printable-order-sheet, #printable-order-sheet * {
+        visibility: visible;
+      }
+      #printable-order-sheet {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        margin: 0;
+        padding: 20px !important;
+      }
+    }
+  `],
+})
+export class OrderPdfModalComponent {
+  order = input.required<any>();
+  close = output<void>();
+
+  printPdf() {
+    window.print();
+  }
+}

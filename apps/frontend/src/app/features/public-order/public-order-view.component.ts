@@ -3,11 +3,12 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { OrdersService } from '../../core/services/orders.service';
 import { PublicOrderData, MotivoIngreso } from '../../core/models/order.model';
+import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
 
 @Component({
   selector: 'app-public-order-view',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, OrderPdfModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="min-h-screen bg-canvas text-primary selection:bg-volt selection:text-carbon pb-24">
@@ -61,7 +62,16 @@ import { PublicOrderData, MotivoIngreso } from '../../core/models/order.model';
                 </h2>
               </div>
 
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  (click)="showPdfModal.set(true)"
+                  class="px-3.5 py-1.5 rounded-full bg-carbon text-white hover:bg-zinc-800 text-xs font-sans font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors shadow-sm"
+                >
+                  <i class="bx bx-printer text-volt text-sm"></i>
+                  <span>Comprobante PDF</span>
+                </button>
+
                 <span
                   class="px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider font-sans"
                   [class.bg-emerald-100]="data.orden.estaAprobada"
@@ -296,6 +306,13 @@ import { PublicOrderData, MotivoIngreso } from '../../core/models/order.model';
               <span>NO, CONSULTAR CON MAXI</span>
             </a>
           </div>
+
+          @if (showPdfModal() && pdfOrderPayload()) {
+            <app-order-pdf-modal
+              [order]="pdfOrderPayload()!"
+              (close)="showPdfModal.set(false)"
+            />
+          }
         }
       </main>
     </div>
@@ -309,9 +326,44 @@ export class PublicOrderViewComponent implements OnInit {
 
   isLoading = signal(true);
   isConfirming = signal(false);
+  showPdfModal = signal(false);
   errorMessage = signal<string | null>(null);
   orderData = signal<PublicOrderData | null>(null);
   localMotivos = signal<MotivoIngreso[]>([]);
+
+  readonly pdfOrderPayload = computed(() => {
+    const data = this.orderData();
+    if (!data) return null;
+    const token = data.orden.hashToken || this.route.snapshot.paramMap.get('hashToken') || '';
+    return {
+      codigoOrden: data.orden.codigoOrden,
+      hashToken: token,
+      createdAt: data.orden.fechaIngreso,
+      totalCotizado: this.calculatedCotizado(),
+      totalAprobado: this.calculatedAprobado(),
+      kilometrajeIngreso: data.orden.kilometraje,
+      nivelCombustible: data.orden.nivelCombustible,
+      observacionesRecepcion: data.orden.observaciones,
+      cliente: data.cliente,
+      vehiculo: {
+        marcaModelo: data.vehiculo.marcaModelo,
+        anio: data.vehiculo.anio,
+        patente: data.vehiculo.patente,
+      },
+      motivos: this.localMotivos().map((m) => ({
+        id: m.id,
+        titulo: m.titulo,
+        estado: m.aprobado ? 'APROBADO' : 'PENDIENTE',
+        items: m.items,
+      })),
+      firma: data.firma
+        ? {
+            trazoSvgUrl: data.firma.firmaUrl,
+            firmadoEn: data.firma.fechaHora,
+          }
+        : null,
+    };
+  });
 
   hasSignature = signal(false);
   private ctx: CanvasRenderingContext2D | null = null;

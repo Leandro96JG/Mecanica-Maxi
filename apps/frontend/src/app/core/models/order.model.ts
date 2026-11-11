@@ -42,6 +42,7 @@ export interface PublicOrderData {
   orden: {
     id: string;
     codigoOrden: string;
+    hashToken?: string;
     fechaIngreso: string;
     estado: EstadoOrden;
     kilometraje: number;

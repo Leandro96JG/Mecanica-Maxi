@@ -31,4 +31,8 @@ export class FicheroService {
     if (q) params = params.set('q', q);
     return this.http.get<any[]>(`${this.apiUrl}/clientes`, { params });
   }
+
+  assignTitular(data: { vehiculoId: string; clienteId: string; esTitularActual?: boolean }): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/asignar-titular`, data);
+  }
 }

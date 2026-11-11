@@ -1,0 +1,19 @@
+{
+  "name": "Mecánica Gordillo · La Rioja",
+  "short_name": "Mecánica Gordillo",
+  "description": "Sistema PWA de Gestión de Taller, Presupuestos Interactivos y Fichero Histórico de Vehículos para Mecánica Gordillo",
+  "start_url": "/admin",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F2F3F5",
+  "theme_color": "#111315",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

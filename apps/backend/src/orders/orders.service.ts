@@ -184,6 +184,7 @@ export class OrdersService {
       orden: {
         id: orden.id,
         codigoOrden: orden.codigoOrden,
+        hashToken: orden.hashToken,
         fechaIngreso: orden.fechaIngreso,
         estado: orden.estado,
         kilometraje: orden.kilometrajeIngreso,
