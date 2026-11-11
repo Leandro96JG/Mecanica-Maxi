@@ -59,7 +59,7 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
               <div>
                 <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-muted">Orden de Trabajo</span>
                 <h2 class="font-mono text-xl sm:text-2xl font-bold text-carbon">
-                  #{{ data.orden.codigoOrden }}
+                  {{ formatOrderCode(data.orden.codigoOrden) }}
                 </h2>
               </div>
 
@@ -503,6 +503,11 @@ export class PublicOrderViewComponent implements OnInit {
     if (!canvas || !this.ctx) return;
     this.ctx.clearRect(0, 0, canvas.width, canvas.height);
     this.hasSignature.set(false);
+  }
+
+  formatOrderCode(code: string | undefined): string {
+    if (!code) return '';
+    return code.startsWith('#') ? code : `#${code}`;
   }
 
   confirmarOrden(decision: 'SI' | 'NO') {

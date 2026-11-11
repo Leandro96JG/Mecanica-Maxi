@@ -240,7 +240,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                         {{ currentOrder()?.estado || 'EN TALLER' }}
                       </span>
                       <span class="font-mono text-xs font-semibold text-zinc-600">
-                        Edición {{ currentOrder()?.vehiculo?.anio || '2021' }} · #{{ currentOrder()?.codigoOrden || '202611110001' }}
+                        Edición {{ currentOrder()?.vehiculo?.anio || '2021' }} · {{ formatOrderCode(currentOrder()?.codigoOrden || '202611110001') }}
                       </span>
                     </div>
 
@@ -395,7 +395,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                     <div class="flex items-center justify-between mb-2">
                       <div>
                         <h4 class="font-tech text-xs font-bold uppercase tracking-wider text-carbon">
-                          Orden #{{ currentOrder()?.codigoOrden || '202611110001' }}
+                          Orden {{ formatOrderCode(currentOrder()?.codigoOrden || '202611110001') }}
                         </h4>
                         <p class="font-mono text-[11px] text-muted">
                           Turno Mañana · 08:30 hs
@@ -613,7 +613,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                       >
                         <div>
                           <div class="flex items-center gap-2">
-                            <span class="font-mono font-bold text-carbon">#{{ ord.codigoOrden }}</span>
+                            <span class="font-mono font-bold text-carbon">{{ formatOrderCode(ord.codigoOrden) }}</span>
                             <span class="font-mono text-[10px] bg-carbon text-volt px-1.5 py-0.5 rounded font-bold">
                               {{ ord.vehiculo?.patente || 'EN TRÁMITE' }}
                             </span>
@@ -749,7 +749,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                         <div class="p-3.5 bg-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
                           <div class="flex items-center gap-3">
                             <span class="font-mono font-bold text-carbon bg-canvas px-2.5 py-1 rounded-lg border border-border-subtle">
-                              #{{ ord.codigoOrden }}
+                              {{ formatOrderCode(ord.codigoOrden) }}
                             </span>
                             <div>
                               <span class="font-sans font-semibold text-carbon">
@@ -1167,6 +1167,11 @@ export class AdminShellComponent implements OnInit {
     }
     return 'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=1280&q=80';
   });
+
+  formatOrderCode(code: string | undefined): string {
+    if (!code) return '';
+    return code.startsWith('#') ? code : `#${code}`;
+  }
 
   ngOnInit() {
     this.loadOrders();
