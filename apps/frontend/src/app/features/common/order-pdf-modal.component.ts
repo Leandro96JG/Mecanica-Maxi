@@ -207,16 +207,16 @@ import { CommonModule } from '@angular/common';
             <div class="border border-zinc-300 rounded-xl p-3 bg-zinc-50 text-center min-h-[110px] flex flex-col justify-between">
               <span class="text-[10px] font-mono uppercase text-muted block mb-1">Firma de Conformidad del Cliente</span>
               
-              @if (order()?.firma?.firmaUrl || order()?.firma?.trazoSvgUrl || order()?.firmaCliente?.trazoSvgUrl) {
+              @if (order()?.firma?.firmaUrl || order()?.firma?.trazoSvgUrl || order()?.firmaCliente?.trazoSvgUrl || order()?.firmaCliente?.firmaUrl) {
                 <div class="h-16 flex items-center justify-center">
                   <img
-                    [src]="order()?.firma?.firmaUrl || order()?.firma?.trazoSvgUrl || order()?.firmaCliente?.trazoSvgUrl"
+                    [src]="order()?.firma?.firmaUrl || order()?.firma?.trazoSvgUrl || order()?.firmaCliente?.trazoSvgUrl || order()?.firmaCliente?.firmaUrl"
                     alt="Firma Digital Cliente"
                     class="h-full max-w-[200px] object-contain"
                   />
                 </div>
                 <div class="text-[9px] font-mono text-zinc-500 mt-1">
-                  Firmado digitalmente el {{ (order()?.firma?.fechaHora || order()?.firma?.firmadoEn || order()?.firmaCliente?.firmadoEn) | date:'dd/MM/yyyy HH:mm' }}
+                  Firmado digitalmente el {{ (order()?.firma?.fechaHora || order()?.firma?.firmadoEn || order()?.firmaCliente?.firmadoEn || order()?.firmaCliente?.fechaHora) | date:'dd/MM/yyyy HH:mm' }}
                 </div>
               } @else {
                 <div class="h-14 border-b border-dashed border-zinc-400 mx-6 mb-2"></div>

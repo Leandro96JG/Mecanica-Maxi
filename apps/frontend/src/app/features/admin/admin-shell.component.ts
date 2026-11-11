@@ -245,8 +245,19 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                   <!-- Cabecera Superior Interna: Estado, Edición y Título Grande -->
                   <div class="z-20 flex flex-col items-start gap-3">
                     <div class="flex items-center gap-3">
-                      <span class="px-3.5 py-1 rounded-full bg-surface/90 text-primary font-tech text-xs font-bold uppercase tracking-wider shadow-sm border border-border-subtle backdrop-blur-md">
-                        {{ currentOrder()?.estado || 'EN TALLER' }}
+                      <span
+                        class="px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider font-tech shadow-sm border backdrop-blur-md"
+                        [class.bg-emerald-500/15]="isOrderFullyApproved(currentOrder())"
+                        [class.text-emerald-400]="isOrderFullyApproved(currentOrder())"
+                        [class.border-emerald-500/30]="isOrderFullyApproved(currentOrder())"
+                        [class.bg-amber-500/15]="isOrderPartiallyApproved(currentOrder())"
+                        [class.text-amber-400]="isOrderPartiallyApproved(currentOrder())"
+                        [class.border-amber-500/30]="isOrderPartiallyApproved(currentOrder())"
+                        [class.bg-surface/90]="!isOrderApproved(currentOrder())"
+                        [class.text-primary]="!isOrderApproved(currentOrder())"
+                        [class.border-border-subtle]="!isOrderApproved(currentOrder())"
+                      >
+                        {{ getOrderStatusLabel(currentOrder()) }}
                       </span>
                       <span class="font-mono text-xs font-semibold text-zinc-300">
                         Edición {{ currentOrder()?.vehiculo?.anio || '2021' }} · {{ formatOrderCode(currentOrder()?.codigoOrden || '202611110001') }}
@@ -640,10 +651,11 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                           </span>
                           <span
                             class="text-[9px] font-bold uppercase"
-                            [class.text-emerald-500]="ord.totalAprobado > 0"
-                            [class.text-amber-500]="ord.totalAprobado === 0"
+                            [class.text-emerald-500]="isOrderFullyApproved(ord)"
+                            [class.text-amber-500]="isOrderPartiallyApproved(ord)"
+                            [class.text-zinc-400]="!isOrderApproved(ord)"
                           >
-                            {{ ord.totalAprobado > 0 ? 'Aprobado' : 'Cotizado' }}
+                            {{ getOrderListBadge(ord) }}
                           </span>
                         </div>
                       </div>
@@ -1285,5 +1297,44 @@ export class AdminShellComponent implements OnInit {
     } catch {
       alert('Error al transferir titularidad');
     }
+  }
+
+  getOrderStatusLabel(order: any): string {
+    if (!order) return 'EN TALLER';
+    if (order.estado === 'APROBADO' || Number(order.totalAprobado) > 0) {
+      const cot = Number(order.totalCotizado || 0);
+      const apr = Number(order.totalAprobado || 0);
+      if (apr < cot && cot > 0) {
+        const aprobados = (order.motivos || []).filter((m: any) => m.estado === 'APROBADO').length;
+        const total = (order.motivos || []).length;
+        return total > 0 ? `APROBADO PARCIAL (${aprobados}/${total})` : 'APROBADO PARCIAL';
+      }
+      return 'APROBADO TOTAL';
+    }
+    return order.estado || 'EN TALLER';
+  }
+
+  isOrderApproved(ord: any): boolean {
+    return ord?.estado === 'APROBADO' || Number(ord?.totalAprobado) > 0;
+  }
+
+  isOrderFullyApproved(ord: any): boolean {
+    if (!this.isOrderApproved(ord)) return false;
+    const cot = Number(ord?.totalCotizado || 0);
+    const apr = Number(ord?.totalAprobado || 0);
+    return apr >= cot && cot > 0;
+  }
+
+  isOrderPartiallyApproved(ord: any): boolean {
+    if (!this.isOrderApproved(ord)) return false;
+    const cot = Number(ord?.totalCotizado || 0);
+    const apr = Number(ord?.totalAprobado || 0);
+    return apr < cot;
+  }
+
+  getOrderListBadge(ord: any): string {
+    if (this.isOrderFullyApproved(ord)) return 'Aprobado Total';
+    if (this.isOrderPartiallyApproved(ord)) return 'Aprobado Parcial';
+    return ord?.estado === 'COTIZADO' ? 'Cotizado' : 'En Taller';
   }
 }

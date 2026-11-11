@@ -1,0 +1,172 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { OrdersService } from './orders.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { MediaService } from '../media/media.service';
+import { ConflictException, BadRequestException, NotFoundException } from '@nestjs/common';
+import { ClientDecisionEnum } from './dto/confirm-quote.dto';
+import { EstadoOrden, EstadoMotivo } from '@prisma/client';
+
+describe('OrdersService - confirmPublicOrder', () => {
+  let service: OrdersService;
+  let prisma: any;
+  let mediaService: any;
+
+  beforeEach(async () => {
+    prisma = {
+      ordenServicio: {
+        findUnique: jest.fn(),
+        update: jest.fn(),
+      },
+      motivoIngreso: {
+        update: jest.fn(),
+      },
+      firmaCliente: {
+        create: jest.fn(),
+      },
+      $transaction: jest.fn((cb) => cb(prisma)),
+    };
+
+    mediaService = {
+      uploadSignatureImage: jest.fn().mockResolvedValue('https://res.cloudinary.com/demo/firmas/sig123.png'),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        OrdersService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: MediaService, useValue: mediaService },
+      ],
+    }).compile();
+
+    service = module.get<OrdersService>(OrdersService);
+  });
+
+  it('debe lanzar NotFoundException si la orden con hashToken no existe', async () => {
+    prisma.ordenServicio.findUnique.mockResolvedValue(null);
+
+    await expect(
+      service.confirmPublicOrder('token-inexistente', {
+        decision: ClientDecisionEnum.SI,
+        motivosAprobadosIds: ['m1'],
+        firmaBase64: 'data:image/png;base64,mock',
+      }),
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  it('debe lanzar ConflictException si la orden ya está aprobada o ya tiene firma', async () => {
+    prisma.ordenServicio.findUnique.mockResolvedValue({
+      id: 'ord-1',
+      estado: EstadoOrden.APROBADO,
+      firma: { id: 'firma-1' },
+      motivos: [],
+    });
+
+    await expect(
+      service.confirmPublicOrder('token-aprobado', {
+        decision: ClientDecisionEnum.SI,
+        motivosAprobadosIds: ['m1'],
+        firmaBase64: 'data:image/png;base64,mock',
+      }),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('debe lanzar BadRequestException si el cliente desmarca todos los motivos y envía decisión SI', async () => {
+    prisma.ordenServicio.findUnique.mockResolvedValue({
+      id: 'ord-1',
+      estado: EstadoOrden.COTIZADO,
+      firma: null,
+      motivos: [{ id: 'm1', titulo: 'Frenos', items: [] }],
+    });
+
+    await expect(
+      service.confirmPublicOrder('token-valido', {
+        decision: ClientDecisionEnum.SI,
+        motivosAprobadosIds: [],
+        firmaBase64: 'data:image/png;base64,mock',
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('debe registrar aprobación parcial si el cliente aprueba 1 de 2 motivos', async () => {
+    const mockOrder = {
+      id: 'ord-1',
+      codigoOrden: '#202611110001',
+      estado: EstadoOrden.COTIZADO,
+      firma: null,
+      motivos: [
+        {
+          id: 'm1',
+          titulo: 'Service Aceite',
+          items: [{ subtotal: 50000 }],
+        },
+        {
+          id: 'm2',
+          titulo: 'Pastillas de Freno',
+          items: [{ subtotal: 30000 }],
+        },
+      ],
+    };
+
+    prisma.ordenServicio.findUnique.mockResolvedValue(mockOrder);
+    prisma.firmaCliente.create.mockResolvedValue({
+      id: 'firma-1',
+      fechaHora: new Date('2026-11-11T12:00:00Z'),
+    });
+
+    const result = await service.confirmPublicOrder('token-valido', {
+      decision: ClientDecisionEnum.SI,
+      motivosAprobadosIds: ['m1'], // Solo aprueba m1
+      firmaBase64: 'data:image/png;base64,mock',
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.estado).toBe(EstadoOrden.APROBADO);
+    expect(result.totalAprobado).toBe(50000);
+    expect(result.totalCotizado).toBe(80000);
+    expect(result.esAprobacionTotal).toBe(false);
+    expect(result.motivosAprobadosCount).toBe(1);
+    expect(result.motivosTotalCount).toBe(2);
+    expect(mediaService.uploadSignatureImage).toHaveBeenCalledWith('#202611110001', 'data:image/png;base64,mock');
+  });
+
+  it('debe registrar aprobación total si el cliente aprueba todos los motivos', async () => {
+    const mockOrder = {
+      id: 'ord-1',
+      codigoOrden: '#202611110001',
+      estado: EstadoOrden.COTIZADO,
+      firma: null,
+      motivos: [
+        {
+          id: 'm1',
+          titulo: 'Service Aceite',
+          items: [{ subtotal: 50000 }],
+        },
+        {
+          id: 'm2',
+          titulo: 'Pastillas de Freno',
+          items: [{ subtotal: 30000 }],
+        },
+      ],
+    };
+
+    prisma.ordenServicio.findUnique.mockResolvedValue(mockOrder);
+    prisma.firmaCliente.create.mockResolvedValue({
+      id: 'firma-1',
+      fechaHora: new Date('2026-11-11T12:00:00Z'),
+    });
+
+    const result = await service.confirmPublicOrder('token-valido', {
+      decision: ClientDecisionEnum.SI,
+      motivosAprobadosIds: ['m1', 'm2'], // Aprueba ambos
+      firmaBase64: 'data:image/png;base64,mock',
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.estado).toBe(EstadoOrden.APROBADO);
+    expect(result.totalAprobado).toBe(80000);
+    expect(result.totalCotizado).toBe(80000);
+    expect(result.esAprobacionTotal).toBe(true);
+    expect(result.motivosAprobadosCount).toBe(2);
+    expect(result.motivosTotalCount).toBe(2);
+  });
+});

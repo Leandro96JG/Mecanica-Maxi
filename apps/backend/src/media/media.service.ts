@@ -42,7 +42,11 @@ export class MediaService {
   ): Promise<{ url: string; publicId: string; bytes: number }> {
     if (!this.isCloudinaryConfigured) {
       const mockId = `mock_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      const mockUrl = `https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=1280&q=80`;
+      // Para firmas táctiles en local dev, devolver el data URL real para que el trazo sea visible en pantalla y PDF
+      const mockUrl = folder.includes('firmas')
+        ? `data:image/${format};base64,${buffer.toString('base64')}`
+        : `https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=1280&q=80`;
+
       return {
         url: mockUrl,
         publicId: `${folder}/${mockId}`,
@@ -102,6 +106,18 @@ export class MediaService {
         pesoBytes: result.bytes,
       },
     });
+  }
+
+  /**
+   * Sube una firma digital a Cloudinary (fuera de la transacción de base de datos)
+   * y devuelve la URL segura final (o dataURL en desarrollo).
+   */
+  async uploadSignatureImage(codigoOrden: string, base64Data: string): Promise<string> {
+    const base64Clean = base64Data.replace(/^data:image\/\w+;base64,/, '');
+    const buffer = Buffer.from(base64Clean, 'base64');
+    const folder = `mecanica-gordillo/ordenes/${codigoOrden.replace('#', '')}/firmas`;
+    const result = await this.uploadBuffer(buffer, folder, 'png');
+    return result.url;
   }
 
   /**

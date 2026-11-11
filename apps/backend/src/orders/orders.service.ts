@@ -1,6 +1,7 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { MediaService } from '../media/media.service';
 import { CreateOrderDto, CreateMotivoDto } from './dto/create-order.dto';
 import { ConfirmQuoteDto, ClientDecisionEnum } from './dto/confirm-quote.dto';
 import { calculateItemFinancials, calculateDualTotals } from './utils/quote-calculator';
@@ -8,7 +9,10 @@ import { EstadoOrden, EstadoMotivo, Prisma } from '@prisma/client';
 
 @Injectable()
 export class OrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mediaService: MediaService,
+  ) {}
 
   /**
    * Generador transaccional y atómico del código correlativo #YYYYMMDDXXXX.
@@ -232,6 +236,8 @@ export class OrdersService {
         ? {
             fechaHora: orden.firma.fechaHora,
             firmaUrl: orden.firma.firmaUrl,
+            ipOrigen: orden.firma.ipOrigen,
+            motivosAprobadosSnapshot: orden.firma.motivosAprobadosSnapshot,
           }
         : null,
     };
@@ -239,24 +245,38 @@ export class OrdersService {
 
   /**
    * Confirmación y firma digital del cliente desde su smartphone (/orden/:hashToken/confirm).
+   * Desacopla la subida a Cloudinary fuera de la transacción para evitar bloqueos largos de BD.
    */
   async confirmPublicOrder(hashToken: string, dto: ConfirmQuoteDto, clientIp?: string, clientUserAgent?: string) {
-    return this.prisma.$transaction(async (tx) => {
-      const orden = await tx.ordenServicio.findUnique({
-        where: { hashToken },
-        include: {
-          motivos: {
-            include: { items: true },
-          },
+    // 1. Verificación previa de existencia e inmutabilidad
+    const orden = await this.prisma.ordenServicio.findUnique({
+      where: { hashToken },
+      include: {
+        motivos: {
+          include: { items: true },
         },
-      });
+        firma: true,
+      },
+    });
 
-      if (!orden) {
-        throw new NotFoundException('Orden no encontrada');
-      }
+    if (!orden) {
+      throw new NotFoundException('Orden no encontrada');
+    }
 
-      // 1. Actualizar el estado de cada motivo según la selección del cliente
-      const aprobadosIdsSet = new Set(dto.motivosAprobadosIds);
+    if (orden.estado === EstadoOrden.APROBADO || orden.firma) {
+      throw new ConflictException('Esta orden ya fue certificada y firmada digitalmente');
+    }
+
+    const aprobadosIdsSet = new Set(dto.motivosAprobadosIds || []);
+    if (dto.decision === ClientDecisionEnum.SI && aprobadosIdsSet.size === 0) {
+      throw new BadRequestException('Debe seleccionar al menos un trabajo para aprobar el presupuesto');
+    }
+
+    // 2. Subida de firma a Cloudinary / almacenamiento (FUERA de la transacción atómica)
+    const firmaUrl = await this.mediaService.uploadSignatureImage(orden.codigoOrden, dto.firmaBase64);
+
+    // 3. Transacción atómica en PostgreSQL para actualizar estados, snapshots y recálculos
+    return this.prisma.$transaction(async (tx) => {
       const snapshotMotivos = [];
 
       for (const motivo of orden.motivos) {
@@ -276,10 +296,10 @@ export class OrdersService {
         });
       }
 
-      // 2. Determinar nuevo estado general de la orden
+      // Determinar nuevo estado general de la orden
       const nuevoEstadoOrden = dto.decision === ClientDecisionEnum.SI ? EstadoOrden.APROBADO : EstadoOrden.COTIZADO;
 
-      // 3. Recalcular importes Cotizado vs Aprobado
+      // Recalcular importes Cotizado vs Aprobado
       const motivosActualizados = orden.motivos.map((m) => ({
         estado: aprobadosIdsSet.has(m.id) ? EstadoMotivo.APROBADO : EstadoMotivo.RECHAZADO,
         items: m.items.map((it) => ({ subtotal: Number(it.subtotal) })),
@@ -296,25 +316,20 @@ export class OrdersService {
         },
       });
 
-      // 4. Registrar o actualizar la firma digital de conformidad
-      const firma = await tx.firmaCliente.upsert({
-        where: { ordenId: orden.id },
-        update: {
-          firmaUrl: dto.firmaBase64,
-          fechaHora: new Date(),
-          ipOrigen: dto.ipOrigen || clientIp || '127.0.0.1',
-          userAgent: dto.userAgent || clientUserAgent || 'Desconocido',
-          motivosAprobadosSnapshot: snapshotMotivos,
-        },
-        create: {
+      // Registrar la firma digital de conformidad y auditoría inmutable
+      const firma = await tx.firmaCliente.create({
+        data: {
           ordenId: orden.id,
-          firmaUrl: dto.firmaBase64,
+          firmaUrl,
           fechaHora: new Date(),
           ipOrigen: dto.ipOrigen || clientIp || '127.0.0.1',
           userAgent: dto.userAgent || clientUserAgent || 'Desconocido',
           motivosAprobadosSnapshot: snapshotMotivos,
         },
       });
+
+      const esAprobacionTotal = totalAprobado === totalCotizado;
+      const aprobadosCount = snapshotMotivos.filter((m) => m.aprobado).length;
 
       return {
         success: true,
@@ -323,6 +338,10 @@ export class OrdersService {
         totalAprobado,
         totalCotizado,
         fechaFirma: firma.fechaHora,
+        firmaUrl,
+        esAprobacionTotal,
+        motivosAprobadosCount: aprobadosCount,
+        motivosTotalCount: snapshotMotivos.length,
       };
     });
   }
@@ -442,8 +461,9 @@ export class OrdersService {
         vehiculo: true,
         cliente: true,
         motivos: {
-          select: { id: true, titulo: true, estado: true },
+          include: { items: true },
         },
+        firma: true,
       },
       take: 50,
     });

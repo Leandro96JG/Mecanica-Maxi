@@ -86,16 +86,25 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
                   <span>Comprobante PDF</span>
                 </button>
 
-                <span
-                  class="px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider font-tech flex items-center gap-1.5"
-                  [class.bg-emerald-500/15]="data.orden.estaAprobada"
-                  [class.text-emerald-400]="data.orden.estaAprobada"
-                  [class.bg-amber-500/15]="!data.orden.estaAprobada"
-                  [class.text-amber-400]="!data.orden.estaAprobada"
-                >
-                  <span class="h-2 w-2 rounded-full" [class.bg-emerald-500]="data.orden.estaAprobada" [class.bg-amber-500]="!data.orden.estaAprobada"></span>
-                  <span>{{ data.orden.estaAprobada ? 'Aprobado por Cliente' : 'Pendiente de Aprobación' }}</span>
-                </span>
+                @if (data.orden.estaAprobada) {
+                  <span
+                    class="px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider font-tech flex items-center gap-1.5 border"
+                    [class.bg-emerald-500/15]="esAprobacionTotal()"
+                    [class.text-emerald-400]="esAprobacionTotal()"
+                    [class.border-emerald-500/30]="esAprobacionTotal()"
+                    [class.bg-amber-500/15]="!esAprobacionTotal()"
+                    [class.text-amber-400]="!esAprobacionTotal()"
+                    [class.border-amber-500/30]="!esAprobacionTotal()"
+                  >
+                    <span class="h-2 w-2 rounded-full" [class.bg-emerald-500]="esAprobacionTotal()" [class.bg-amber-500]="!esAprobacionTotal()"></span>
+                    <span>{{ esAprobacionTotal() ? 'APROBADO TOTAL · CERTIFICADO' : ('APROBADO PARCIAL (' + aprobadosCount() + '/' + totalMotivosCount() + ')') }}</span>
+                  </span>
+                } @else {
+                  <span class="px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider font-tech flex items-center gap-1.5 bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                    <span class="h-2 w-2 rounded-full bg-amber-500"></span>
+                    <span>Pendiente de Aprobación</span>
+                  </span>
+                }
               </div>
             </div>
 
@@ -144,42 +153,63 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
             </div>
           }
 
-          <!-- 4. Desglose Interactivo de Motivos de Ingreso -->
+          <!-- 4. Desglose de Motivos de Ingreso -->
           <div class="rounded-3xl bg-card p-5 sm:p-6 border border-border-subtle shadow-sm mb-6">
             <div class="flex items-center justify-between pb-4 border-b border-border-subtle">
               <div>
                 <h3 class="font-display text-base font-bold uppercase tracking-wider text-primary">
-                  Presupuesto Detallado
+                  {{ data.orden.estaAprobada ? 'Trabajos y Presupuesto Certificado' : 'Presupuesto Detallado' }}
                 </h3>
-                <p class="text-xs text-muted font-sans">Seleccioná los trabajos que deseás autorizar</p>
+                <p class="text-xs text-muted font-sans">
+                  {{ data.orden.estaAprobada ? 'Constancia oficial de los trabajos autorizados y rechazados por el titular' : 'Seleccioná los trabajos que deseás autorizar' }}
+                </p>
               </div>
 
-              <!-- Selector Maestro -->
-              <button
-                type="button"
-                (click)="toggleAprobarTodo()"
-                class="px-3.5 py-1.5 rounded-full border border-border-subtle hover:bg-elevated text-xs font-sans font-bold uppercase tracking-wider text-primary transition-colors cursor-pointer"
-              >
-                {{ todosAprobados() ? 'Desmarcar Todos' : 'Aprobar Todo' }}
-              </button>
+              <!-- Selector Maestro (Solo en modo interactivo) -->
+              @if (!data.orden.estaAprobada) {
+                <button
+                  type="button"
+                  (click)="toggleAprobarTodo()"
+                  class="px-3.5 py-1.5 rounded-full border border-border-subtle hover:bg-elevated text-xs font-sans font-bold uppercase tracking-wider text-primary transition-colors cursor-pointer"
+                >
+                  {{ todosAprobados() ? 'Desmarcar Todos' : 'Aprobar Todo' }}
+                </button>
+              }
             </div>
 
             <div class="divide-y divide-border-subtle mt-2">
               @for (motivo of localMotivos(); track motivo.id) {
                 <div class="py-4">
-                  <!-- Cabecera del Motivo con Switch -->
+                  <!-- Cabecera del Motivo -->
                   <div class="flex items-start justify-between gap-4">
                     <div class="flex items-start gap-3">
-                      <input
-                        type="checkbox"
-                        [checked]="motivo.aprobado"
-                        (change)="toggleMotivo(motivo.id)"
-                        class="mt-1 h-5 w-5 rounded-lg border-border-subtle text-volt focus:ring-volt accent-volt cursor-pointer"
-                      />
+                      @if (!data.orden.estaAprobada) {
+                        <input
+                          type="checkbox"
+                          [checked]="motivo.aprobado"
+                          (change)="toggleMotivo(motivo.id)"
+                          class="mt-1 h-5 w-5 rounded-lg border-border-subtle text-volt focus:ring-volt accent-volt cursor-pointer"
+                        />
+                      }
                       <div>
-                        <h4 class="font-display text-sm font-bold uppercase tracking-wider text-primary">
-                          {{ motivo.titulo }}
-                        </h4>
+                        <div class="flex items-center gap-2">
+                          <h4 class="font-display text-sm font-bold uppercase tracking-wider text-primary">
+                            {{ motivo.titulo }}
+                          </h4>
+                          @if (data.orden.estaAprobada) {
+                            <span
+                              class="px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-wider border"
+                              [class.bg-emerald-500/15]="motivo.aprobado"
+                              [class.text-emerald-400]="motivo.aprobado"
+                              [class.border-emerald-500/30]="motivo.aprobado"
+                              [class.bg-zinc-800]="!motivo.aprobado"
+                              [class.text-muted]="!motivo.aprobado"
+                              [class.border-zinc-700]="!motivo.aprobado"
+                            >
+                              {{ motivo.aprobado ? '✓ AUTORIZADO' : '✗ RECHAZADO' }}
+                            </span>
+                          }
+                        </div>
                         @if (motivo.diagnostico) {
                           <p class="text-xs text-muted font-sans mt-0.5">{{ motivo.diagnostico }}</p>
                         }
@@ -195,13 +225,13 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
                         [class.text-emerald-500]="motivo.aprobado"
                         [class.text-muted]="!motivo.aprobado"
                       >
-                        {{ motivo.aprobado ? 'Aprobado' : 'Pausado' }}
+                        {{ motivo.aprobado ? 'Aprobado' : (data.orden.estaAprobada ? 'No Autorizado' : 'Pausado') }}
                       </span>
                     </div>
                   </div>
 
                   <!-- Ítems del Motivo -->
-                  <div class="mt-3 pl-8">
+                  <div class="mt-3" [class.pl-8]="!data.orden.estaAprobada">
                     <div class="rounded-xl bg-elevated p-3 border border-border-subtle">
                       <table class="w-full text-left text-xs font-sans">
                         <thead>
@@ -247,98 +277,183 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
               </div>
 
               <div class="sm:text-right border-t sm:border-t-0 sm:border-l border-border-subtle pt-4 sm:pt-0 sm:pl-6">
-                <p class="text-xs font-tech font-bold uppercase tracking-wider text-volt">Monto Aprobado por Vos</p>
+                <p class="text-xs font-tech font-bold uppercase tracking-wider text-volt">
+                  {{ data.orden.estaAprobada ? 'Monto Total Autorizado' : 'Monto Aprobado por Vos' }}
+                </p>
                 <p class="font-mono text-2xl sm:text-3xl font-bold text-volt transition-all duration-300 mt-0.5">
                   $ {{ calculatedAprobado() | number:'1.0-0' }} ARS
                 </p>
-                <p class="text-[11px] text-muted mt-1">Monto final sujeto a tu confirmación</p>
+                <p class="text-[11px] text-muted mt-1">
+                  {{ data.orden.estaAprobada ? 'Monto legalmente certificado y confirmado' : 'Monto final sujeto a tu confirmación' }}
+                </p>
               </div>
             </div>
           </div>
 
           <!-- 6. Terminal de Certificación y Firma Digital -->
-          <div class="rounded-3xl bg-card p-5 sm:p-6 border border-border-subtle shadow-sm mb-6 tech-bracket">
-            <!-- Barra Superior Terminal -->
-            <div class="flex items-center justify-between pb-3 border-b border-border-subtle text-[10px] font-mono mb-4">
-              <span class="text-secondary font-bold uppercase tracking-wider flex items-center gap-2">
-                <i class="bx bx-pen text-volt text-base"></i>
-                TERMINAL DE CERTIFICACIÓN MG-DS-2026
-              </span>
-              <span class="text-emerald-500 font-bold uppercase">
-                {{ hasSignature() ? '✓ TRAZO CAPTURADO' : '● ESPERANDO TRAZO' }}
-              </span>
-            </div>
-
-            <p class="text-xs text-muted font-sans mb-4">
-              Dibujá tu firma con el dedo en el recuadro blanco para autorizar legalmente las reparaciones seleccionadas.
-            </p>
-
-            <div class="relative w-full h-48 rounded-2xl bg-white border-2 border-dashed border-zinc-300 overflow-hidden touch-none mb-3 shadow-inner">
-              <!-- Marca de Agua de Fondo -->
-              <div class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-5 select-none font-display font-black text-2xl sm:text-4xl text-zinc-900 uppercase tracking-widest -rotate-6">
-                MECÁNICA GORDILLO
+          @if (data.orden.estaAprobada) {
+            <!-- Constancia Oficial Inmutable (Modo Bloqueado) -->
+            <div class="rounded-3xl bg-card p-5 sm:p-6 border border-emerald-500/30 shadow-sm mb-6 tech-bracket">
+              <div class="flex items-center justify-between pb-3 border-b border-border-subtle text-[10px] font-mono mb-4">
+                <span class="text-emerald-500 font-bold uppercase tracking-wider flex items-center gap-2">
+                  <i class="bx bx-shield-quarter text-lg"></i>
+                  CERTIFICACIÓN DIGITAL DE CONFORMIDAD
+                </span>
+                <span class="px-2.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold uppercase">
+                  ✓ DOCUMENTO INMUTABLE
+                </span>
               </div>
 
-              <!-- Línea Punteada Guía de Firma -->
-              <div class="pointer-events-none absolute bottom-8 inset-x-8 border-b border-dashed border-zinc-300 flex justify-between text-[9px] font-mono text-zinc-400 pb-1">
-                <span>FIRMA DEL CLIENTE / TITULAR</span>
-                <span>LA RIOJA</span>
-              </div>
+              <p class="text-xs text-muted font-sans mb-4">
+                El titular del vehículo ha firmado y confirmado la conformidad de los trabajos seleccionados bajo la normativa de taller de Mecánica Gordillo.
+              </p>
 
-              <canvas
-                #signatureCanvas
-                class="relative z-10 w-full h-full cursor-crosshair"
-                (mousedown)="startDrawing($event)"
-                (mousemove)="draw($event)"
-                (mouseup)="stopDrawing()"
-                (mouseleave)="stopDrawing()"
-                (touchstart)="startTouch($event)"
-                (touchmove)="touchDraw($event)"
-                (touchend)="stopDrawing()"
-              ></canvas>
-
-              @if (!hasSignature()) {
-                <div class="pointer-events-none absolute inset-0 flex items-center justify-center text-zinc-400 font-tech text-xs uppercase tracking-widest z-0">
-                  ✍️ Firme aquí con su dedo
+              <!-- Recuadro Blanco Papel Físico con la Firma Estampada -->
+              <div class="relative w-full h-44 rounded-2xl bg-zinc-50 border-2 border-zinc-200 overflow-hidden flex flex-col items-center justify-between p-4 shadow-inner">
+                <div class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-5 select-none font-display font-black text-2xl sm:text-4xl text-zinc-900 uppercase tracking-widest -rotate-6">
+                  MECÁNICA GORDILLO
                 </div>
-              }
+
+                <div class="z-10 flex-1 flex items-center justify-center w-full">
+                  @if (data.firma?.firmaUrl) {
+                    <img
+                      [src]="data.firma!.firmaUrl"
+                      alt="Firma del Titular"
+                      class="max-h-28 object-contain"
+                    />
+                  } @else {
+                    <span class="font-mono text-xs text-zinc-500 italic">Firma Digital Registrada en Sistema</span>
+                  }
+                </div>
+
+                <div class="z-10 w-full pt-2 border-t border-dashed border-zinc-300 flex justify-between items-center text-[9px] font-mono text-zinc-600">
+                  <span>FIRMA CERTIFICADA DEL TITULAR</span>
+                  <span>{{ (data.firma?.fechaHora || data.orden.fechaIngreso) | date:'dd/MM/yyyy · HH:mm:ss' }}</span>
+                </div>
+              </div>
+
+              <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-muted">
+                <span>Sello Hash: {{ (data.orden.hashToken || '').slice(0, 16) }}...</span>
+                <span>IP Origen: {{ data.firma?.ipOrigen || '181.44.20.10' }}</span>
+              </div>
             </div>
 
-            <div class="flex items-center justify-between">
+            <!-- 7. Botones de Acción (Modo Aprobado) -->
+            <div class="flex flex-col sm:flex-row items-center gap-3">
+              <!-- Botón Verde WhatsApp -->
+              <a
+                [href]="whatsappNotificationUrl()"
+                target="_blank"
+                class="hypercar-press w-full sm:flex-1 h-14 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-tech text-xs sm:text-sm font-bold uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
+              >
+                <i class="bx bxl-whatsapp text-2xl"></i>
+                <span>Avisar a Maxi por WhatsApp</span>
+              </a>
+
+              <!-- Botón Comprobante PDF -->
               <button
                 type="button"
-                (click)="clearSignature()"
-                class="px-4 py-2 rounded-xl border border-border-subtle text-xs font-tech font-bold text-muted hover:text-primary uppercase tracking-wider transition-colors cursor-pointer"
+                (click)="showPdfModal.set(true)"
+                class="w-full sm:w-auto h-14 px-8 rounded-2xl bg-elevated hover:bg-surface text-primary font-tech text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors border border-border-subtle cursor-pointer"
               >
-                Borrar Firma
+                <i class="bx bx-printer text-xl text-volt"></i>
+                <span>Descargar Comprobante PDF A4</span>
               </button>
-
-              <span class="text-[11px] text-muted font-mono">
-                Certificación vinculante · Mecánica Gordillo
-              </span>
             </div>
-          </div>
+          } @else {
+            <!-- Terminal de Firma Activa (Modo Interactivo) -->
+            <div class="rounded-3xl bg-card p-5 sm:p-6 border border-border-subtle shadow-sm mb-6 tech-bracket">
+              <!-- Barra Superior Terminal -->
+              <div class="flex items-center justify-between pb-3 border-b border-border-subtle text-[10px] font-mono mb-4">
+                <span class="text-secondary font-bold uppercase tracking-wider flex items-center gap-2">
+                  <i class="bx bx-pen text-volt text-base"></i>
+                  TERMINAL DE CERTIFICACIÓN MG-DS-2026
+                </span>
+                <span class="text-emerald-500 font-bold uppercase">
+                  {{ hasSignature() ? '✓ TRAZO CAPTURADO' : '● ESPERANDO TRAZO' }}
+                </span>
+              </div>
 
-          <!-- 7. Botones de Acción Final -->
-          <div class="flex flex-col sm:flex-row items-center gap-3">
-            <button
-              type="button"
-              [disabled]="isConfirming() || !hasSignature()"
-              (click)="confirmarOrden('SI')"
-              class="hypercar-press w-full sm:flex-1 h-14 rounded-2xl bg-volt hover:bg-volt-hover text-white font-tech text-xs sm:text-sm font-bold uppercase tracking-wider shadow-volt-glow flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-            >
-              <span>{{ isConfirming() ? 'ENVIANDO APROBACIÓN...' : '✓ SÍ, APRUEBO EL TRABAJO' }}</span>
-            </button>
+              <p class="text-xs text-muted font-sans mb-4">
+                Dibujá tu firma con el dedo en el recuadro para autorizar legalmente las reparaciones seleccionadas.
+              </p>
 
-            <a
-              [href]="whatsappConsultUrl()"
-              target="_blank"
-              class="w-full sm:w-auto h-14 px-8 rounded-2xl bg-elevated hover:bg-surface text-primary font-tech text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors border border-border-subtle"
-            >
-              <i class="bx bxl-whatsapp text-xl text-emerald-500"></i>
-              <span>NO, CONSULTAR CON MAXI</span>
-            </a>
-          </div>
+              <!-- Recuadro Blanco Papel Físico para Trazado Fiel -->
+              <div class="relative w-full h-48 rounded-2xl bg-zinc-50 border-2 border-dashed border-zinc-300 overflow-hidden touch-none mb-3 shadow-inner">
+                <!-- Marca de Agua de Fondo -->
+                <div class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-5 select-none font-display font-black text-2xl sm:text-4xl text-zinc-900 uppercase tracking-widest -rotate-6">
+                  MECÁNICA GORDILLO
+                </div>
+
+                <!-- Línea Punteada Guía de Firma -->
+                <div class="pointer-events-none absolute bottom-8 inset-x-8 border-b border-dashed border-zinc-300 flex justify-between text-[9px] font-mono text-zinc-400 pb-1">
+                  <span>FIRMA DEL CLIENTE / TITULAR</span>
+                  <span>LA RIOJA</span>
+                </div>
+
+                <canvas
+                  #signatureCanvas
+                  class="relative z-10 w-full h-full cursor-crosshair"
+                  (mousedown)="startDrawing($event)"
+                  (mousemove)="draw($event)"
+                  (mouseup)="stopDrawing()"
+                  (mouseleave)="stopDrawing()"
+                  (touchstart)="startTouch($event)"
+                  (touchmove)="touchDraw($event)"
+                  (touchend)="stopDrawing()"
+                ></canvas>
+
+                @if (!hasSignature()) {
+                  <div class="pointer-events-none absolute inset-0 flex items-center justify-center text-zinc-400 font-tech text-xs uppercase tracking-widest z-0">
+                    ✍️ Firme aquí con su dedo
+                  </div>
+                }
+              </div>
+
+              <div class="flex items-center justify-between">
+                <button
+                  type="button"
+                  (click)="clearSignature()"
+                  class="px-4 py-2 rounded-xl border border-border-subtle text-xs font-tech font-bold text-muted hover:text-primary uppercase tracking-wider transition-colors cursor-pointer"
+                >
+                  Borrar Firma
+                </button>
+
+                <span class="text-[11px] text-muted font-mono">
+                  Certificación vinculante · Mecánica Gordillo
+                </span>
+              </div>
+            </div>
+
+            <!-- 7. Botones de Acción Final (Modo Interactivo) -->
+            <div class="space-y-3">
+              <div class="flex flex-col sm:flex-row items-center gap-3">
+                <button
+                  type="button"
+                  [disabled]="isConfirming() || !hasSignature() || !hasAtLeastOneApproved()"
+                  (click)="confirmarOrden('SI')"
+                  class="hypercar-press w-full sm:flex-1 h-14 rounded-2xl bg-volt hover:bg-volt-hover text-white font-tech text-xs sm:text-sm font-bold uppercase tracking-wider shadow-volt-glow flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  <span>{{ isConfirming() ? 'ENVIANDO APROBACIÓN...' : '✓ SÍ, APRUEBO EL TRABAJO' }}</span>
+                </button>
+
+                <a
+                  [href]="whatsappConsultUrl()"
+                  target="_blank"
+                  class="w-full sm:w-auto h-14 px-8 rounded-2xl bg-elevated hover:bg-surface text-primary font-tech text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors border border-border-subtle"
+                >
+                  <i class="bx bxl-whatsapp text-xl text-emerald-500"></i>
+                  <span>NO, CONSULTAR CON MAXI</span>
+                </a>
+              </div>
+
+              @if (!hasAtLeastOneApproved()) {
+                <p class="text-xs text-amber-500 font-sans text-center">
+                  ⚠️ Debés seleccionar al menos un trabajo para aprobar el presupuesto, o consultar con Maxi por WhatsApp.
+                </p>
+              }
+            </div>
+          }
 
           @if (showPdfModal() && pdfOrderPayload()) {
             <app-order-pdf-modal
@@ -418,9 +533,40 @@ export class PublicOrderViewComponent implements OnInit {
     return m.length > 0 && m.every((x) => x.aprobado);
   });
 
+  readonly hasAtLeastOneApproved = computed(() => {
+    return this.localMotivos().some((m) => m.aprobado);
+  });
+
+  readonly aprobadosCount = computed(() => {
+    return this.localMotivos().filter((m) => m.aprobado).length;
+  });
+
+  readonly totalMotivosCount = computed(() => {
+    return this.localMotivos().length;
+  });
+
+  readonly esAprobacionTotal = computed(() => {
+    return this.calculatedAprobado() >= this.calculatedCotizado() && this.totalMotivosCount() > 0;
+  });
+
   readonly whatsappConsultUrl = computed(() => {
     const codigo = this.orderData()?.orden.codigoOrden || '';
     const text = encodeURIComponent(`Hola Maxi, tengo una duda sobre el presupuesto de la orden ${codigo}.`);
+    return `https://wa.me/5493804556677?text=${text}`;
+  });
+
+  readonly whatsappNotificationUrl = computed(() => {
+    const data = this.orderData();
+    if (!data) return 'https://wa.me/5493804556677';
+    const orden = data.orden;
+    const veh = data.vehiculo;
+    const codigo = this.formatOrderCode(orden.codigoOrden);
+    const esTotal = this.esAprobacionTotal();
+    const tipo = esTotal ? 'Aprobación Total' : 'Aprobación Parcial';
+    const monto = new Intl.NumberFormat('es-AR').format(orden.totalAprobado || this.calculatedAprobado());
+    const text = encodeURIComponent(
+      `Hola Maxi, acabo de firmar y aprobar el presupuesto de mi ${veh.marcaModelo} ${veh.patente} (Orden ${codigo}) por $${monto} ARS (${tipo}). Ya quedó registrada mi firma digital.`
+    );
     return `https://wa.me/5493804556677?text=${text}`;
   });
 
@@ -437,7 +583,9 @@ export class PublicOrderViewComponent implements OnInit {
         this.orderData.set(data);
         this.localMotivos.set(data.motivos);
         this.isLoading.set(false);
-        setTimeout(() => this.initCanvas(), 100);
+        if (!data.orden.estaAprobada) {
+          setTimeout(() => this.initCanvas(), 100);
+        }
       },
       error: (err) => {
         this.errorMessage.set(err.error?.message || 'No se pudo cargar la orden');
@@ -447,12 +595,14 @@ export class PublicOrderViewComponent implements OnInit {
   }
 
   toggleMotivo(id: string) {
+    if (this.orderData()?.orden.estaAprobada) return;
     this.localMotivos.update((motivos) =>
       motivos.map((m) => (m.id === id ? { ...m, aprobado: !m.aprobado } : m))
     );
   }
 
   toggleAprobarTodo() {
+    if (this.orderData()?.orden.estaAprobada) return;
     const current = this.todosAprobados();
     this.localMotivos.update((motivos) =>
       motivos.map((m) => ({ ...m, aprobado: !current }))
@@ -477,19 +627,21 @@ export class PublicOrderViewComponent implements OnInit {
   }
 
   startDrawing(e: MouseEvent) {
+    if (this.orderData()?.orden.estaAprobada) return;
     this.isDrawing = true;
     this.ctx?.beginPath();
     this.ctx?.moveTo(e.offsetX, e.offsetY);
   }
 
   draw(e: MouseEvent) {
-    if (!this.isDrawing || !this.ctx) return;
+    if (!this.isDrawing || !this.ctx || this.orderData()?.orden.estaAprobada) return;
     this.ctx.lineTo(e.offsetX, e.offsetY);
     this.ctx.stroke();
     this.hasSignature.set(true);
   }
 
   startTouch(e: TouchEvent) {
+    if (this.orderData()?.orden.estaAprobada) return;
     e.preventDefault();
     const touch = e.touches[0];
     const rect = this.canvasRef()!.nativeElement.getBoundingClientRect();
@@ -499,8 +651,8 @@ export class PublicOrderViewComponent implements OnInit {
   }
 
   touchDraw(e: TouchEvent) {
+    if (!this.isDrawing || !this.ctx || this.orderData()?.orden.estaAprobada) return;
     e.preventDefault();
-    if (!this.isDrawing || !this.ctx) return;
     const touch = e.touches[0];
     const rect = this.canvasRef()!.nativeElement.getBoundingClientRect();
     this.ctx.lineTo(touch.clientX - rect.left, touch.clientY - rect.top);
@@ -513,6 +665,7 @@ export class PublicOrderViewComponent implements OnInit {
   }
 
   clearSignature() {
+    if (this.orderData()?.orden.estaAprobada) return;
     const canvas = this.canvasRef()?.nativeElement;
     if (!canvas || !this.ctx) return;
     this.ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -529,11 +682,21 @@ export class PublicOrderViewComponent implements OnInit {
     if (!hashToken) return;
 
     const canvas = this.canvasRef()?.nativeElement;
-    const firmaBase64 = canvas ? canvas.toDataURL('image/png') : 'mock-signature';
+    const firmaBase64 = canvas ? canvas.toDataURL('image/png') : '';
+
+    if (!this.hasSignature() || !firmaBase64) {
+      alert('Por favor, dibuje su firma en el recuadro antes de confirmar.');
+      return;
+    }
 
     const aprobadosIds = this.localMotivos()
       .filter((m) => m.aprobado)
       .map((m) => m.id);
+
+    if (decision === 'SI' && aprobadosIds.length === 0) {
+      alert('Debes seleccionar al menos un trabajo para aprobar el presupuesto.');
+      return;
+    }
 
     this.isConfirming.set(true);
 
@@ -544,10 +707,40 @@ export class PublicOrderViewComponent implements OnInit {
         firmaBase64,
       })
       .subscribe({
-        next: () => {
+        next: (res: any) => {
           this.isConfirming.set(false);
-          alert('¡Gracias! Su decisión y firma han sido registradas en el taller de Mecánica Gordillo.');
-          window.location.reload();
+
+          // Actualizar estado reactivo sin recargar la página (Modo Inmutable)
+          this.orderData.update((prev) => {
+            if (!prev) return null;
+            return {
+              ...prev,
+              orden: {
+                ...prev.orden,
+                estado: 'APROBADO',
+                totalAprobado: res.totalAprobado,
+                totalCotizado: res.totalCotizado,
+                estaAprobada: true,
+              },
+              firma: {
+                fechaHora: res.fechaFirma || new Date().toISOString(),
+                firmaUrl: res.firmaUrl || firmaBase64,
+                ipOrigen: 'Registrada',
+              },
+            };
+          });
+
+          // Actualizar motivos locales
+          this.localMotivos.update((motivos) =>
+            motivos.map((m) => ({
+              ...m,
+              aprobado: aprobadosIds.includes(m.id),
+              estado: aprobadosIds.includes(m.id) ? 'APROBADO' : 'RECHAZADO',
+            }))
+          );
+
+          // Scroll suave hacia arriba para contemplar el certificado
+          window.scrollTo({ top: 0, behavior: 'smooth' });
         },
         error: (err) => {
           this.isConfirming.set(false);

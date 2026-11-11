@@ -67,5 +67,6 @@ export interface PublicOrderData {
   firma: {
     fechaHora: string;
     firmaUrl: string;
+    ipOrigen?: string;
   } | null;
 }
