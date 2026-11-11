@@ -1,0 +1,150 @@
+import { Component, ChangeDetectionStrategy, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../core/services/auth.service';
+
+@Component({
+  selector: 'app-login',
+  standalone: true,
+  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="min-h-screen w-full bg-canvas flex items-center justify-center p-4 selection:bg-volt selection:text-carbon">
+      <div class="w-full max-w-md">
+        <!-- Logo Cabecera -->
+        <div class="text-center mb-8">
+          <div class="inline-flex h-14 w-14 rounded-2xl bg-carbon text-volt items-center justify-center font-display font-bold text-2xl shadow-xl mb-3">
+            MG
+          </div>
+          <h1 class="font-display text-2xl sm:text-3xl font-bold uppercase tracking-wider text-carbon">
+            MECÁNICA <span class="text-volt bg-carbon px-2 py-0.5 rounded-lg">GORDILLO</span>
+          </h1>
+          <p class="font-sans text-xs text-muted uppercase tracking-wider mt-1">
+            Panel de Control del Taller · La Rioja
+          </p>
+        </div>
+
+        <!-- Tarjeta Bento Login -->
+        <div class="rounded-3xl bg-white p-6 sm:p-8 border border-border-subtle shadow-xl">
+          <h2 class="font-display text-lg font-bold uppercase tracking-wider text-carbon mb-6 flex items-center gap-2">
+            <i class="bx bx-shield-quarter text-volt text-xl"></i>
+            <span>Iniciar Sesión</span>
+          </h2>
+
+          <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-4">
+            <!-- Email -->
+            <div>
+              <label class="block text-xs font-sans font-bold uppercase tracking-wider text-carbon mb-1.5">
+                Correo Electrónico
+              </label>
+              <div class="relative">
+                <i class="bx bx-envelope absolute left-3.5 top-1/2 -translate-y-1/2 text-muted text-base"></i>
+                <input
+                  type="email"
+                  formControlName="email"
+                  placeholder="maxi@mecanicagordillo.com"
+                  class="w-full h-12 pl-10 pr-4 rounded-xl bg-canvas border border-border-subtle font-sans text-sm text-carbon placeholder:text-zinc-400 focus:outline-none focus:border-carbon focus:bg-white transition-all"
+                />
+              </div>
+              @if (loginForm.get('email')?.touched && loginForm.get('email')?.invalid) {
+                <span class="text-[11px] text-rose-600 font-sans mt-1 block">
+                  Por favor, ingresá un correo válido.
+                </span>
+              }
+            </div>
+
+            <!-- Password -->
+            <div>
+              <label class="block text-xs font-sans font-bold uppercase tracking-wider text-carbon mb-1.5">
+                Contraseña
+              </label>
+              <div class="relative">
+                <i class="bx bx-lock-alt absolute left-3.5 top-1/2 -translate-y-1/2 text-muted text-base"></i>
+                <input
+                  [type]="showPassword() ? 'text' : 'password'"
+                  formControlName="password"
+                  placeholder="••••••••••••"
+                  class="w-full h-12 pl-10 pr-12 rounded-xl bg-canvas border border-border-subtle font-sans text-sm text-carbon placeholder:text-zinc-400 focus:outline-none focus:border-carbon focus:bg-white transition-all"
+                />
+                <button
+                  type="button"
+                  (click)="showPassword.set(!showPassword())"
+                  class="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-carbon p-1"
+                >
+                  <i [class]="showPassword() ? 'bx bx-show' : 'bx bx-hide'" class="text-lg"></i>
+                </button>
+              </div>
+              @if (loginForm.get('password')?.touched && loginForm.get('password')?.invalid) {
+                <span class="text-[11px] text-rose-600 font-sans mt-1 block">
+                  La contraseña debe tener al menos 6 caracteres.
+                </span>
+              }
+            </div>
+
+            <!-- Error Global -->
+            @if (errorMessage()) {
+              <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-sans">
+                {{ errorMessage() }}
+              </div>
+            }
+
+            <!-- Botón Submit Volt -->
+            <button
+              type="submit"
+              [disabled]="loginForm.invalid || isLoading()"
+              class="w-full h-12 mt-2 rounded-xl bg-volt hover:bg-volt-hover text-carbon font-display text-xs font-bold uppercase tracking-wider transition-all shadow-md shadow-volt/30 flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <span>{{ isLoading() ? 'INGRESANDO...' : 'INGRESAR AL TALLER' }}</span>
+              <i class="bx bx-right-arrow-alt text-lg"></i>
+            </button>
+          </form>
+
+          <!-- Volver a la Landing -->
+          <div class="text-center mt-6 pt-4 border-t border-border-subtle">
+            <a routerLink="/" class="text-xs font-sans text-muted hover:text-carbon transition-colors inline-flex items-center gap-1">
+              <i class="bx bx-arrow-back"></i>
+              <span>Volver a la Web Comercial</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  `,
+})
+export class LoginComponent {
+  private fb = inject(FormBuilder);
+  private authService = inject(AuthService);
+  private router = inject(Router);
+
+  showPassword = signal(false);
+  isLoading = signal(false);
+  errorMessage = signal<string | null>(null);
+
+  loginForm = this.fb.group({
+    email: ['maxi@mecanicagordillo.com', [Validators.required, Validators.email]],
+    password: ['AdminPassword2026!', [Validators.required, Validators.minLength(6)]],
+  });
+
+  onSubmit() {
+    if (this.loginForm.invalid) return;
+
+    this.isLoading.set(true);
+    this.errorMessage.set(null);
+
+    const { email, password } = this.loginForm.getRawValue();
+
+    this.authService.login(email!, password!).subscribe({
+      next: () => {
+        this.isLoading.set(false);
+        this.router.navigate(['/admin']);
+      },
+      error: (err) => {
+        this.isLoading.set(false);
+        this.errorMessage.set(
+          err.error?.message || 'Error al iniciar sesión. Verificá tu correo y contraseña.'
+        );
+      },
+    });
+  }
+}

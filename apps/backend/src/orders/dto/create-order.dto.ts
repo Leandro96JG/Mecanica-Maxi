@@ -30,11 +30,11 @@ export class CreateItemDto {
   @IsOptional()
   descuentoPorcentaje?: number = 0;
 
-  @ApiPropertyOptional({ example: 21, default: 21, description: 'Porcentaje de IVA / Impuesto' })
+  @ApiPropertyOptional({ example: 0, default: 0, description: 'Porcentaje de IVA / Impuesto (0, 10.5 o 21)' })
   @IsNumber()
   @Min(0)
   @IsOptional()
-  impuestoPorcentaje?: number = 21;
+  impuestoPorcentaje?: number = 0;
 }
 
 export class CreateMotivoDto {

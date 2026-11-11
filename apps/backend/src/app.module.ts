@@ -7,6 +7,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { FicheroModule } from './fichero/fichero.module';
 import { OrdersModule } from './orders/orders.module';
+import { MediaModule } from './media/media.module';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 
 @Module({
@@ -19,6 +20,7 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
     AuthModule,
     FicheroModule,
     OrdersModule,
+    MediaModule,
   ],
   controllers: [AppController],
   providers: [
