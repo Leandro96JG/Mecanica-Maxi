@@ -3,12 +3,14 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { OrdersService } from '../../core/services/orders.service';
+import { ThemeService } from '../../core/services/theme.service';
+import { BrandLogoComponent } from '../common/brand-logo.component';
 import { normalizePlateSearch } from '../../core/utils/plate-formatter';
 
 @Component({
   selector: 'app-public-landing',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, BrandLogoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="min-h-screen bg-surface text-primary selection:bg-volt selection:text-carbon flex flex-col font-sans overflow-x-hidden">
@@ -16,63 +18,65 @@ import { normalizePlateSearch } from '../../core/utils/plate-formatter';
       <!-- ==============================================================
            SECCIÓN 1: NAVBAR FLOTANTE DE TELEMETRÍA (ZENITH HUD)
            ============================================================== -->
-      <header class="sticky top-0 z-50 w-full backdrop-blur-xl bg-white/85 border-b border-border-subtle shadow-[0_4px_20px_rgba(0,0,0,0.03)]">
+      <header class="sticky top-0 z-50 w-full backdrop-blur-xl bg-white/85 dark:bg-[#0A0B0D]/85 border-b border-border-subtle shadow-[0_4px_20px_rgba(0,0,0,0.03)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)]">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between tech-bracket">
           
-          <!-- Izquierda: Logo MG Biselado + Telemetría de Taller -->
+          <!-- Izquierda: Logo Oficial con Silueta Deportiva + Telemetría -->
           <div class="flex items-center gap-3.5">
-            <div class="h-11 w-11 rounded-xl bg-carbon text-volt flex items-center justify-center font-display font-bold text-xl shadow-md border border-zinc-800">
-              MG
-            </div>
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="font-display text-sm sm:text-base font-bold tracking-wider uppercase text-carbon leading-none">
-                  MECÁNICA GORDILLO
-                </span>
-                <span class="hidden xl:inline-block px-1.5 py-0.5 rounded bg-zinc-100 text-[9px] font-mono font-bold text-zinc-600 border border-zinc-200">
-                  EST. 2018
-                </span>
-              </div>
-              <div class="flex items-center gap-1.5 mt-1">
-                <span class="h-2 w-2 rounded-full bg-volt animate-ping"></span>
-                <span class="h-2 w-2 rounded-full bg-volt -ml-3.5"></span>
-                <span class="font-mono text-[10px] font-semibold text-zinc-500 uppercase tracking-wider">
-                  TALLER ACTIVO · LA RIOJA [29°24'S · 66°51'O]
-                </span>
-              </div>
+            <app-brand-logo [compact]="true" />
+            <div class="hidden xl:flex items-center gap-1.5 ml-2 pl-3 border-l border-border-subtle">
+              <span class="h-2 w-2 rounded-full bg-volt animate-ping"></span>
+              <span class="h-2 w-2 rounded-full bg-volt -ml-3.5"></span>
+              <span class="font-mono text-[10px] font-semibold text-muted uppercase tracking-wider">
+                TALLER ACTIVO · LA RIOJA [29°24'S · 66°51'O]
+              </span>
             </div>
           </div>
 
           <!-- Centro: Enlaces con Numeración Técnica Monospace -->
           <nav class="hidden lg:flex items-center gap-8">
-            <a href="#servicios" class="group relative py-2 font-mono text-xs font-semibold text-zinc-600 hover:text-carbon transition-colors">
+            <a href="#servicios" class="group relative py-2 font-mono text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-carbon dark:hover:text-white transition-colors">
               <span class="text-zinc-400 group-hover:text-volt font-bold mr-1">01.</span>SERVICIOS
               <span class="absolute bottom-0 left-0 h-[2px] w-0 bg-volt transition-all duration-300 group-hover:w-full"></span>
             </a>
-            <a href="#lineup" class="group relative py-2 font-mono text-xs font-semibold text-zinc-600 hover:text-carbon transition-colors">
+            <a href="#lineup" class="group relative py-2 font-mono text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-carbon dark:hover:text-white transition-colors">
               <span class="text-zinc-400 group-hover:text-volt font-bold mr-1">02.</span>LINEUP
               <span class="absolute bottom-0 left-0 h-[2px] w-0 bg-volt transition-all duration-300 group-hover:w-full"></span>
             </a>
-            <a href="#tecnologia" class="group relative py-2 font-mono text-xs font-semibold text-zinc-600 hover:text-carbon transition-colors">
+            <a href="#tecnologia" class="group relative py-2 font-mono text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-carbon dark:hover:text-white transition-colors">
               <span class="text-zinc-400 group-hover:text-volt font-bold mr-1">03.</span>TECNOLOGÍA
               <span class="absolute bottom-0 left-0 h-[2px] w-0 bg-volt transition-all duration-300 group-hover:w-full"></span>
             </a>
-            <a href="#telemetria" class="group relative py-2 font-mono text-xs font-semibold text-zinc-600 hover:text-carbon transition-colors">
+            <a href="#telemetria" class="group relative py-2 font-mono text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-carbon dark:hover:text-white transition-colors">
               <span class="text-zinc-400 group-hover:text-volt font-bold mr-1">04.</span>TELEMETRÍA
               <span class="absolute bottom-0 left-0 h-[2px] w-0 bg-volt transition-all duration-300 group-hover:w-full"></span>
             </a>
-            <a href="#contacto" class="group relative py-2 font-mono text-xs font-semibold text-zinc-600 hover:text-carbon transition-colors">
+            <a href="#contacto" class="group relative py-2 font-mono text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-carbon dark:hover:text-white transition-colors">
               <span class="text-zinc-400 group-hover:text-volt font-bold mr-1">05.</span>UBICACIÓN
               <span class="absolute bottom-0 left-0 h-[2px] w-0 bg-volt transition-all duration-300 group-hover:w-full"></span>
             </a>
           </nav>
 
-          <!-- Derecha: Botón Angulado Volt + Acceso Taller -->
-          <div class="flex items-center gap-3">
+          <!-- Derecha: Botón Angulado Volt + Acceso Taller + Toggle Tema -->
+          <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Botón Toggle Modo Oscuro / Claro -->
+            <button
+              type="button"
+              (click)="themeService.toggleTheme()"
+              [title]="themeService.isDark() ? 'Cambiar a Modo Claro' : 'Cambiar a Modo Oscuro'"
+              class="h-10 w-10 rounded-xl bg-canvas hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-border-subtle flex items-center justify-center text-primary transition-colors cursor-pointer"
+            >
+              @if (themeService.isDark()) {
+                <i class="bx bx-sun text-lg text-amber-400"></i>
+              } @else {
+                <i class="bx bx-moon text-lg text-zinc-600"></i>
+              }
+            </button>
+
             <a
               href="https://wa.me/5493804556677?text=Hola%20Maxi,%20quiero%20reservar%20un%20turno%20en%20Mecánica%20Gordillo"
               target="_blank"
-              class="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-volt hover:bg-volt-light text-carbon font-tech text-xs font-bold uppercase tracking-wider transition-all duration-200 shadow-[0_4px_14px_rgba(184,242,36,0.35)] active:scale-95"
+              class="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-volt hover:bg-volt-light text-white font-tech text-xs font-bold uppercase tracking-wider transition-all duration-200 shadow-volt-glow active:scale-95"
             >
               <span>RESERVAR TURNO</span>
               <i class="bx bx-right-arrow-alt text-base"></i>
@@ -742,8 +746,8 @@ import { normalizePlateSearch } from '../../core/utils/plate-formatter';
       <!-- Footer Técnico Oscuro -->
       <footer class="w-full bg-carbon text-zinc-400 py-10 border-t border-zinc-800 text-xs font-sans">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div class="flex items-center gap-3">
-            <span class="font-display font-bold text-white tracking-wider">MECÁNICA GORDILLO</span>
+          <div class="flex items-center gap-4">
+            <app-brand-logo [compact]="false" [size]="'sm'" variant="dark" [showSubtitle]="false" />
             <span class="font-mono text-[10px] text-zinc-500">· LA RIOJA, ARGENTINA</span>
           </div>
           <p class="font-mono text-[11px] text-zinc-500">
@@ -756,6 +760,7 @@ import { normalizePlateSearch } from '../../core/utils/plate-formatter';
   `,
 })
 export class PublicLandingComponent {
+  readonly themeService = inject(ThemeService);
   private router = inject(Router);
   private ordersService = inject(OrdersService);
 

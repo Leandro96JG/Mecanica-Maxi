@@ -4,6 +4,31 @@
 
 @import 'boxicons/css/boxicons.min.css';
 
+/* ==============================================================
+   VARIABLES SEMÁNTICAS DUAL THEME (LIGHT / DARK GORDILLO)
+   ============================================================== */
+:root {
+  --bg-canvas: #F4F5F7;
+  --bg-surface: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --text-primary: #111315;
+  --text-muted: #6B7280;
+  --border-subtle: #E2E4E8;
+}
+
+html.dark {
+  --bg-canvas: #0A0B0D;
+  --bg-surface: #121417;
+  --bg-card: #16191E;
+  --text-primary: #F9FAFB;
+  --text-muted: #9CA3AF;
+  --border-subtle: #242830;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
 /* Pulsación y Beacon de telemetría activa */
 .telemetry-beacon {
   animation: pulse-volt 2.2s infinite ease-in-out;
@@ -22,20 +47,24 @@ html, body {
   height: 100%;
   margin: 0;
   padding: 0;
-  background-color: #F2F3F5;
-  color: #111111;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
   font-family: 'Plus Jakarta Sans', sans-serif;
   -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
 /* ==============================================================
    TEXTURAS Y UTILIDADES AUTOMOTRICES (ZENITH & BENTO COCKPIT)
    ============================================================== */
 
-/* Grilla milimétrica de ingeniería clara */
+/* Grilla milimétrica de ingeniería */
 .bg-tech-grid {
   background-image: radial-gradient(#D4D7DD 1.2px, transparent 1.2px);
   background-size: 24px 24px;
+}
+html.dark .bg-tech-grid {
+  background-image: radial-gradient(#242830 1.2px, transparent 1.2px);
 }
 
 /* Grilla técnica oscura sobre #111315 */
@@ -54,6 +83,14 @@ html, body {
   background: rgba(255, 255, 255, 0.75);
   border: 1px solid rgba(255, 255, 255, 0.85);
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
+  color: #111315;
+}
+
+html.dark .glass-pill {
+  background: rgba(22, 25, 30, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+  color: #F9FAFB;
 }
 
 .glass-pill-dark {
@@ -77,14 +114,14 @@ html, body {
   &::before {
     top: 0;
     left: 0;
-    border-top: 1.5px solid #B8F224;
-    border-left: 1.5px solid #B8F224;
+    border-top: 1.5px solid #EF1A2D;
+    border-left: 1.5px solid #EF1A2D;
   }
   &::after {
     bottom: 0;
     right: 0;
-    border-bottom: 1.5px solid #B8F224;
-    border-right: 1.5px solid #B8F224;
+    border-bottom: 1.5px solid #EF1A2D;
+    border-right: 1.5px solid #EF1A2D;
   }
 }
 

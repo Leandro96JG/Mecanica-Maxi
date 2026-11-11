@@ -6,6 +6,8 @@ import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { OrdersService } from '../../core/services/orders.service';
 import { FicheroService } from '../../core/services/fichero.service';
+import { ThemeService } from '../../core/services/theme.service';
+import { BrandLogoComponent } from '../common/brand-logo.component';
 import { NewOrderModalComponent } from './new-order-modal.component';
 import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
 
@@ -14,7 +16,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
 @Component({
   selector: 'app-admin-shell',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, NewOrderModalComponent, OrderPdfModalComponent],
+  imports: [CommonModule, FormsModule, RouterLink, BrandLogoComponent, NewOrderModalComponent, OrderPdfModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="min-h-screen bg-canvas text-primary selection:bg-volt selection:text-carbon flex flex-col font-sans pb-24 lg:pb-8">
@@ -22,29 +24,19 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
       <!-- ==============================================================
            1. CABECERA SUPERIOR COCKPIT (BMW BENTO STYLE)
            ============================================================== -->
-      <header class="w-full bg-white border-b border-border-subtle py-3 px-4 sm:px-6 shadow-sm sticky top-0 z-30">
+      <header class="w-full bg-surface border-b border-border-subtle py-3 px-4 sm:px-6 shadow-sm sticky top-0 z-30 transition-colors">
         <div class="max-w-[1600px] mx-auto flex items-center justify-between gap-4">
           
-          <!-- Logo Taller y Branding -->
+          <!-- Logo Taller y Branding Oficial -->
           <div class="flex items-center gap-3">
-            <div class="h-10 w-10 rounded-xl bg-carbon text-volt flex items-center justify-center font-display font-bold text-lg shadow-md border border-zinc-800">
-              MG
-            </div>
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-carbon leading-none">
-                  MECÁNICA <span class="text-volt bg-carbon px-1.5 py-0.5 rounded text-xs font-tech">GORDILLO</span>
-                </span>
-                <span class="hidden sm:inline-block px-2 py-0.5 rounded bg-zinc-100 font-mono text-[9px] text-zinc-600 font-bold border border-zinc-200">
-                  PANEL TALLER
-                </span>
-              </div>
-              <span class="font-mono text-[10px] text-muted block mt-0.5">Gestión Operativa · La Rioja Capital</span>
-            </div>
+            <app-brand-logo [compact]="true" />
+            <span class="hidden sm:inline-block px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 font-mono text-[9px] text-zinc-600 dark:text-zinc-300 font-bold border border-border-subtle">
+              PANEL TALLER
+            </span>
           </div>
 
           <!-- Selector Central en Cápsula (Estilo Bento BMW Imagen 2) -->
-          <nav class="hidden md:inline-flex p-1 rounded-full bg-zinc-100 border border-zinc-200/80 shadow-inner">
+          <nav class="hidden md:inline-flex p-1 rounded-full bg-zinc-100 dark:bg-zinc-800/80 border border-zinc-200/80 dark:border-zinc-700/80 shadow-inner">
             <button
               type="button"
               (click)="activeTab.set('ordenes')"
@@ -53,6 +45,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
               [class.text-white]="activeTab() === 'ordenes'"
               [class.shadow-md]="activeTab() === 'ordenes'"
               [class.text-zinc-600]="activeTab() !== 'ordenes'"
+              [class.dark:text-zinc-400]="activeTab() !== 'ordenes'"
               [class.hover:text-carbon]="activeTab() !== 'ordenes'"
             >
               Órdenes
@@ -65,6 +58,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
               [class.text-white]="activeTab() === 'fichero'"
               [class.shadow-md]="activeTab() === 'fichero'"
               [class.text-zinc-600]="activeTab() !== 'fichero'"
+              [class.dark:text-zinc-400]="activeTab() !== 'fichero'"
               [class.hover:text-carbon]="activeTab() !== 'fichero'"
             >
               Fichero
@@ -77,6 +71,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
               [class.text-white]="activeTab() === 'metricas'"
               [class.shadow-md]="activeTab() === 'metricas'"
               [class.text-zinc-600]="activeTab() !== 'metricas'"
+              [class.dark:text-zinc-400]="activeTab() !== 'metricas'"
               [class.hover:text-carbon]="activeTab() !== 'metricas'"
             >
               Métricas
@@ -84,17 +79,31 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
           </nav>
 
           <!-- Píldora Superior Derecha de Contexto & Usuario -->
-          <div class="flex items-center gap-3">
-            <div class="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-canvas border border-border-subtle font-mono text-xs font-semibold text-carbon">
+          <div class="flex items-center gap-2 sm:gap-3">
+            <div class="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-canvas border border-border-subtle font-mono text-xs font-semibold text-primary">
               <span class="h-2 w-2 rounded-full bg-volt telemetry-beacon"></span>
               <span>📍 La Rioja, AR</span>
             </div>
+
+            <!-- Botón Toggle Modo Oscuro / Claro -->
+            <button
+              type="button"
+              (click)="themeService.toggleTheme()"
+              [title]="themeService.isDark() ? 'Cambiar a Modo Claro' : 'Cambiar a Modo Oscuro'"
+              class="h-9 w-9 rounded-xl bg-canvas hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-border-subtle flex items-center justify-center text-primary transition-colors cursor-pointer"
+            >
+              @if (themeService.isDark()) {
+                <i class="bx bx-sun text-base text-amber-400"></i>
+              } @else {
+                <i class="bx bx-moon text-base text-zinc-600"></i>
+              }
+            </button>
 
             <!-- Campana de Notificación -->
             <button
               type="button"
               title="Notificaciones de Taller"
-              class="h-9 w-9 rounded-xl bg-canvas hover:bg-zinc-200 border border-border-subtle flex items-center justify-center text-carbon transition-colors relative"
+              class="h-9 w-9 rounded-xl bg-canvas hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-border-subtle flex items-center justify-center text-primary transition-colors relative"
             >
               <i class="bx bx-bell text-lg"></i>
               <span class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-volt"></span>
@@ -102,20 +111,20 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
 
             <!-- Perfil Maxi / Cerrar Sesión -->
             <div class="flex items-center gap-2 pl-1 border-l border-border-subtle">
-              <div class="h-9 w-9 rounded-xl bg-carbon text-volt font-tech font-bold text-xs flex items-center justify-center shadow-sm">
+              <div class="h-9 w-9 rounded-xl bg-carbon text-volt font-tech font-bold text-xs flex items-center justify-center shadow-sm border border-zinc-800">
                 MX
               </div>
               <div class="hidden xl:block text-left">
-                <span class="font-tech text-xs font-bold text-carbon block leading-none">
+                <span class="font-tech text-xs font-bold text-primary block leading-none">
                   {{ authService.currentUser()?.nombre || 'Maximiliano G.' }}
                 </span>
-                <span class="font-mono text-[9px] text-zinc-400">Jefe de Taller</span>
+                <span class="font-mono text-[9px] text-muted">Jefe de Taller</span>
               </div>
               <button
                 type="button"
                 (click)="authService.logout()"
                 title="Cerrar Sesión"
-                class="h-9 w-9 rounded-xl bg-canvas hover:bg-zinc-200 border border-border-subtle flex items-center justify-center text-zinc-500 hover:text-carbon transition-colors ml-1"
+                class="h-9 w-9 rounded-xl bg-canvas hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-border-subtle flex items-center justify-center text-muted hover:text-primary transition-colors ml-1"
               >
                 <i class="bx bx-log-out text-base"></i>
               </button>
@@ -1108,6 +1117,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
 })
 export class AdminShellComponent implements OnInit {
   authService = inject(AuthService);
+  themeService = inject(ThemeService);
   private ordersService = inject(OrdersService);
   private ficheroService = inject(FicheroService);
 

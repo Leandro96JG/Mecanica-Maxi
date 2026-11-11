@@ -3,31 +3,42 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { ThemeService } from '../../core/services/theme.service';
+import { BrandLogoComponent } from '../common/brand-logo.component';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, BrandLogoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="min-h-screen w-full bg-canvas flex items-center justify-center p-4 selection:bg-volt selection:text-carbon">
+    <div class="min-h-screen w-full bg-canvas flex items-center justify-center p-4 selection:bg-volt selection:text-white relative">
+      <!-- Botón Toggle Tema Esquina Superior Derecha -->
+      <button
+        type="button"
+        (click)="themeService.toggleTheme()"
+        [title]="themeService.isDark() ? 'Cambiar a Modo Claro' : 'Cambiar a Modo Oscuro'"
+        class="absolute top-5 right-5 h-10 w-10 rounded-xl bg-surface hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-border-subtle flex items-center justify-center text-primary transition-colors cursor-pointer shadow-sm"
+      >
+        @if (themeService.isDark()) {
+          <i class="bx bx-sun text-lg text-amber-400"></i>
+        } @else {
+          <i class="bx bx-moon text-lg text-zinc-600"></i>
+        }
+      </button>
+
       <div class="w-full max-w-md">
-        <!-- Logo Cabecera -->
-        <div class="text-center mb-8">
-          <div class="inline-flex h-14 w-14 rounded-2xl bg-carbon text-volt items-center justify-center font-display font-bold text-2xl shadow-xl mb-3">
-            MG
-          </div>
-          <h1 class="font-display text-2xl sm:text-3xl font-bold uppercase tracking-wider text-carbon">
-            MECÁNICA <span class="text-volt bg-carbon px-2 py-0.5 rounded-lg">GORDILLO</span>
-          </h1>
-          <p class="font-sans text-xs text-muted uppercase tracking-wider mt-1">
+        <!-- Logo Cabecera Oficial -->
+        <div class="text-center mb-8 flex flex-col items-center">
+          <app-brand-logo [compact]="false" [size]="'md'" />
+          <p class="font-sans text-xs text-muted uppercase tracking-wider mt-3">
             Panel de Control del Taller · La Rioja
           </p>
         </div>
 
         <!-- Tarjeta Bento Login -->
-        <div class="rounded-3xl bg-white p-6 sm:p-8 border border-border-subtle shadow-xl">
-          <h2 class="font-display text-lg font-bold uppercase tracking-wider text-carbon mb-6 flex items-center gap-2">
+        <div class="rounded-3xl bg-surface p-6 sm:p-8 border border-border-subtle shadow-xl">
+          <h2 class="font-display text-lg font-bold uppercase tracking-wider text-primary mb-6 flex items-center gap-2">
             <i class="bx bx-shield-quarter text-volt text-xl"></i>
             <span>Iniciar Sesión</span>
           </h2>
@@ -113,6 +124,7 @@ import { AuthService } from '../../core/services/auth.service';
   `,
 })
 export class LoginComponent {
+  readonly themeService = inject(ThemeService);
   private fb = inject(FormBuilder);
   private authService = inject(AuthService);
   private router = inject(Router);

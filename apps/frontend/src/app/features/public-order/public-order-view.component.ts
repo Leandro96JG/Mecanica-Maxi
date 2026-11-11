@@ -2,38 +2,51 @@ import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit, E
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { OrdersService } from '../../core/services/orders.service';
+import { ThemeService } from '../../core/services/theme.service';
 import { PublicOrderData, MotivoIngreso } from '../../core/models/order.model';
+import { BrandLogoComponent } from '../common/brand-logo.component';
 import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
 
 @Component({
   selector: 'app-public-order-view',
   standalone: true,
-  imports: [CommonModule, RouterLink, OrderPdfModalComponent],
+  imports: [CommonModule, RouterLink, BrandLogoComponent, OrderPdfModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="min-h-screen bg-canvas text-primary selection:bg-volt selection:text-carbon pb-24">
+    <div class="min-h-screen bg-canvas text-primary selection:bg-volt selection:text-white pb-24">
       <!-- 1. Cabecera Oficial Taller -->
-      <header class="w-full bg-white border-b border-border-subtle py-4 px-4 sm:px-6 shadow-sm sticky top-0 z-30 backdrop-blur-md bg-white/90">
+      <header class="w-full bg-surface/90 border-b border-border-subtle py-4 px-4 sm:px-6 shadow-sm sticky top-0 z-30 backdrop-blur-md transition-colors">
         <div class="max-w-4xl mx-auto flex items-center justify-between">
           <div class="flex items-center gap-3">
-            <div class="h-10 w-10 rounded-xl bg-carbon text-volt flex items-center justify-center font-display font-bold text-lg shadow-md border border-zinc-800">
-              MG
-            </div>
-            <div>
-              <h1 class="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-carbon leading-none">
-                MECÁNICA <span class="text-volt bg-carbon px-1.5 py-0.5 rounded text-xs font-tech">GORDILLO</span>
-              </h1>
-              <p class="font-mono text-[10px] text-muted tracking-tight mt-0.5">PRESUPUESTO INTERACTIVO · LA RIOJA [29°24'S]</p>
-            </div>
+            <app-brand-logo [compact]="true" />
+            <span class="hidden sm:inline-block px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 font-mono text-[9px] text-zinc-600 dark:text-zinc-300 font-bold border border-border-subtle">
+              PRESUPUESTO INTERACTIVO
+            </span>
           </div>
 
-          <a
-            routerLink="/"
-            class="text-xs font-tech text-muted hover:text-carbon font-bold uppercase tracking-wider transition-colors flex items-center gap-1"
-          >
-            <span>Web Comercial</span>
-            <i class="bx bx-up-arrow-alt rotate-45 text-volt text-sm"></i>
-          </a>
+          <div class="flex items-center gap-3">
+            <!-- Botón Toggle Modo Oscuro / Claro -->
+            <button
+              type="button"
+              (click)="themeService.toggleTheme()"
+              [title]="themeService.isDark() ? 'Cambiar a Modo Claro' : 'Cambiar a Modo Oscuro'"
+              class="h-9 w-9 rounded-xl bg-canvas hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-border-subtle flex items-center justify-center text-primary transition-colors cursor-pointer"
+            >
+              @if (themeService.isDark()) {
+                <i class="bx bx-sun text-base text-amber-400"></i>
+              } @else {
+                <i class="bx bx-moon text-base text-zinc-600"></i>
+              }
+            </button>
+
+            <a
+              routerLink="/"
+              class="text-xs font-tech text-muted hover:text-primary font-bold uppercase tracking-wider transition-colors flex items-center gap-1"
+            >
+              <span>Web Comercial</span>
+              <i class="bx bx-up-arrow-alt rotate-45 text-volt text-sm"></i>
+            </a>
+          </div>
         </div>
       </header>
 
@@ -339,6 +352,7 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
   `,
 })
 export class PublicOrderViewComponent implements OnInit {
+  readonly themeService = inject(ThemeService);
   private route = inject(ActivatedRoute);
   private ordersService = inject(OrdersService);
 

@@ -1,30 +1,39 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
+  darkMode: 'class',
   content: [
     "./src/**/*.{html,ts,scss}",
   ],
   theme: {
     extend: {
       colors: {
-        canvas: '#F2F3F5',        // Gris alabastro suave (fondo general de dashboard)
-        surface: '#FFFFFF',       // Blanco puro (tarjetas y web comercial)
-        carbon: '#111315',        // Negro carbón profundo (bloques de alto contraste)
-        'carbon-card': '#181A1D', // Negro carbón secundario para tarjetas de métricas
+        canvas: 'var(--bg-canvas, #0A0B0D)',      // Fondo general (negro en dark / gris en light)
+        surface: 'var(--bg-surface, #121417)',    // Superficie de tarjetas
+        card: 'var(--bg-card, #16191E)',          // Tarjetas Bento interiores
+        carbon: '#111315',                        // Negro carbón profundo
+        'carbon-card': '#181A1D',                 // Negro carbón secundario
+        // Token volt mapeado a Rojo Competición (#EF1A2D) para compatibilidad total con clases existentes
         volt: {
-          DEFAULT: '#B8F224',     // Verde Lima Eléctrico principal
-          hover: '#A3E635',       // Verde Volt para estados hover
-          light: '#CEFA52',       // Tonalidad clara
-          glow: 'rgba(184, 242, 36, 0.25)', // Resplandor para acentos lumínicos
+          DEFAULT: '#EF1A2D',                     // Rojo Competición Gordillo oficial
+          hover: '#DC1426',                       // Rojo intenso hover
+          light: '#FF3B4E',                       // Tono claro para contrastes
+          glow: 'rgba(239, 26, 45, 0.30)',        // Resplandor para acentos lumínicos
+        },
+        crimson: {
+          DEFAULT: '#EF1A2D',                     // Alias semántico oficial
+          hover: '#DC1426',
+          light: '#FF3B4E',
+          glow: 'rgba(239, 26, 45, 0.30)',
         },
         border: {
-          subtle: '#E2E4E8',      // Bordes tenues en tarjetas claras
-          dark: '#23262A',        // Bordes para bloques oscuros
+          subtle: 'var(--border-subtle, #242830)',
+          dark: '#242830',
         },
-        primary: '#111111',       // Texto principal de máxima legibilidad
-        muted: '#6B7280',         // Texto secundario y etiquetas auxiliares
+        primary: 'var(--text-primary, #F9FAFB)',
+        muted: 'var(--text-muted, #9CA3AF)',
       },
       backgroundImage: {
-        'vehicle-stage': 'linear-gradient(145deg, #CFD2D6 0%, #E5E7EB 55%, #D5D8DC 100%)',
+        'vehicle-stage': 'linear-gradient(145deg, #1A1D24 0%, #121417 55%, #0D0F12 100%)',
         'carbon-gradient': 'linear-gradient(180deg, #181A1D 0%, #111315 100%)',
       },
       borderRadius: {
@@ -40,9 +49,10 @@ module.exports = {
         mono: ['"JetBrains Mono"', 'monospace'],
       },
       boxShadow: {
-        'volt-glow': '0 0 25px -4px rgba(184, 242, 36, 0.40)',
-        'cockpit-depth': '0 20px 40px -15px rgba(17, 19, 21, 0.12)',
-        'hud-glass': '0 8px 32px 0 rgba(0, 0, 0, 0.08)',
+        'volt-glow': '0 0 28px -4px rgba(239, 26, 45, 0.45)',
+        'crimson-glow': '0 0 28px -4px rgba(239, 26, 45, 0.45)',
+        'cockpit-depth': '0 20px 40px -15px rgba(0, 0, 0, 0.5)',
+        'hud-glass': '0 8px 32px 0 rgba(0, 0, 0, 0.3)',
       },
       keyframes: {
         'fade-up': {
@@ -58,8 +68,8 @@ module.exports = {
           '100%': { transform: 'translateX(-50%)' },
         },
         'pulse-volt': {
-          '0%, 100%': { boxShadow: '0 0 0 0 rgba(184, 242, 36, 0.4)' },
-          '50%': { boxShadow: '0 0 0 12px rgba(184, 242, 36, 0)' },
+          '0%, 100%': { boxShadow: '0 0 0 0 rgba(239, 26, 45, 0.45)' },
+          '50%': { boxShadow: '0 0 0 12px rgba(239, 26, 45, 0)' },
         },
       },
       animation: {
