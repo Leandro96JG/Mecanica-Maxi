@@ -36,17 +36,16 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
           </div>
 
           <!-- Selector Central en Cápsula (Estilo Bento BMW Imagen 2) -->
-          <nav class="hidden md:inline-flex p-1 rounded-full bg-zinc-100 dark:bg-zinc-800/80 border border-zinc-200/80 dark:border-zinc-700/80 shadow-inner">
+          <nav class="hidden md:inline-flex p-1 rounded-full bg-card border border-border-subtle shadow-inner">
             <button
               type="button"
               (click)="activeTab.set('ordenes')"
               class="px-6 py-2 rounded-full font-tech text-xs font-bold uppercase tracking-wider transition-all duration-200"
-              [class.bg-carbon]="activeTab() === 'ordenes'"
+              [class.bg-volt]="activeTab() === 'ordenes'"
               [class.text-white]="activeTab() === 'ordenes'"
-              [class.shadow-md]="activeTab() === 'ordenes'"
-              [class.text-zinc-600]="activeTab() !== 'ordenes'"
-              [class.dark:text-zinc-400]="activeTab() !== 'ordenes'"
-              [class.hover:text-carbon]="activeTab() !== 'ordenes'"
+              [class.shadow-volt-glow]="activeTab() === 'ordenes'"
+              [class.text-muted]="activeTab() !== 'ordenes'"
+              [class.hover:text-primary]="activeTab() !== 'ordenes'"
             >
               Órdenes
             </button>
@@ -54,12 +53,11 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
               type="button"
               (click)="activeTab.set('fichero')"
               class="px-6 py-2 rounded-full font-tech text-xs font-bold uppercase tracking-wider transition-all duration-200"
-              [class.bg-carbon]="activeTab() === 'fichero'"
+              [class.bg-volt]="activeTab() === 'fichero'"
               [class.text-white]="activeTab() === 'fichero'"
-              [class.shadow-md]="activeTab() === 'fichero'"
-              [class.text-zinc-600]="activeTab() !== 'fichero'"
-              [class.dark:text-zinc-400]="activeTab() !== 'fichero'"
-              [class.hover:text-carbon]="activeTab() !== 'fichero'"
+              [class.shadow-volt-glow]="activeTab() === 'fichero'"
+              [class.text-muted]="activeTab() !== 'fichero'"
+              [class.hover:text-primary]="activeTab() !== 'fichero'"
             >
               Fichero
             </button>
@@ -67,12 +65,11 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
               type="button"
               (click)="activeTab.set('metricas')"
               class="px-6 py-2 rounded-full font-tech text-xs font-bold uppercase tracking-wider transition-all duration-200"
-              [class.bg-carbon]="activeTab() === 'metricas'"
+              [class.bg-volt]="activeTab() === 'metricas'"
               [class.text-white]="activeTab() === 'metricas'"
-              [class.shadow-md]="activeTab() === 'metricas'"
-              [class.text-zinc-600]="activeTab() !== 'metricas'"
-              [class.dark:text-zinc-400]="activeTab() !== 'metricas'"
-              [class.hover:text-carbon]="activeTab() !== 'metricas'"
+              [class.shadow-volt-glow]="activeTab() === 'metricas'"
+              [class.text-muted]="activeTab() !== 'metricas'"
+              [class.hover:text-primary]="activeTab() !== 'metricas'"
             >
               Métricas
             </button>
@@ -140,7 +137,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
       <div class="max-w-[1600px] mx-auto w-full px-4 sm:px-6 pt-6 flex-1 flex gap-6">
         
         <!-- Rail Lateral Izquierdo de Iconos Flotantes (Calcado de la Imagen 2) -->
-        <aside class="hidden lg:flex flex-col justify-between items-center w-14 py-6 rounded-full bg-white border border-border-subtle shadow-sm shrink-0 self-start sticky top-24 h-[calc(100vh-8rem)]">
+        <aside class="hidden lg:flex flex-col justify-between items-center w-14 py-6 rounded-full bg-surface border border-border-subtle shadow-sm shrink-0 self-start sticky top-24 h-[calc(100vh-8rem)]">
           <!-- Bloque Superior de Acciones -->
           <div class="flex flex-col items-center gap-4">
             <!-- Icono 1: Cockpit / Órdenes -->
@@ -149,10 +146,11 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
               (click)="activeTab.set('ordenes')"
               [title]="'Órdenes de Trabajo'"
               class="h-10 w-10 rounded-full flex items-center justify-center transition-all duration-200 active:scale-95"
-              [class.bg-carbon]="activeTab() === 'ordenes'"
+              [class.bg-volt]="activeTab() === 'ordenes'"
               [class.text-white]="activeTab() === 'ordenes'"
-              [class.text-zinc-400]="activeTab() !== 'ordenes'"
-              [class.hover:text-carbon]="activeTab() !== 'ordenes'"
+              [class.shadow-volt-glow]="activeTab() === 'ordenes'"
+              [class.text-muted]="activeTab() !== 'ordenes'"
+              [class.hover:text-primary]="activeTab() !== 'ordenes'"
             >
               <i class="bx bx-car text-xl"></i>
             </button>
@@ -162,7 +160,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
               type="button"
               (click)="openNewOrderModal()"
               title="Nuevo Ingreso a Taller"
-              class="h-10 w-10 rounded-full bg-volt text-carbon hover:bg-volt-light flex items-center justify-center font-bold text-xl shadow-md shadow-volt/25 transition-transform active:scale-90"
+              class="h-10 w-10 rounded-full bg-volt text-white hover:bg-volt-hover flex items-center justify-center font-bold text-xl shadow-volt-glow transition-transform active:scale-90"
             >
               <i class="bx bx-plus"></i>
             </button>
@@ -173,10 +171,11 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
               (click)="activeTab.set('fichero')"
               title="Fichero Histórico de Patentes"
               class="h-10 w-10 rounded-full flex items-center justify-center transition-all duration-200 active:scale-95"
-              [class.bg-carbon]="activeTab() === 'fichero'"
+              [class.bg-volt]="activeTab() === 'fichero'"
               [class.text-white]="activeTab() === 'fichero'"
-              [class.text-zinc-400]="activeTab() !== 'fichero'"
-              [class.hover:text-carbon]="activeTab() !== 'fichero'"
+              [class.shadow-volt-glow]="activeTab() === 'fichero'"
+              [class.text-muted]="activeTab() !== 'fichero'"
+              [class.hover:text-primary]="activeTab() !== 'fichero'"
             >
               <i class="bx bx-folder text-xl"></i>
             </button>
@@ -187,10 +186,11 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
               (click)="activeTab.set('metricas')"
               title="Telemetría y Métricas"
               class="h-10 w-10 rounded-full flex items-center justify-center transition-all duration-200 active:scale-95"
-              [class.bg-carbon]="activeTab() === 'metricas'"
+              [class.bg-volt]="activeTab() === 'metricas'"
               [class.text-white]="activeTab() === 'metricas'"
-              [class.text-zinc-400]="activeTab() !== 'metricas'"
-              [class.hover:text-carbon]="activeTab() !== 'metricas'"
+              [class.shadow-volt-glow]="activeTab() === 'metricas'"
+              [class.text-muted]="activeTab() !== 'metricas'"
+              [class.hover:text-primary]="activeTab() !== 'metricas'"
             >
               <i class="bx bx-line-chart text-xl"></i>
             </button>
@@ -200,7 +200,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
               [href]="quickWhatsappUrl()"
               target="_blank"
               title="WhatsApp de Taller"
-              class="h-10 w-10 rounded-full text-zinc-400 hover:text-emerald-600 flex items-center justify-center transition-colors"
+              class="h-10 w-10 rounded-full text-muted hover:text-emerald-500 flex items-center justify-center transition-colors"
             >
               <i class="bx bxl-whatsapp text-2xl"></i>
             </a>
@@ -212,7 +212,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
               routerLink="/"
               target="_blank"
               title="Ver Portada Comercial"
-              class="h-10 w-10 rounded-full text-zinc-400 hover:text-carbon flex items-center justify-center transition-colors"
+              class="h-10 w-10 rounded-full text-muted hover:text-primary flex items-center justify-center transition-colors"
             >
               <i class="bx bx-globe text-xl"></i>
             </a>
@@ -220,7 +220,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
               type="button"
               (click)="authService.logout()"
               title="Cerrar Sesión"
-              class="h-10 w-10 rounded-full text-zinc-400 hover:text-rose-500 flex items-center justify-center transition-colors"
+              class="h-10 w-10 rounded-full text-muted hover:text-rose-500 flex items-center justify-center transition-colors"
             >
               <i class="bx bx-log-out text-lg"></i>
             </button>
@@ -245,50 +245,50 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                   <!-- Cabecera Superior Interna: Estado, Edición y Título Grande -->
                   <div class="z-20 flex flex-col items-start gap-3">
                     <div class="flex items-center gap-3">
-                      <span class="px-3.5 py-1 rounded-full bg-white/95 text-carbon font-tech text-xs font-bold uppercase tracking-wider shadow-sm border border-white/60">
+                      <span class="px-3.5 py-1 rounded-full bg-surface/90 text-primary font-tech text-xs font-bold uppercase tracking-wider shadow-sm border border-border-subtle backdrop-blur-md">
                         {{ currentOrder()?.estado || 'EN TALLER' }}
                       </span>
-                      <span class="font-mono text-xs font-semibold text-zinc-600">
+                      <span class="font-mono text-xs font-semibold text-zinc-300">
                         Edición {{ currentOrder()?.vehiculo?.anio || '2021' }} · {{ formatOrderCode(currentOrder()?.codigoOrden || '202611110001') }}
                       </span>
                     </div>
 
                     <!-- Nombre de Modelo Gigante en Michroma -->
                     <div>
-                      <h2 class="font-display text-2xl sm:text-3xl lg:text-4xl font-bold uppercase tracking-wider text-carbon leading-none">
+                      <h2 class="font-display text-2xl sm:text-3xl lg:text-4xl font-bold uppercase tracking-wider text-white drop-shadow-md leading-none">
                         {{ currentOrder()?.vehiculo?.marca || 'TOYOTA' }} {{ currentOrder()?.vehiculo?.modelo || 'COROLLA 2.0 SEG' }}
                       </h2>
-                      <p class="font-mono text-xs text-zinc-600 mt-1 flex items-center gap-2">
-                        <span>Patente: <strong class="text-carbon uppercase font-bold">{{ currentOrder()?.vehiculo?.patente || 'AA 123 BB' }}</strong></span>
+                      <p class="font-mono text-xs text-zinc-300 mt-1 flex items-center gap-2">
+                        <span>Patente: <strong class="text-white uppercase font-bold">{{ currentOrder()?.vehiculo?.patente || 'AA 123 BB' }}</strong></span>
                         <span>·</span>
                         <span>Titular: {{ currentOrder()?.cliente?.nombre || 'Roberto Fernández' }}</span>
                       </p>
                     </div>
                   </div>
 
-                  <!-- Imagen de Estudio en Escenario (Centrada en el Canvas) -->
+                  <!-- Imagen de Estudio en Escenario (Centrada en el Canvas con Overlay Oscuro Fijo) -->
                   <div class="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden">
                     <img
                       [src]="vehiclePhotoUrl()"
                       alt="Vehículo Seleccionado"
                       class="w-full h-full object-cover object-center scale-105 pointer-events-auto"
                     />
-                    <!-- Gradiente sutil para que el texto respire -->
-                    <div class="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-white/40"></div>
+                    <!-- Gradiente contrastado para máxima legibilidad de tipografía Michroma -->
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/70"></div>
                   </div>
 
                   <!-- 2 Píldoras Glassmorphism Apiladas a la Izquierda (0-60 mph / 300 Miles style) -->
                   <div class="z-20 relative flex flex-col gap-3 max-w-xs mt-6 mb-6">
                     <!-- Píldora 1: Kilometraje con Cuadrado Volt -->
                     <div class="glass-pill px-4 py-2.5 rounded-2xl flex items-center gap-3 shadow-sm">
-                      <div class="h-9 w-9 rounded-xl bg-volt text-carbon font-bold flex items-center justify-center text-lg shadow-sm shrink-0">
+                      <div class="h-9 w-9 rounded-xl bg-volt text-white font-bold flex items-center justify-center text-lg shadow-volt-glow shrink-0">
                         <i class="bx bx-tachometer"></i>
                       </div>
                       <div>
-                        <span class="font-tech text-[10px] uppercase font-bold text-zinc-500 block leading-tight tracking-wider">
+                        <span class="font-tech text-[10px] uppercase font-bold text-muted block leading-tight tracking-wider">
                           Kilometraje
                         </span>
-                        <span class="font-mono text-sm font-bold text-carbon">
+                        <span class="font-mono text-sm font-bold text-primary">
                           {{ (currentOrder()?.kilometrajeIngreso || 48500) | number }} KM
                         </span>
                       </div>
@@ -296,15 +296,15 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
 
                     <!-- Píldora 2: Presupuesto Aprobado con Cuadrado Translúcido -->
                     <div class="glass-pill px-4 py-2.5 rounded-2xl flex items-center gap-3 shadow-sm">
-                      <div class="h-9 w-9 rounded-xl bg-carbon text-white font-bold flex items-center justify-center text-lg shadow-sm shrink-0">
+                      <div class="h-9 w-9 rounded-xl bg-card text-primary font-bold flex items-center justify-center text-lg shadow-sm border border-border-subtle shrink-0">
                         <i class="bx bx-shield-check text-volt"></i>
                       </div>
                       <div>
-                        <span class="font-tech text-[10px] uppercase font-bold text-zinc-500 block leading-tight tracking-wider">
+                        <span class="font-tech text-[10px] uppercase font-bold text-muted block leading-tight tracking-wider">
                           Presupuesto Aprobado
                         </span>
-                        <span class="font-mono text-sm font-bold" [class.text-emerald-700]="currentOrder()?.totalAprobado > 0" [class.text-carbon]="!currentOrder()?.totalAprobado">
-                          \${{ (currentOrder()?.totalAprobado || 164802) | number:'1.0-0' }} ARS
+                        <span class="font-mono text-sm font-bold" [class.text-emerald-500]="currentOrder()?.totalAprobado > 0" [class.text-primary]="!currentOrder()?.totalAprobado">
+                          $ {{ (currentOrder()?.totalAprobado || 164802) | number:'1.0-0' }} ARS
                         </span>
                       </div>
                     </div>
@@ -315,17 +315,17 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                     <!-- Indicadores Técnicos Circulares -->
                     <div class="flex items-center gap-3">
                       <div class="flex -space-x-1.5">
-                        <span class="h-6 w-6 rounded-full bg-carbon text-volt text-[10px] font-mono font-bold flex items-center justify-center border-2 border-white">
+                        <span class="h-6 w-6 rounded-full bg-elevated text-volt text-[10px] font-mono font-bold flex items-center justify-center border-2 border-border-subtle">
                           M1
                         </span>
-                        <span class="h-6 w-6 rounded-full bg-zinc-800 text-white text-[10px] font-mono font-bold flex items-center justify-center border-2 border-white">
+                        <span class="h-6 w-6 rounded-full bg-card text-primary text-[10px] font-mono font-bold flex items-center justify-center border-2 border-border-subtle">
                           M2
                         </span>
-                        <span class="h-6 w-6 rounded-full bg-volt text-carbon text-[10px] font-mono font-bold flex items-center justify-center border-2 border-white">
+                        <span class="h-6 w-6 rounded-full bg-volt text-white text-[10px] font-mono font-bold flex items-center justify-center border-2 border-border-subtle shadow-volt-glow">
                           OK
                         </span>
                       </div>
-                      <span class="text-xs font-sans font-semibold text-carbon">
+                      <span class="text-xs font-sans font-semibold text-primary">
                         {{ currentOrder()?.motivos?.length || 2 }} Trabajos Registrados · Combustible {{ currentOrder()?.nivelCombustible || '1/2' }}
                       </span>
                     </div>
@@ -335,7 +335,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                       <button
                         type="button"
                         (click)="showPdfModal.set(true)"
-                        class="px-4 py-2 rounded-full bg-white hover:bg-zinc-100 text-carbon font-tech text-xs font-bold uppercase tracking-wider transition-colors border border-border-subtle flex items-center gap-1.5"
+                        class="px-4 py-2 rounded-full bg-surface hover:bg-elevated text-primary font-tech text-xs font-bold uppercase tracking-wider transition-colors border border-border-subtle flex items-center gap-1.5"
                       >
                         <i class="bx bx-printer text-base"></i>
                         <span>PDF</span>
@@ -344,10 +344,10 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                       <a
                         [routerLink]="'/orden/' + (currentOrder()?.hashToken || 'orden_demo_hash_abc123')"
                         target="_blank"
-                        class="px-5 py-2 rounded-full bg-carbon hover:bg-zinc-900 text-white font-tech text-xs font-bold uppercase tracking-wider transition-all shadow-sm active:scale-95 flex items-center gap-1.5"
+                        class="px-5 py-2 rounded-full bg-volt hover:bg-volt-hover text-white font-tech text-xs font-bold uppercase tracking-wider transition-all shadow-volt-glow active:scale-95 flex items-center gap-1.5"
                       >
                         <span>Abrir Orden Cliente</span>
-                        <i class="bx bx-up-arrow-alt rotate-45 text-volt text-base"></i>
+                        <i class="bx bx-up-arrow-alt rotate-45 text-white text-base"></i>
                       </a>
                     </div>
                   </div>
@@ -358,74 +358,74 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
                   
                   <!-- Tarjeta 1: Titular & Mini Mapa Estilizado (Fiel a Embarcadero Center de Imagen 2) -->
-                  <div class="p-5 rounded-[28px] bg-white border border-border-subtle shadow-sm flex flex-col justify-between overflow-hidden">
+                  <div class="p-5 rounded-[28px] bg-card border border-border-subtle shadow-sm flex flex-col justify-between overflow-hidden">
                     <div class="flex items-center justify-between mb-2">
                       <div>
-                        <h4 class="font-tech text-xs font-bold uppercase tracking-wider text-carbon truncate">
+                        <h4 class="font-tech text-xs font-bold uppercase tracking-wider text-primary truncate">
                           {{ currentOrder()?.cliente?.nombre || 'Roberto Fernández' }}
                         </h4>
                         <p class="font-mono text-[11px] text-muted">
                           {{ currentOrder()?.cliente?.telefono || '+54 9 380 455-6677' }}
                         </p>
                       </div>
-                      <span class="h-7 w-7 rounded-full bg-canvas text-carbon flex items-center justify-center text-sm font-bold">
+                      <span class="h-7 w-7 rounded-full bg-elevated text-primary flex items-center justify-center text-sm font-bold">
                         <i class="bx bx-up-arrow-alt rotate-45"></i>
                       </span>
                     </div>
 
-                    <!-- Mini Mapa Estilizado en Vectores Grises con Pin Volt Pulsante -->
-                    <div class="relative h-24 w-full rounded-2xl bg-zinc-100 border border-zinc-200 overflow-hidden flex items-center justify-center my-1">
+                    <!-- Mini Mapa Estilizado en Vectores con Pin Volt Pulsante -->
+                    <div class="relative h-24 w-full rounded-2xl bg-canvas border border-border-subtle overflow-hidden flex items-center justify-center my-1">
                       <!-- Trazos de calles vectoriales -->
-                      <svg class="absolute inset-0 w-full h-full text-zinc-300" viewBox="0 0 200 100" fill="none" stroke="currentColor" stroke-width="3">
+                      <svg class="absolute inset-0 w-full h-full text-muted/30" viewBox="0 0 200 100" fill="none" stroke="currentColor" stroke-width="3">
                         <path d="M0,40 Q80,20 140,55 T200,50" />
                         <path d="M30,100 Q60,60 120,40 T180,0" stroke-width="2" />
                         <path d="M70,0 L70,100" stroke-dasharray="3,3" stroke-width="1.5" />
                         <path d="M150,0 L150,100" stroke-dasharray="3,3" stroke-width="1.5" />
                       </svg>
-                      <!-- Pin Circular Verde Volt Pulsante -->
+                      <!-- Pin Circular Rojo Competición Pulsante -->
                       <div class="relative z-10 flex items-center justify-center">
-                        <span class="absolute h-8 w-8 rounded-full bg-volt/40 animate-ping"></span>
-                        <div class="h-6 w-6 rounded-full bg-volt text-carbon font-bold flex items-center justify-center shadow-md border-2 border-white">
+                        <span class="absolute h-8 w-8 rounded-full bg-volt/30 animate-ping"></span>
+                        <div class="h-6 w-6 rounded-full bg-volt text-white font-bold flex items-center justify-center shadow-volt-glow border-2 border-surface">
                           <i class="bx bx-map-pin text-xs"></i>
                         </div>
                       </div>
-                      <span class="absolute bottom-1.5 left-2.5 font-mono text-[8px] text-zinc-500 uppercase font-bold">
+                      <span class="absolute bottom-1.5 left-2.5 font-mono text-[8px] text-muted uppercase font-bold">
                         LA RIOJA · AV. BARI
                       </span>
                     </div>
 
-                    <span class="text-[10px] text-zinc-500 font-sans mt-2">
+                    <span class="text-[10px] text-muted font-sans mt-2">
                       Recepción técnica autorizada en taller
                     </span>
                   </div>
 
                   <!-- Tarjeta 2: Agenda y Selector de Vehículo Activo (Fiel a Saturday Drive de Imagen 2) -->
-                  <div class="p-5 rounded-[28px] bg-white border border-border-subtle shadow-sm flex flex-col justify-between">
+                  <div class="p-5 rounded-[28px] bg-card border border-border-subtle shadow-sm flex flex-col justify-between">
                     <div class="flex items-center justify-between mb-2">
                       <div>
-                        <h4 class="font-tech text-xs font-bold uppercase tracking-wider text-carbon">
+                        <h4 class="font-tech text-xs font-bold uppercase tracking-wider text-primary">
                           Orden {{ formatOrderCode(currentOrder()?.codigoOrden || '202611110001') }}
                         </h4>
                         <p class="font-mono text-[11px] text-muted">
                           Turno Mañana · 08:30 hs
                         </p>
                       </div>
-                      <span class="h-7 w-7 rounded-full bg-canvas text-carbon flex items-center justify-center text-sm font-bold">
+                      <span class="h-7 w-7 rounded-full bg-elevated text-primary flex items-center justify-center text-sm font-bold">
                         <i class="bx bx-up-arrow-alt rotate-45"></i>
                       </span>
                     </div>
 
-                    <!-- Caja con Cuadrado Calendario Verde Volt NOV 10 -->
+                    <!-- Caja con Cuadrado Calendario Rojo Competición -->
                     <div class="p-3 rounded-2xl bg-canvas border border-border-subtle flex items-center gap-3 my-1">
-                      <div class="h-11 w-11 rounded-xl bg-volt text-carbon font-mono font-bold flex flex-col items-center justify-center text-xs leading-none shadow-sm shrink-0">
+                      <div class="h-11 w-11 rounded-xl bg-volt text-white font-mono font-bold flex flex-col items-center justify-center text-xs leading-none shadow-volt-glow shrink-0">
                         <span class="text-[8px] font-sans uppercase">NOV</span>
                         <span class="text-sm font-bold">{{ currentOrderDateDay() }}</span>
                       </div>
                       <div class="min-w-0">
-                        <p class="font-tech text-xs font-bold uppercase tracking-wider text-carbon truncate">
+                        <p class="font-tech text-xs font-bold uppercase tracking-wider text-primary truncate">
                           {{ currentOrder()?.vehiculo?.marca }} {{ currentOrder()?.vehiculo?.modelo }}
                         </p>
-                        <p class="text-[10px] text-zinc-500 truncate">
+                        <p class="text-[10px] text-muted truncate">
                           {{ currentOrder()?.motivos?.[0]?.titulo || 'Service preventivo programado' }}
                         </p>
                       </div>
@@ -433,39 +433,39 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
 
                     <!-- Selector Rápido de Órdenes -->
                     <div class="mt-2 flex items-center justify-between text-[10px] font-mono">
-                      <span class="text-emerald-600 font-bold uppercase">● Activo en elevador</span>
-                      <button (click)="activeTab.set('ordenes')" class="text-carbon font-bold hover:underline">
+                      <span class="text-emerald-500 font-bold uppercase">● Activo en elevador</span>
+                      <button (click)="activeTab.set('ordenes')" class="text-primary font-bold hover:underline">
                         Cambiar ({{ ordersList().length }})
                       </button>
                     </div>
                   </div>
 
-                  <!-- Tarjeta 3: Rendimiento Mensual Carbón #111315 (Fiel a Road Network de Imagen 2) -->
-                  <div class="p-5 rounded-[28px] bg-carbon text-white border border-border-dark shadow-xl flex flex-col justify-between">
+                  <!-- Tarjeta 3: Rendimiento Mensual -->
+                  <div class="p-5 rounded-[28px] bg-card text-primary border border-border-subtle shadow-sm flex flex-col justify-between">
                     <div class="flex items-center justify-between mb-2">
-                      <h4 class="font-tech text-xs font-bold uppercase tracking-wider text-zinc-300">
+                      <h4 class="font-tech text-xs font-bold uppercase tracking-wider text-muted">
                         Rendimiento Mensual
                       </h4>
                       <button
                         type="button"
                         (click)="activeTab.set('metricas')"
-                        class="h-7 w-7 rounded-full bg-zinc-800 text-zinc-400 hover:text-white flex items-center justify-center text-sm font-bold transition-colors"
+                        class="h-7 w-7 rounded-full bg-elevated text-muted hover:text-white hover:bg-volt flex items-center justify-center text-sm font-bold transition-colors"
                       >
                         <i class="bx bx-up-arrow-alt rotate-45"></i>
                       </button>
                     </div>
 
-                    <!-- Sub-tarjeta Oscura con Cuadrado Volt -->
-                    <div class="p-3.5 rounded-2xl bg-[#1A1D20] border border-zinc-800 flex items-center justify-between my-1">
+                    <!-- Sub-tarjeta con Cuadrado Volt -->
+                    <div class="p-3.5 rounded-2xl bg-elevated border border-border-subtle flex items-center justify-between my-1">
                       <div class="flex items-center gap-3">
-                        <div class="h-9 w-9 rounded-xl bg-volt text-carbon font-bold flex items-center justify-center text-base shadow-volt-glow">
+                        <div class="h-9 w-9 rounded-xl bg-volt text-white font-bold flex items-center justify-center text-base shadow-volt-glow">
                           <i class="bx bx-bar-chart-alt-2"></i>
                         </div>
                         <div>
-                          <p class="font-tech text-[10px] font-bold uppercase text-zinc-400 tracking-wider">
+                          <p class="font-tech text-[10px] font-bold uppercase text-muted tracking-wider">
                             Autos Ingresados
                           </p>
-                          <p class="font-display text-lg font-bold text-white leading-none mt-0.5">
+                          <p class="font-display text-lg font-bold text-primary leading-none mt-0.5">
                             {{ monthlyStats()?.resumen?.totalIngresados || 1 }} Vehículos
                           </p>
                         </div>
@@ -473,9 +473,9 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                     </div>
 
                     <div class="mt-2 flex items-center justify-between text-[11px] font-mono">
-                      <span class="text-zinc-400">Total Cotizado:</span>
+                      <span class="text-muted">Total Cotizado:</span>
                       <span class="text-volt font-bold">
-                        \${{ (monthlyStats()?.resumen?.montoCotizadoTotal || 164802) | number:'1.0-0' }} ARS
+                        $ {{ (monthlyStats()?.resumen?.montoCotizadoTotal || 164802) | number:'1.0-0' }} ARS
                       </span>
                     </div>
                   </div>
@@ -487,15 +487,15 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
               <!-- COLUMNA DERECHA (4 COLS): MÓDULO "TALLER CONCIERGE" -->
               <div class="lg:col-span-4 flex flex-col gap-5">
                 
-                <div class="p-6 rounded-[32px] bg-white border border-border-subtle shadow-sm flex flex-col justify-between">
+                <div class="p-6 rounded-[32px] bg-card border border-border-subtle shadow-sm flex flex-col justify-between">
                   
                   <!-- Cabecera Concierge -->
                   <div class="flex items-center gap-3 mb-5">
-                    <div class="h-9 w-9 rounded-xl bg-canvas text-carbon border border-border-subtle flex items-center justify-center text-lg shadow-sm">
+                    <div class="h-9 w-9 rounded-xl bg-canvas text-primary border border-border-subtle flex items-center justify-center text-lg shadow-sm">
                       <i class="bx bx-sparkles text-volt"></i>
                     </div>
                     <div>
-                      <h3 class="font-tech text-sm font-bold uppercase tracking-wider text-carbon leading-tight">
+                      <h3 class="font-tech text-sm font-bold uppercase tracking-wider text-primary leading-tight">
                         Control Operativo
                       </h3>
                       <p class="text-[11px] text-muted font-sans">Gestión rápida de orden activa</p>
@@ -505,18 +505,18 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                   <!-- Grilla 2x2 de Tarjetas Cuadradas (Bento Imagen 2) -->
                   <div class="grid grid-cols-2 gap-3 mb-5">
                     
-                    <!-- 1ra Tarjeta: Negro Carbón #111315 (+ Nuevo Ingreso) -->
+                    <!-- 1ra Tarjeta: Rojo Competición (+ Nuevo Ingreso) -->
                     <button
                       type="button"
                       (click)="openNewOrderModal()"
-                      class="hypercar-press h-28 rounded-3xl bg-carbon hover:bg-zinc-900 text-white p-4 flex flex-col justify-between text-left transition-all shadow-md border border-zinc-800"
+                      class="hypercar-press h-28 rounded-3xl bg-volt hover:bg-volt-hover text-white p-4 flex flex-col justify-between text-left transition-all shadow-volt-glow"
                     >
-                      <div class="h-8 w-8 rounded-xl bg-volt text-carbon font-bold flex items-center justify-center text-lg">
+                      <div class="h-8 w-8 rounded-xl bg-white/20 text-white font-bold flex items-center justify-center text-lg">
                         <i class="bx bx-plus"></i>
                       </div>
                       <div>
-                        <p class="font-tech text-xs font-bold uppercase tracking-wider">Nuevo Ingreso</p>
-                        <p class="text-[10px] text-zinc-400 font-sans">Recepción en 60s</p>
+                        <p class="font-tech text-xs font-bold uppercase tracking-wider text-white">Nuevo Ingreso</p>
+                        <p class="text-[10px] text-white/80 font-sans">Recepción en 60s</p>
                       </div>
                     </button>
 
@@ -524,13 +524,13 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                     <a
                       [href]="quickWhatsappUrl()"
                       target="_blank"
-                      class="hypercar-press h-28 rounded-3xl bg-[#F4F5F7] hover:bg-zinc-200 border border-border-subtle p-4 flex flex-col justify-between text-left transition-all"
+                      class="hypercar-press h-28 rounded-3xl bg-elevated hover:bg-canvas border border-border-subtle p-4 flex flex-col justify-between text-left transition-all"
                     >
-                      <div class="h-8 w-8 rounded-xl bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-lg">
+                      <div class="h-8 w-8 rounded-xl bg-emerald-500/10 text-emerald-500 font-bold flex items-center justify-center text-lg">
                         <i class="bx bxl-whatsapp"></i>
                       </div>
                       <div>
-                        <p class="font-tech text-xs font-bold uppercase tracking-wider text-carbon">Enviar Presupuesto</p>
+                        <p class="font-tech text-xs font-bold uppercase tracking-wider text-primary">Enviar Presupuesto</p>
                         <p class="text-[10px] text-muted font-sans">Link al cliente</p>
                       </div>
                     </a>
@@ -539,13 +539,13 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                     <button
                       type="button"
                       (click)="activeTab.set('fichero')"
-                      class="hypercar-press h-28 rounded-3xl bg-[#F4F5F7] hover:bg-zinc-200 border border-border-subtle p-4 flex flex-col justify-between text-left transition-all"
+                      class="hypercar-press h-28 rounded-3xl bg-elevated hover:bg-canvas border border-border-subtle p-4 flex flex-col justify-between text-left transition-all"
                     >
-                      <div class="h-8 w-8 rounded-xl bg-zinc-200 text-carbon font-bold flex items-center justify-center text-lg">
+                      <div class="h-8 w-8 rounded-xl bg-card text-primary font-bold flex items-center justify-center text-lg border border-border-subtle">
                         <i class="bx bx-folder"></i>
                       </div>
                       <div>
-                        <p class="font-tech text-xs font-bold uppercase tracking-wider text-carbon">Fichero Patente</p>
+                        <p class="font-tech text-xs font-bold uppercase tracking-wider text-primary">Fichero Patente</p>
                         <p class="text-[10px] text-muted font-sans">Historial clínico</p>
                       </div>
                     </button>
@@ -554,22 +554,22 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                     <button
                       type="button"
                       (click)="showPdfModal.set(true)"
-                      class="hypercar-press h-28 rounded-3xl bg-[#F4F5F7] hover:bg-zinc-200 border border-border-subtle p-4 flex flex-col justify-between text-left transition-all"
+                      class="hypercar-press h-28 rounded-3xl bg-elevated hover:bg-canvas border border-border-subtle p-4 flex flex-col justify-between text-left transition-all"
                     >
-                      <div class="h-8 w-8 rounded-xl bg-zinc-200 text-carbon font-bold flex items-center justify-center text-lg">
+                      <div class="h-8 w-8 rounded-xl bg-card text-primary font-bold flex items-center justify-center text-lg border border-border-subtle">
                         <i class="bx bx-printer"></i>
                       </div>
                       <div>
-                        <p class="font-tech text-xs font-bold uppercase tracking-wider text-carbon">Comprobante PDF</p>
+                        <p class="font-tech text-xs font-bold uppercase tracking-wider text-primary">Comprobante PDF</p>
                         <p class="text-[10px] text-muted font-sans">Hoja A4 oficial</p>
                       </div>
                     </button>
 
                   </div>
 
-                  <!-- Caja Inferior de Búsqueda Rápida (Fiel a la caja inferior derecha con botón verde "Ask →") -->
-                  <div class="rounded-2xl bg-[#F4F5F7] border border-border-subtle p-4 flex flex-col justify-between">
-                    <p class="text-[11px] text-zinc-500 font-sans italic mb-3">
+                  <!-- Caja Inferior de Búsqueda Rápida (Fiel a la caja inferior derecha con botón "Buscar →") -->
+                  <div class="rounded-2xl bg-elevated border border-border-subtle p-4 flex flex-col justify-between">
+                    <p class="text-[11px] text-muted font-sans italic mb-3">
                       "Buscá por patente Mercosur, tradicional o apellido del cliente"
                     </p>
 
@@ -579,14 +579,14 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                         [(ngModel)]="quickSearchQuery"
                         (keyup.enter)="onQuickSearch()"
                         placeholder="Patente o nombre..."
-                        class="w-full h-11 pl-3 pr-24 rounded-xl bg-white border border-border-subtle text-xs font-mono font-bold text-carbon uppercase focus:outline-none focus:border-carbon"
+                        class="w-full h-11 pl-3 pr-24 rounded-xl bg-canvas border border-border-subtle text-xs font-mono font-bold text-primary uppercase focus:outline-none focus:border-volt"
                       />
                       
-                      <!-- Botón Píldora Verde Volt "Buscar →" -->
+                      <!-- Botón Píldora Rojo Competición "Buscar →" -->
                       <button
                         type="button"
                         (click)="onQuickSearch()"
-                        class="absolute right-1.5 h-8 px-3.5 rounded-lg bg-volt hover:bg-volt-light text-carbon font-tech text-xs font-bold uppercase tracking-wider flex items-center gap-1 shadow-sm active:scale-95 transition-all"
+                        class="absolute right-1.5 h-8 px-3.5 rounded-lg bg-volt hover:bg-volt-hover text-white font-tech text-xs font-bold uppercase tracking-wider flex items-center gap-1 shadow-volt-glow active:scale-95 transition-all"
                       >
                         <span>Buscar</span>
                         <i class="bx bx-right-arrow-alt text-base"></i>
@@ -597,15 +597,15 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                 </div>
 
                 <!-- Lista de Órdenes Recientes del Taller -->
-                <div class="p-6 rounded-[32px] bg-white border border-border-subtle shadow-sm flex-1">
+                <div class="p-6 rounded-[32px] bg-card border border-border-subtle shadow-sm flex-1">
                   <div class="flex items-center justify-between mb-3">
-                    <h4 class="font-tech text-xs font-bold uppercase tracking-wider text-carbon">
+                    <h4 class="font-tech text-xs font-bold uppercase tracking-wider text-primary">
                       Vehículos en Taller ({{ ordersList().length }})
                     </h4>
                     <button
                       type="button"
                       (click)="loadOrders()"
-                      class="text-[11px] font-sans text-muted hover:text-carbon flex items-center gap-1"
+                      class="text-[11px] font-sans text-muted hover:text-primary flex items-center gap-1"
                     >
                       <i class="bx bx-refresh"></i>
                       <span>Actualizar</span>
@@ -617,13 +617,15 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                       <div
                         (click)="selectedOrder.set(ord)"
                         class="py-2.5 px-3 rounded-xl cursor-pointer transition-colors flex items-center justify-between text-xs"
-                        [class.bg-zinc-100]="selectedOrder()?.id === ord.id"
-                        [class.hover:bg-zinc-50]="selectedOrder()?.id !== ord.id"
+                        [class.bg-elevated]="selectedOrder()?.id === ord.id"
+                        [class.border-l-2]="selectedOrder()?.id === ord.id"
+                        [class.border-volt]="selectedOrder()?.id === ord.id"
+                        [class.hover:bg-elevated/50]="selectedOrder()?.id !== ord.id"
                       >
                         <div>
                           <div class="flex items-center gap-2">
-                            <span class="font-mono font-bold text-carbon">{{ formatOrderCode(ord.codigoOrden) }}</span>
-                            <span class="font-mono text-[10px] bg-carbon text-volt px-1.5 py-0.5 rounded font-bold">
+                            <span class="font-mono font-bold text-primary">{{ formatOrderCode(ord.codigoOrden) }}</span>
+                            <span class="font-mono text-[10px] bg-canvas text-volt border border-border-subtle px-1.5 py-0.5 rounded font-bold">
                               {{ ord.vehiculo?.patente || 'EN TRÁMITE' }}
                             </span>
                           </div>
@@ -633,13 +635,13 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                         </div>
 
                         <div class="text-right">
-                          <span class="font-mono font-bold text-carbon block">
-                            \${{ (ord.totalAprobado > 0 ? ord.totalAprobado : ord.totalCotizado) | number:'1.0-0' }}
+                          <span class="font-mono font-bold text-primary block">
+                            $ {{ (ord.totalAprobado > 0 ? ord.totalAprobado : ord.totalCotizado) | number:'1.0-0' }}
                           </span>
                           <span
                             class="text-[9px] font-bold uppercase"
-                            [class.text-emerald-600]="ord.totalAprobado > 0"
-                            [class.text-amber-600]="ord.totalAprobado === 0"
+                            [class.text-emerald-500]="ord.totalAprobado > 0"
+                            [class.text-amber-500]="ord.totalAprobado === 0"
                           >
                             {{ ord.totalAprobado > 0 ? 'Aprobado' : 'Cotizado' }}
                           </span>
@@ -663,9 +665,9 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                ========================================================== -->
           @if (activeTab() === 'fichero') {
             <div class="space-y-6">
-              <div class="p-6 rounded-[32px] bg-white border border-border-subtle shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div class="p-6 rounded-[32px] bg-card border border-border-subtle shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
-                  <h2 class="font-display text-lg font-bold uppercase tracking-wider text-carbon">
+                  <h2 class="font-display text-lg font-bold uppercase tracking-wider text-primary">
                     FICHERO HISTÓRICO DE VEHÍCULOS (LA RIOJA)
                   </h2>
                   <p class="text-xs text-muted font-sans mt-0.5">
@@ -679,12 +681,12 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                     [(ngModel)]="ficheroSearchInput"
                     (keyup.enter)="onFicheroSearch()"
                     placeholder="Buscar patente (AA 123 BB o 123 AAA)..."
-                    class="w-full h-11 px-4 rounded-xl bg-canvas border border-border-subtle text-xs font-mono font-bold text-carbon uppercase focus:outline-none focus:border-carbon"
+                    class="w-full h-11 px-4 rounded-xl bg-canvas border border-border-subtle text-xs font-mono font-bold text-primary uppercase focus:outline-none focus:border-volt"
                   />
                   <button
                     type="button"
                     (click)="onFicheroSearch()"
-                    class="h-11 px-4 rounded-xl bg-volt text-carbon font-tech font-bold text-xs uppercase tracking-wider shadow-sm active:scale-95 transition-all"
+                    class="h-11 px-4 rounded-xl bg-volt hover:bg-volt-hover text-white font-tech font-bold text-xs uppercase tracking-wider shadow-volt-glow active:scale-95 transition-all"
                   >
                     <i class="bx bx-search text-base"></i>
                   </button>
@@ -693,16 +695,16 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
 
               <!-- Ficha Técnica Expandida si está seleccionada -->
               @if (selectedVehicleDetail(); as vDetail) {
-                <div class="p-6 rounded-[32px] bg-white border border-border-subtle shadow-md space-y-6">
+                <div class="p-6 rounded-[32px] bg-card border border-border-subtle shadow-md space-y-6">
                   <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-border-subtle">
                     <div class="flex items-center gap-3">
-                      <span class="h-12 w-12 rounded-2xl bg-carbon text-volt font-bold flex items-center justify-center text-2xl">
+                      <span class="h-12 w-12 rounded-2xl bg-canvas text-volt border border-border-subtle font-bold flex items-center justify-center text-2xl">
                         <i class="bx bx-car"></i>
                       </span>
                       <div>
                         <div class="flex items-center gap-2">
                           <span class="plate-badge text-xs">{{ vDetail.patente || 'SIN PATENTE' }}</span>
-                          <span class="font-display text-base font-bold uppercase text-carbon">
+                          <span class="font-display text-base font-bold uppercase text-primary">
                             {{ vDetail.marca }} {{ vDetail.modelo }} ({{ vDetail.anio }})
                           </span>
                         </div>
@@ -716,7 +718,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                       <button
                         type="button"
                         (click)="showTransferOwnerModal.set(true)"
-                        class="px-4 py-2 rounded-full bg-canvas hover:bg-zinc-200 border border-border-subtle text-xs font-tech font-bold uppercase tracking-wider text-carbon flex items-center gap-1.5"
+                        class="px-4 py-2 rounded-full bg-canvas hover:bg-elevated border border-border-subtle text-xs font-tech font-bold uppercase tracking-wider text-primary flex items-center gap-1.5 transition-colors"
                       >
                         <i class="bx bx-transfer-alt text-base"></i>
                         <span>Transferir Titularidad</span>
@@ -724,7 +726,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                       <button
                         type="button"
                         (click)="selectedVehicleDetail.set(null)"
-                        class="h-8 w-8 rounded-full bg-canvas text-zinc-400 hover:text-carbon flex items-center justify-center"
+                        class="h-8 w-8 rounded-full bg-canvas text-muted hover:text-primary flex items-center justify-center transition-colors"
                       >
                         <i class="bx bx-x text-lg"></i>
                       </button>
@@ -735,33 +737,33 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                   <div class="p-4 rounded-2xl bg-canvas border border-border-subtle flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                     <div>
                       <span class="text-[10px] font-mono font-bold uppercase text-muted tracking-wider block">Titular Registrado</span>
-                      <p class="font-tech text-sm font-bold uppercase text-carbon">
+                      <p class="font-tech text-sm font-bold uppercase text-primary">
                         {{ vDetail.titulares?.[0]?.cliente?.nombre || 'Sin titular asignado' }}
                       </p>
                       <p class="font-mono text-xs text-muted">
                         WhatsApp: {{ vDetail.titulares?.[0]?.cliente?.telefono || '-' }}
                       </p>
                     </div>
-                    <span class="text-[11px] font-mono px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold">
+                    <span class="text-[11px] font-mono px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 font-bold">
                       ✓ Titular Activo
                     </span>
                   </div>
 
                   <!-- Historial de Órdenes del Rodado -->
                   <div>
-                    <h3 class="font-tech text-xs font-bold uppercase tracking-wider text-carbon mb-3">
+                    <h3 class="font-tech text-xs font-bold uppercase tracking-wider text-primary mb-3">
                       Historial Clínico de Servicios ({{ vDetail.ordenes?.length || 0 }})
                     </h3>
 
                     <div class="divide-y divide-border-subtle rounded-2xl border border-border-subtle overflow-hidden">
                       @for (ord of vDetail.ordenes; track ord.id) {
-                        <div class="p-3.5 bg-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+                        <div class="p-3.5 bg-card flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
                           <div class="flex items-center gap-3">
-                            <span class="font-mono font-bold text-carbon bg-canvas px-2.5 py-1 rounded-lg border border-border-subtle">
+                            <span class="font-mono font-bold text-primary bg-canvas px-2.5 py-1 rounded-lg border border-border-subtle">
                               {{ formatOrderCode(ord.codigoOrden) }}
                             </span>
                             <div>
-                              <span class="font-sans font-semibold text-carbon">
+                              <span class="font-sans font-semibold text-primary">
                                 {{ ord.createdAt | date:'dd/MM/yyyy' }} · {{ ord.kilometrajeIngreso | number }} KM
                               </span>
                               <span class="text-[10px] text-muted block">{{ ord.estado }}</span>
@@ -769,20 +771,20 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                           </div>
 
                           <div class="flex items-center gap-3">
-                            <span class="font-mono font-bold text-carbon">
-                              \${{ ord.totalAprobado | number:'1.0-0' }} ARS
+                            <span class="font-mono font-bold text-primary">
+                              $ {{ ord.totalAprobado | number:'1.0-0' }} ARS
                             </span>
                             <a
                               [routerLink]="'/orden/' + ord.hashToken"
                               target="_blank"
-                              class="px-3 py-1 rounded-full bg-carbon text-white text-[11px] font-bold uppercase"
+                              class="px-3.5 py-1.5 rounded-full bg-volt hover:bg-volt-hover text-white text-[11px] font-bold uppercase shadow-volt-glow transition-all"
                             >
                               Ver Orden ↗
                             </a>
                           </div>
                         </div>
                       } @empty {
-                        <div class="p-4 text-center text-xs text-muted bg-white">
+                        <div class="p-4 text-center text-xs text-muted bg-card">
                           No hay visitas previas registradas para este rodado.
                         </div>
                       }
@@ -792,8 +794,8 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
               }
 
               <!-- Resultados de Búsqueda -->
-              <div class="rounded-[32px] bg-white p-6 border border-border-subtle shadow-sm">
-                <h3 class="font-tech text-xs font-bold uppercase tracking-wider text-carbon mb-4">
+              <div class="rounded-[32px] bg-card p-6 border border-border-subtle shadow-sm">
+                <h3 class="font-tech text-xs font-bold uppercase tracking-wider text-primary mb-4">
                   Rodados Registrados en Base de Datos
                 </h3>
 
@@ -803,7 +805,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                       <div class="flex items-center gap-3.5">
                         <span class="plate-badge text-xs">{{ veh.patente || 'SIN PATENTE' }}</span>
                         <div>
-                          <p class="font-tech text-sm font-bold uppercase tracking-wider text-carbon">
+                          <p class="font-tech text-sm font-bold uppercase tracking-wider text-primary">
                             {{ veh.marca }} {{ veh.modelo }} ({{ veh.anio }})
                           </p>
                           <p class="text-[11px] text-muted font-sans">
@@ -815,7 +817,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                       <button
                         type="button"
                         (click)="onSelectVehicleFicha(veh.patente)"
-                        class="px-4 py-2 rounded-full bg-carbon text-white hover:bg-zinc-900 text-xs font-tech font-bold uppercase tracking-wider transition-colors active:scale-95 shadow-sm"
+                        class="px-4 py-2 rounded-full bg-canvas hover:bg-elevated text-primary border border-border-subtle text-xs font-tech font-bold uppercase tracking-wider transition-colors active:scale-95 shadow-sm"
                       >
                         Ver Historial Completo
                       </button>
@@ -834,11 +836,11 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                PESTAÑA 3: MÉTRICAS Y TELEMETRÍA DE GESTIÓN
                ========================================================== -->
           @if (activeTab() === 'metricas') {
-            <div class="rounded-[32px] bg-white p-6 sm:p-8 border border-border-subtle shadow-sm space-y-6">
+            <div class="rounded-[32px] bg-card p-6 sm:p-8 border border-border-subtle shadow-sm space-y-6">
               
               <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-border-subtle">
                 <div>
-                  <h2 class="font-display text-lg font-bold uppercase tracking-wider text-carbon">
+                  <h2 class="font-display text-lg font-bold uppercase tracking-wider text-primary">
                     TELEMETRÍA Y CONTROL DE GESTIÓN MENSUAL
                   </h2>
                   <p class="text-xs text-muted font-sans mt-0.5">
@@ -851,7 +853,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                   <select
                     [(ngModel)]="selectedMetricMonth"
                     (change)="loadMonthlyStats()"
-                    class="h-10 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-tech font-bold text-carbon"
+                    class="h-10 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-tech font-bold text-primary focus:outline-none focus:border-volt"
                   >
                     <option [value]="1">Enero</option>
                     <option [value]="2">Febrero</option>
@@ -870,7 +872,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                   <select
                     [(ngModel)]="selectedMetricYear"
                     (change)="loadMonthlyStats()"
-                    class="h-10 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-mono font-bold text-carbon"
+                    class="h-10 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-mono font-bold text-primary focus:outline-none focus:border-volt"
                   >
                     <option [value]="2025">2025</option>
                     <option [value]="2026">2026</option>
@@ -886,7 +888,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                 <div class="p-6 rounded-3xl bg-canvas border border-border-subtle flex flex-col justify-between">
                   <div>
                     <span class="text-xs font-mono font-bold uppercase text-muted">Vehículos Ingresados</span>
-                    <p class="font-display text-3xl sm:text-4xl font-bold text-carbon mt-2">
+                    <p class="font-display text-3xl sm:text-4xl font-bold text-primary mt-2">
                       {{ monthlyStats()?.resumen?.totalIngresados || 1 }}
                     </p>
                   </div>
@@ -897,24 +899,24 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                 <div class="p-6 rounded-3xl bg-canvas border border-border-subtle flex flex-col justify-between">
                   <div>
                     <span class="text-xs font-mono font-bold uppercase text-muted">Monto Total Cotizado</span>
-                    <p class="font-mono text-2xl font-bold text-carbon mt-2">
-                      \${{ (monthlyStats()?.resumen?.montoCotizadoTotal || 164802) | number:'1.0-0' }} ARS
+                    <p class="font-mono text-2xl font-bold text-primary mt-2">
+                      $ {{ (monthlyStats()?.resumen?.montoCotizadoTotal || 164802) | number:'1.0-0' }} ARS
                     </p>
                   </div>
                   <p class="text-[11px] text-muted mt-4">100% de trabajos sugeridos</p>
                 </div>
 
                 <!-- Tarjeta 3: Monto Aprobado por Clientes -->
-                <div class="p-6 rounded-3xl bg-carbon text-white border border-border-dark flex flex-col justify-between shadow-xl">
+                <div class="p-6 rounded-3xl bg-elevated text-primary border border-border-subtle flex flex-col justify-between shadow-lg">
                   <div>
                     <span class="text-xs font-tech font-bold uppercase text-volt">Monto Aprobado por Clientes</span>
                     <p class="font-mono text-2xl font-bold text-volt mt-2">
-                      \${{ (monthlyStats()?.resumen?.montoAprobadoTotal || 0) | number:'1.0-0' }} ARS
+                      $ {{ (monthlyStats()?.resumen?.montoAprobadoTotal || 0) | number:'1.0-0' }} ARS
                     </p>
                   </div>
                   <div class="mt-4 flex items-center justify-between text-[11px]">
-                    <span class="text-zinc-400">Tasa de Conversión:</span>
-                    <span class="font-mono font-bold text-white">
+                    <span class="text-muted">Tasa de Conversión:</span>
+                    <span class="font-mono font-bold text-primary">
                       {{ approvalRate() }}%
                     </span>
                   </div>
@@ -925,34 +927,34 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
               <!-- Desgloses Operativos -->
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
                 <div class="p-5 rounded-2xl bg-canvas border border-border-subtle">
-                  <h4 class="font-tech text-xs font-bold uppercase tracking-wider text-carbon mb-3">
+                  <h4 class="font-tech text-xs font-bold uppercase tracking-wider text-primary mb-3">
                     Desglose por Tipo de Rodado
                   </h4>
                   <div class="space-y-2 text-xs font-sans">
                     <div class="flex items-center justify-between py-1.5 border-b border-border-subtle">
-                      <span class="flex items-center gap-2 text-carbon">
+                      <span class="flex items-center gap-2 text-primary">
                         <i class="bx bx-car text-base"></i>
                         <span>Autos</span>
                       </span>
-                      <span class="font-mono font-bold text-carbon">
+                      <span class="font-mono font-bold text-primary">
                         {{ monthlyStats()?.desglosePorTipoVehiculo?.AUTO || 1 }}
                       </span>
                     </div>
                     <div class="flex items-center justify-between py-1.5 border-b border-border-subtle">
-                      <span class="flex items-center gap-2 text-carbon">
+                      <span class="flex items-center gap-2 text-primary">
                         <i class="bx bx-cycling text-base"></i>
                         <span>Motos</span>
                       </span>
-                      <span class="font-mono font-bold text-carbon">
+                      <span class="font-mono font-bold text-primary">
                         {{ monthlyStats()?.desglosePorTipoVehiculo?.MOTO || 0 }}
                       </span>
                     </div>
                     <div class="flex items-center justify-between py-1.5 border-b border-border-subtle">
-                      <span class="flex items-center gap-2 text-carbon">
+                      <span class="flex items-center gap-2 text-primary">
                         <i class="bx bxs-car text-base"></i>
                         <span>Camionetas</span>
                       </span>
-                      <span class="font-mono font-bold text-carbon">
+                      <span class="font-mono font-bold text-primary">
                         {{ monthlyStats()?.desglosePorTipoVehiculo?.CAMIONETA || 0 }}
                       </span>
                     </div>
@@ -960,25 +962,25 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                 </div>
 
                 <div class="p-5 rounded-2xl bg-canvas border border-border-subtle">
-                  <h4 class="font-tech text-xs font-bold uppercase tracking-wider text-carbon mb-3">
+                  <h4 class="font-tech text-xs font-bold uppercase tracking-wider text-primary mb-3">
                     Órdenes por Estado de Taller
                   </h4>
                   <div class="space-y-2 text-xs font-sans">
                     <div class="flex items-center justify-between py-1.5 border-b border-border-subtle">
-                      <span class="text-carbon">En Taller / Diagnóstico</span>
-                      <span class="font-mono font-bold text-carbon">
+                      <span class="text-primary">En Taller / Diagnóstico</span>
+                      <span class="font-mono font-bold text-primary">
                         {{ monthlyStats()?.ordenesPorEstado?.EN_TALLER || 1 }}
                       </span>
                     </div>
                     <div class="flex items-center justify-between py-1.5 border-b border-border-subtle">
-                      <span class="text-carbon">Presupuestado</span>
-                      <span class="font-mono font-bold text-amber-600">
+                      <span class="text-primary">Presupuestado</span>
+                      <span class="font-mono font-bold text-amber-500">
                         {{ monthlyStats()?.ordenesPorEstado?.COTIZADO || 0 }}
                       </span>
                     </div>
                     <div class="flex items-center justify-between py-1.5 border-b border-border-subtle">
-                      <span class="text-carbon">Aprobado</span>
-                      <span class="font-mono font-bold text-emerald-600">
+                      <span class="text-primary">Aprobado</span>
+                      <span class="font-mono font-bold text-emerald-500">
                         {{ monthlyStats()?.ordenesPorEstado?.APROBADO || 0 }}
                       </span>
                     </div>
@@ -995,13 +997,13 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
       <!-- ==============================================================
            3. BARRA INFERIOR TÁCTIL MOBILE (< 1024px)
            ============================================================== -->
-      <nav class="lg:hidden fixed bottom-0 inset-x-0 h-16 bg-white/95 backdrop-blur-lg border-t border-border-subtle z-40 flex items-center justify-around px-2 shadow-lg">
+      <nav class="lg:hidden fixed bottom-0 inset-x-0 h-16 bg-surface/95 backdrop-blur-lg border-t border-border-subtle z-40 flex items-center justify-around px-2 shadow-lg">
         <button
           type="button"
           (click)="activeTab.set('ordenes')"
           class="flex flex-col items-center gap-1 py-1 px-3 text-xs font-tech font-bold transition-colors"
-          [class.text-carbon]="activeTab() === 'ordenes'"
-          [class.text-zinc-400]="activeTab() !== 'ordenes'"
+          [class.text-volt]="activeTab() === 'ordenes'"
+          [class.text-muted]="activeTab() !== 'ordenes'"
         >
           <i class="bx bx-receipt text-xl"></i>
           <span class="text-[10px] uppercase tracking-wider">Órdenes</span>
@@ -1011,7 +1013,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
         <button
           type="button"
           (click)="openNewOrderModal()"
-          class="relative -top-3 flex h-13 w-13 items-center justify-center rounded-2xl bg-volt text-carbon shadow-lg shadow-volt/40 active:scale-90 transition-transform font-bold text-2xl border-4 border-canvas"
+          class="relative -top-3 flex h-13 w-13 items-center justify-center rounded-2xl bg-volt text-white shadow-lg shadow-volt/40 active:scale-90 transition-transform font-bold text-2xl border-4 border-surface"
         >
           <i class="bx bx-plus"></i>
         </button>
@@ -1020,8 +1022,8 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
           type="button"
           (click)="activeTab.set('fichero')"
           class="flex flex-col items-center gap-1 py-1 px-3 text-xs font-tech font-bold transition-colors"
-          [class.text-carbon]="activeTab() === 'fichero'"
-          [class.text-zinc-400]="activeTab() !== 'fichero'"
+          [class.text-volt]="activeTab() === 'fichero'"
+          [class.text-muted]="activeTab() !== 'fichero'"
         >
           <i class="bx bx-folder text-xl"></i>
           <span class="text-[10px] uppercase tracking-wider">Fichero</span>
@@ -1031,8 +1033,8 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
           type="button"
           (click)="activeTab.set('metricas')"
           class="flex flex-col items-center gap-1 py-1 px-3 text-xs font-tech font-bold transition-colors"
-          [class.text-carbon]="activeTab() === 'metricas'"
-          [class.text-zinc-400]="activeTab() !== 'metricas'"
+          [class.text-volt]="activeTab() === 'metricas'"
+          [class.text-muted]="activeTab() !== 'metricas'"
         >
           <i class="bx bx-bar-chart-alt-2 text-xl"></i>
           <span class="text-[10px] uppercase tracking-wider">Métricas</span>
@@ -1061,9 +1063,9 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
 
       <!-- Modal Transferir Titularidad -->
       @if (showTransferOwnerModal()) {
-        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-carbon/70 backdrop-blur-sm">
-          <div class="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-border-subtle space-y-4">
-            <h3 class="font-display text-sm font-bold uppercase tracking-wider text-carbon">
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div class="w-full max-w-md bg-surface rounded-3xl p-6 shadow-2xl border border-border-subtle space-y-4">
+            <h3 class="font-display text-sm font-bold uppercase tracking-wider text-primary">
               Transferir Titularidad de Vehículo
             </h3>
             <p class="text-xs text-muted font-sans">
@@ -1077,7 +1079,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                   type="text"
                   [(ngModel)]="transferNewOwnerName"
                   placeholder="Ej: Marcelo Gomez"
-                  class="w-full h-10 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-sans text-carbon focus:outline-none focus:border-carbon"
+                  class="w-full h-10 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-sans text-primary focus:outline-none focus:border-volt"
                 />
               </div>
               <div>
@@ -1086,7 +1088,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                   type="text"
                   [(ngModel)]="transferNewOwnerPhone"
                   placeholder="Ej: 3804123456"
-                  class="w-full h-10 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-mono text-carbon focus:outline-none focus:border-carbon"
+                  class="w-full h-10 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-mono text-primary focus:outline-none focus:border-volt"
                 />
               </div>
             </div>
@@ -1095,7 +1097,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
               <button
                 type="button"
                 (click)="showTransferOwnerModal.set(false)"
-                class="px-4 py-2 rounded-full border border-border-subtle text-xs font-tech font-bold text-muted hover:text-carbon"
+                class="px-4 py-2 rounded-full border border-border-subtle text-xs font-tech font-bold text-muted hover:text-primary bg-canvas transition-colors"
               >
                 Cancelar
               </button>
@@ -1103,7 +1105,7 @@ export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
                 type="button"
                 (click)="confirmTransferOwner()"
                 [disabled]="!transferNewOwnerName || !transferNewOwnerPhone"
-                class="px-5 py-2 rounded-full bg-carbon text-white text-xs font-tech font-bold uppercase tracking-wider disabled:opacity-50"
+                class="px-5 py-2 rounded-full bg-volt hover:bg-volt-hover text-white text-xs font-tech font-bold uppercase tracking-wider disabled:opacity-50 shadow-volt-glow transition-all"
               >
                 Confirmar Transferencia
               </button>

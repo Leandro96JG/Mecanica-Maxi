@@ -53,25 +53,25 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
       <main class="max-w-4xl mx-auto px-4 sm:px-6 pt-6">
         @if (isLoading()) {
           <div class="p-12 text-center text-muted font-sans text-sm">
-            <i class="bx bx-loader-alt bx-spin text-3xl text-carbon mb-2"></i>
+            <i class="bx bx-loader-alt bx-spin text-3xl text-volt mb-2"></i>
             <p class="font-tech text-xs uppercase tracking-wider">Cargando telemetría y presupuesto del vehículo...</p>
           </div>
         } @else if (errorMessage()) {
-          <div class="p-8 rounded-3xl bg-white border border-rose-200 text-center shadow-sm">
-            <i class="bx bx-error-circle text-4xl text-rose-600 mb-2"></i>
-            <h2 class="font-display text-lg font-bold uppercase text-carbon">Orden no encontrada</h2>
+          <div class="p-8 rounded-3xl bg-card border border-rose-500/30 text-center shadow-sm">
+            <i class="bx bx-error-circle text-4xl text-rose-500 mb-2"></i>
+            <h2 class="font-display text-lg font-bold uppercase text-primary">Orden no encontrada</h2>
             <p class="text-xs text-muted mt-1">{{ errorMessage() }}</p>
-            <a routerLink="/" class="mt-4 inline-block px-5 py-2.5 rounded-full bg-carbon text-white text-xs font-tech font-bold uppercase">
+            <a routerLink="/" class="mt-4 inline-block px-5 py-2.5 rounded-full bg-volt text-white text-xs font-tech font-bold uppercase shadow-volt-glow">
               Ir a la Portada
             </a>
           </div>
         } @else if (orderData(); as data) {
           <!-- 2. Ficha del Vehículo & Titular (Bento Card) -->
-          <div class="rounded-3xl bg-white p-5 sm:p-6 border border-border-subtle shadow-sm mb-6">
+          <div class="rounded-3xl bg-card p-5 sm:p-6 border border-border-subtle shadow-sm mb-6">
             <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-border-subtle">
               <div>
                 <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-muted">Orden de Trabajo</span>
-                <h2 class="font-mono text-xl sm:text-2xl font-bold text-carbon">
+                <h2 class="font-mono text-xl sm:text-2xl font-bold text-primary">
                   {{ formatOrderCode(data.orden.codigoOrden) }}
                 </h2>
               </div>
@@ -80,7 +80,7 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
                 <button
                   type="button"
                   (click)="showPdfModal.set(true)"
-                  class="px-4 py-2 rounded-full bg-carbon text-white hover:bg-zinc-800 text-xs font-tech font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors shadow-sm"
+                  class="px-4 py-2 rounded-full bg-elevated text-primary hover:bg-surface border border-border-subtle text-xs font-tech font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
                 >
                   <i class="bx bx-printer text-volt text-sm"></i>
                   <span>Comprobante PDF</span>
@@ -88,10 +88,10 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
 
                 <span
                   class="px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider font-tech flex items-center gap-1.5"
-                  [class.bg-emerald-100]="data.orden.estaAprobada"
-                  [class.text-emerald-800]="data.orden.estaAprobada"
-                  [class.bg-amber-100]="!data.orden.estaAprobada"
-                  [class.text-amber-800]="!data.orden.estaAprobada"
+                  [class.bg-emerald-500/15]="data.orden.estaAprobada"
+                  [class.text-emerald-400]="data.orden.estaAprobada"
+                  [class.bg-amber-500/15]="!data.orden.estaAprobada"
+                  [class.text-amber-400]="!data.orden.estaAprobada"
                 >
                   <span class="h-2 w-2 rounded-full" [class.bg-emerald-500]="data.orden.estaAprobada" [class.bg-amber-500]="!data.orden.estaAprobada"></span>
                   <span>{{ data.orden.estaAprobada ? 'Aprobado por Cliente' : 'Pendiente de Aprobación' }}</span>
@@ -103,7 +103,7 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 items-center">
               <div>
                 <p class="text-[10px] font-mono font-bold uppercase tracking-wider text-muted">Vehículo</p>
-                <p class="font-display text-sm font-bold text-carbon uppercase">{{ data.vehiculo.marcaModelo }}</p>
+                <p class="font-display text-sm font-bold text-primary uppercase">{{ data.vehiculo.marcaModelo }}</p>
               </div>
 
               <div>
@@ -113,27 +113,27 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
 
               <div>
                 <p class="text-[10px] font-mono font-bold uppercase tracking-wider text-muted">Kilometraje</p>
-                <p class="font-mono text-sm font-bold text-carbon">{{ data.orden.kilometraje | number }} KM</p>
+                <p class="font-mono text-sm font-bold text-primary">{{ data.orden.kilometraje | number }} KM</p>
               </div>
 
               <div>
                 <p class="text-[10px] font-mono font-bold uppercase tracking-wider text-muted">Titular</p>
-                <p class="font-tech text-sm font-bold text-carbon uppercase">{{ data.cliente.nombre }}</p>
+                <p class="font-tech text-sm font-bold text-primary uppercase">{{ data.cliente.nombre }}</p>
               </div>
             </div>
           </div>
 
           <!-- 3. Galería de Evidencias de Recepción -->
           @if (data.evidencias && data.evidencias.length > 0) {
-            <div class="rounded-3xl bg-white p-5 sm:p-6 border border-border-subtle shadow-sm mb-6">
-              <h3 class="font-display text-sm font-bold uppercase tracking-wider text-carbon mb-3 flex items-center gap-2">
+            <div class="rounded-3xl bg-card p-5 sm:p-6 border border-border-subtle shadow-sm mb-6">
+              <h3 class="font-display text-sm font-bold uppercase tracking-wider text-primary mb-3 flex items-center gap-2">
                 <i class="bx bx-camera text-volt text-lg"></i>
                 <span>Evidencias Fotográficas de Inspección</span>
               </h3>
               
               <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 @for (ev of data.evidencias; track ev.id) {
-                  <div class="rounded-2xl overflow-hidden bg-canvas border border-border-subtle">
+                  <div class="rounded-2xl overflow-hidden bg-elevated border border-border-subtle">
                     <img [src]="ev.url" [alt]="ev.descripcion" class="w-full h-36 object-cover" />
                     @if (ev.descripcion) {
                       <p class="p-2 text-[10px] text-muted font-sans line-clamp-1">{{ ev.descripcion }}</p>
@@ -145,10 +145,10 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
           }
 
           <!-- 4. Desglose Interactivo de Motivos de Ingreso -->
-          <div class="rounded-3xl bg-white p-5 sm:p-6 border border-border-subtle shadow-sm mb-6">
+          <div class="rounded-3xl bg-card p-5 sm:p-6 border border-border-subtle shadow-sm mb-6">
             <div class="flex items-center justify-between pb-4 border-b border-border-subtle">
               <div>
-                <h3 class="font-display text-base font-bold uppercase tracking-wider text-carbon">
+                <h3 class="font-display text-base font-bold uppercase tracking-wider text-primary">
                   Presupuesto Detallado
                 </h3>
                 <p class="text-xs text-muted font-sans">Seleccioná los trabajos que deseás autorizar</p>
@@ -158,7 +158,7 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
               <button
                 type="button"
                 (click)="toggleAprobarTodo()"
-                class="px-3.5 py-1.5 rounded-full border border-border-subtle hover:bg-canvas text-xs font-sans font-bold uppercase tracking-wider text-carbon transition-colors"
+                class="px-3.5 py-1.5 rounded-full border border-border-subtle hover:bg-elevated text-xs font-sans font-bold uppercase tracking-wider text-primary transition-colors cursor-pointer"
               >
                 {{ todosAprobados() ? 'Desmarcar Todos' : 'Aprobar Todo' }}
               </button>
@@ -174,10 +174,10 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
                         type="checkbox"
                         [checked]="motivo.aprobado"
                         (change)="toggleMotivo(motivo.id)"
-                        class="mt-1 h-5 w-5 rounded-lg border-zinc-300 text-carbon focus:ring-volt accent-carbon cursor-pointer"
+                        class="mt-1 h-5 w-5 rounded-lg border-border-subtle text-volt focus:ring-volt accent-volt cursor-pointer"
                       />
                       <div>
-                        <h4 class="font-display text-sm font-bold uppercase tracking-wider text-carbon">
+                        <h4 class="font-display text-sm font-bold uppercase tracking-wider text-primary">
                           {{ motivo.titulo }}
                         </h4>
                         @if (motivo.diagnostico) {
@@ -187,13 +187,13 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
                     </div>
 
                     <div class="text-right">
-                      <span class="font-mono text-sm font-bold text-carbon">
+                      <span class="font-mono text-sm font-bold text-primary">
                         $ {{ motivo.subtotalMotivo | number:'1.0-0' }}
                       </span>
                       <span
                         class="block text-[10px] font-bold uppercase tracking-wider"
-                        [class.text-emerald-600]="motivo.aprobado"
-                        [class.text-zinc-400]="!motivo.aprobado"
+                        [class.text-emerald-500]="motivo.aprobado"
+                        [class.text-muted]="!motivo.aprobado"
                       >
                         {{ motivo.aprobado ? 'Aprobado' : 'Pausado' }}
                       </span>
@@ -202,7 +202,7 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
 
                   <!-- Ítems del Motivo -->
                   <div class="mt-3 pl-8">
-                    <div class="rounded-xl bg-canvas p-3 border border-border-subtle">
+                    <div class="rounded-xl bg-elevated p-3 border border-border-subtle">
                       <table class="w-full text-left text-xs font-sans">
                         <thead>
                           <tr class="text-[10px] font-bold uppercase tracking-wider text-muted border-b border-border-subtle pb-1">
@@ -215,7 +215,7 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
                         <tbody class="divide-y divide-border-subtle/50">
                           @for (item of motivo.items; track item.id) {
                             <tr>
-                              <td class="py-2 text-carbon">
+                              <td class="py-2 text-primary">
                                 <span class="font-semibold">{{ item.descripcion }}</span>
                                 <span class="text-[10px] text-muted block">
                                   {{ item.tipo === 'REPUESTO' ? 'Repuesto' : 'Mano de obra' }}
@@ -236,35 +236,35 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
           </div>
 
           <!-- 5. Tarjeta Resumen Financiero Dual -->
-          <div class="rounded-3xl bg-carbon text-white p-6 shadow-xl mb-6 border border-zinc-800 tech-bracket">
+          <div class="rounded-3xl bg-card text-primary p-6 shadow-xl mb-6 border border-border-subtle tech-bracket">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 items-center">
               <div>
-                <p class="text-xs font-tech font-bold uppercase tracking-wider text-zinc-400">Total Cotizado (100%)</p>
-                <p class="font-mono text-xl sm:text-2xl font-bold text-zinc-300 mt-0.5">
+                <p class="text-xs font-tech font-bold uppercase tracking-wider text-muted">Total Cotizado (100%)</p>
+                <p class="font-mono text-xl sm:text-2xl font-bold text-secondary mt-0.5">
                   $ {{ calculatedCotizado() | number:'1.0-0' }} ARS
                 </p>
-                <p class="text-[11px] text-zinc-500 mt-1">Suma total de todos los trabajos sugeridos</p>
+                <p class="text-[11px] text-muted mt-1">Suma total de todos los trabajos sugeridos</p>
               </div>
 
-              <div class="sm:text-right border-t sm:border-t-0 sm:border-l border-zinc-800 pt-4 sm:pt-0 sm:pl-6">
+              <div class="sm:text-right border-t sm:border-t-0 sm:border-l border-border-subtle pt-4 sm:pt-0 sm:pl-6">
                 <p class="text-xs font-tech font-bold uppercase tracking-wider text-volt">Monto Aprobado por Vos</p>
                 <p class="font-mono text-2xl sm:text-3xl font-bold text-volt transition-all duration-300 mt-0.5">
                   $ {{ calculatedAprobado() | number:'1.0-0' }} ARS
                 </p>
-                <p class="text-[11px] text-zinc-400 mt-1">Monto final sujeto a tu confirmación</p>
+                <p class="text-[11px] text-muted mt-1">Monto final sujeto a tu confirmación</p>
               </div>
             </div>
           </div>
 
           <!-- 6. Terminal de Certificación y Firma Digital -->
-          <div class="rounded-3xl bg-white p-5 sm:p-6 border border-border-subtle shadow-sm mb-6 tech-bracket">
+          <div class="rounded-3xl bg-card p-5 sm:p-6 border border-border-subtle shadow-sm mb-6 tech-bracket">
             <!-- Barra Superior Terminal -->
             <div class="flex items-center justify-between pb-3 border-b border-border-subtle text-[10px] font-mono mb-4">
-              <span class="text-zinc-500 font-bold uppercase tracking-wider flex items-center gap-2">
+              <span class="text-secondary font-bold uppercase tracking-wider flex items-center gap-2">
                 <i class="bx bx-pen text-volt text-base"></i>
                 TERMINAL DE CERTIFICACIÓN MG-DS-2026
               </span>
-              <span class="text-emerald-600 font-bold uppercase">
+              <span class="text-emerald-500 font-bold uppercase">
                 {{ hasSignature() ? '✓ TRAZO CAPTURADO' : '● ESPERANDO TRAZO' }}
               </span>
             </div>
@@ -273,9 +273,9 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
               Dibujá tu firma con el dedo en el recuadro blanco para autorizar legalmente las reparaciones seleccionadas.
             </p>
 
-            <div class="relative w-full h-48 rounded-2xl bg-zinc-50 border-2 border-dashed border-zinc-300 overflow-hidden touch-none mb-3 shadow-inner">
+            <div class="relative w-full h-48 rounded-2xl bg-white border-2 border-dashed border-zinc-300 overflow-hidden touch-none mb-3 shadow-inner">
               <!-- Marca de Agua de Fondo -->
-              <div class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-5 select-none font-display font-black text-2xl sm:text-4xl text-carbon uppercase tracking-widest -rotate-6">
+              <div class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-5 select-none font-display font-black text-2xl sm:text-4xl text-zinc-900 uppercase tracking-widest -rotate-6">
                 MECÁNICA GORDILLO
               </div>
 
@@ -308,7 +308,7 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
               <button
                 type="button"
                 (click)="clearSignature()"
-                class="px-4 py-2 rounded-xl border border-border-subtle text-xs font-tech font-bold text-muted hover:text-carbon uppercase tracking-wider transition-colors"
+                class="px-4 py-2 rounded-xl border border-border-subtle text-xs font-tech font-bold text-muted hover:text-primary uppercase tracking-wider transition-colors cursor-pointer"
               >
                 Borrar Firma
               </button>
@@ -325,7 +325,7 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
               type="button"
               [disabled]="isConfirming() || !hasSignature()"
               (click)="confirmarOrden('SI')"
-              class="hypercar-press w-full sm:flex-1 h-14 rounded-2xl bg-volt hover:bg-volt-light text-carbon font-tech text-xs sm:text-sm font-bold uppercase tracking-wider shadow-lg shadow-volt/30 flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+              class="hypercar-press w-full sm:flex-1 h-14 rounded-2xl bg-volt hover:bg-volt-hover text-white font-tech text-xs sm:text-sm font-bold uppercase tracking-wider shadow-volt-glow flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               <span>{{ isConfirming() ? 'ENVIANDO APROBACIÓN...' : '✓ SÍ, APRUEBO EL TRABAJO' }}</span>
             </button>
@@ -333,9 +333,9 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
             <a
               [href]="whatsappConsultUrl()"
               target="_blank"
-              class="w-full sm:w-auto h-14 px-8 rounded-2xl bg-canvas hover:bg-zinc-200 text-carbon font-tech text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors border border-border-subtle"
+              class="w-full sm:w-auto h-14 px-8 rounded-2xl bg-elevated hover:bg-surface text-primary font-tech text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors border border-border-subtle"
             >
-              <i class="bx bxl-whatsapp text-xl text-emerald-600"></i>
+              <i class="bx bxl-whatsapp text-xl text-emerald-500"></i>
               <span>NO, CONSULTAR CON MAXI</span>
             </a>
           </div>

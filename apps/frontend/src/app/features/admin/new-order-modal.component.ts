@@ -27,13 +27,13 @@ interface MotivoForm {
   imports: [CommonModule, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-carbon/70 backdrop-blur-sm overflow-y-auto">
-      <div class="relative w-full max-w-3xl my-6 bg-white rounded-3xl shadow-2xl border border-border-subtle overflow-hidden flex flex-col max-h-[92vh]">
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm overflow-y-auto">
+      <div class="relative w-full max-w-3xl my-6 bg-surface rounded-3xl shadow-2xl border border-border-subtle overflow-hidden flex flex-col max-h-[92vh]">
         
         <!-- Header Modal -->
         <header class="px-6 py-4 bg-carbon text-white flex items-center justify-between border-b border-border-dark shrink-0">
           <div class="flex items-center gap-3">
-            <div class="h-9 w-9 rounded-xl bg-volt text-carbon font-bold flex items-center justify-center text-lg shadow-sm">
+            <div class="h-9 w-9 rounded-xl bg-volt text-white font-bold flex items-center justify-center text-lg shadow-volt-glow">
               <i class="bx bx-plus"></i>
             </div>
             <div>
@@ -57,14 +57,14 @@ interface MotivoForm {
 
           @if (createdOrder()) {
             <!-- Pantalla de Éxito y Envío de WhatsApp -->
-            <div class="p-6 rounded-2xl bg-canvas border border-border-subtle text-center space-y-4">
-              <div class="h-16 w-16 mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-3xl">
+            <div class="p-6 rounded-2xl bg-card border border-border-subtle text-center space-y-4">
+              <div class="h-16 w-16 mx-auto rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center text-3xl">
                 <i class="bx bx-check-circle"></i>
               </div>
-              <h3 class="font-display text-lg font-bold uppercase tracking-wider text-carbon">
+              <h3 class="font-display text-lg font-bold uppercase tracking-wider text-primary">
                 ¡Orden Registrada con Éxito!
               </h3>
-              <div class="inline-block px-4 py-2 rounded-xl bg-carbon text-white font-mono text-sm font-bold tracking-wider">
+              <div class="inline-block px-4 py-2 rounded-xl bg-elevated border border-border-subtle text-primary font-mono text-sm font-bold tracking-wider">
                 Orden #{{ createdOrder()?.codigoOrden }}
               </div>
               <p class="text-xs text-muted max-w-md mx-auto">
@@ -76,7 +76,7 @@ interface MotivoForm {
                 <a
                   [href]="whatsappLink()"
                   target="_blank"
-                  class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white font-sans text-xs font-bold uppercase tracking-wider shadow-md transition-all active:scale-95"
+                  class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-sans text-xs font-bold uppercase tracking-wider shadow-md transition-all active:scale-95"
                 >
                   <i class="bx bxl-whatsapp text-lg"></i>
                   <span>Enviar Presupuesto por WhatsApp</span>
@@ -84,7 +84,7 @@ interface MotivoForm {
                 <button
                   type="button"
                   (click)="onCompleteSuccess()"
-                  class="w-full sm:w-auto px-6 py-3 rounded-full bg-carbon text-white font-sans text-xs font-bold uppercase tracking-wider"
+                  class="w-full sm:w-auto px-6 py-3 rounded-full bg-volt hover:bg-volt-hover text-white font-sans text-xs font-bold uppercase tracking-wider shadow-volt-glow transition-all"
                 >
                   Finalizar y Ver en Panel
                 </button>
@@ -97,8 +97,8 @@ interface MotivoForm {
             <!-- 1. SECCIÓN VEHÍCULO -->
             <section class="space-y-4">
               <div class="flex items-center justify-between pb-2 border-b border-border-subtle">
-                <span class="font-display text-xs font-bold uppercase tracking-wider text-carbon flex items-center gap-2">
-                  <span class="h-5 w-5 rounded-md bg-volt text-carbon text-xs font-bold flex items-center justify-center">1</span>
+                <span class="font-display text-xs font-bold uppercase tracking-wider text-primary flex items-center gap-2">
+                  <span class="h-5 w-5 rounded-md bg-volt text-white text-xs font-bold flex items-center justify-center shadow-volt-glow">1</span>
                   Datos del Rodado
                 </span>
                 <label class="flex items-center gap-2 text-xs font-sans text-muted cursor-pointer select-none">
@@ -106,7 +106,7 @@ interface MotivoForm {
                     type="checkbox"
                     [checked]="sinPatente()"
                     (change)="toggleSinPatente($event)"
-                    class="rounded border-zinc-300 text-carbon focus:ring-volt"
+                    class="rounded border-border-subtle text-volt focus:ring-volt"
                   />
                   <span>Sin patente / En trámite</span>
                 </label>
@@ -122,7 +122,7 @@ interface MotivoForm {
                     [(ngModel)]="patenteInput"
                     (blur)="onPatenteBlur()"
                     placeholder="Ej: AA 123 BB"
-                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle font-mono text-xs font-bold text-carbon uppercase focus:outline-none focus:border-carbon disabled:opacity-50"
+                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle font-mono text-xs font-bold text-primary uppercase focus:outline-none focus:border-volt disabled:opacity-50"
                   />
                   @if (patenteSearching()) {
                     <span class="text-[10px] text-muted font-sans mt-0.5 block">Buscando historial...</span>
@@ -138,12 +138,14 @@ interface MotivoForm {
                         type="button"
                         (click)="selectedTipo.set(tipo.value)"
                         class="h-11 rounded-xl border text-xs font-sans font-bold flex items-center justify-center gap-1.5 transition-all"
-                        [class.bg-carbon]="selectedTipo() === tipo.value"
+                        [class.bg-volt]="selectedTipo() === tipo.value"
                         [class.text-white]="selectedTipo() === tipo.value"
-                        [class.border-carbon]="selectedTipo() === tipo.value"
+                        [class.border-volt]="selectedTipo() === tipo.value"
+                        [class.shadow-volt-glow]="selectedTipo() === tipo.value"
                         [class.bg-canvas]="selectedTipo() !== tipo.value"
-                        [class.text-carbon]="selectedTipo() !== tipo.value"
+                        [class.text-primary]="selectedTipo() !== tipo.value"
                         [class.border-border-subtle]="selectedTipo() !== tipo.value"
+                        [class.hover:bg-elevated]="selectedTipo() !== tipo.value"
                       >
                         <i [class]="tipo.icon + ' text-base'"></i>
                         <span class="text-[10px] hidden sm:inline">{{ tipo.label }}</span>
@@ -160,7 +162,7 @@ interface MotivoForm {
                     type="text"
                     [(ngModel)]="marca"
                     placeholder="Ej: Toyota / Honda"
-                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-sans text-carbon focus:outline-none focus:border-carbon"
+                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-sans text-primary focus:outline-none focus:border-volt"
                   />
                 </div>
                 <div>
@@ -169,7 +171,7 @@ interface MotivoForm {
                     type="text"
                     [(ngModel)]="modelo"
                     placeholder="Ej: Corolla 2.0 / Tornado 250"
-                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-sans text-carbon focus:outline-none focus:border-carbon"
+                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-sans text-primary focus:outline-none focus:border-volt"
                   />
                 </div>
                 <div>
@@ -178,7 +180,7 @@ interface MotivoForm {
                     type="number"
                     [(ngModel)]="anio"
                     placeholder="2021"
-                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-sans text-carbon focus:outline-none focus:border-carbon"
+                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-sans text-primary focus:outline-none focus:border-volt"
                   />
                 </div>
               </div>
@@ -187,12 +189,12 @@ interface MotivoForm {
             <!-- 2. SECCIÓN CLIENTE -->
             <section class="space-y-4">
               <div class="flex items-center justify-between pb-2 border-b border-border-subtle">
-                <span class="font-display text-xs font-bold uppercase tracking-wider text-carbon flex items-center gap-2">
-                  <span class="h-5 w-5 rounded-md bg-volt text-carbon text-xs font-bold flex items-center justify-center">2</span>
+                <span class="font-display text-xs font-bold uppercase tracking-wider text-primary flex items-center gap-2">
+                  <span class="h-5 w-5 rounded-md bg-volt text-white text-xs font-bold flex items-center justify-center shadow-volt-glow">2</span>
                   Titular / Cliente
                 </span>
                 @if (existingClientId()) {
-                  <span class="text-[10px] text-emerald-600 font-bold uppercase tracking-wider">Cliente Registrado</span>
+                  <span class="text-[10px] text-emerald-500 font-bold uppercase tracking-wider">Cliente Registrado</span>
                 }
               </div>
 
@@ -203,7 +205,7 @@ interface MotivoForm {
                     type="text"
                     [(ngModel)]="clienteNombre"
                     placeholder="Ej: Roberto Carlos Fernández"
-                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-sans text-carbon focus:outline-none focus:border-carbon"
+                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-sans text-primary focus:outline-none focus:border-volt"
                   />
                 </div>
                 <div>
@@ -212,7 +214,7 @@ interface MotivoForm {
                     type="text"
                     [(ngModel)]="clienteTelefono"
                     placeholder="Ej: 3804556677"
-                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-mono font-bold text-carbon focus:outline-none focus:border-carbon"
+                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-mono font-bold text-primary focus:outline-none focus:border-volt"
                   />
                 </div>
               </div>
@@ -221,8 +223,8 @@ interface MotivoForm {
             <!-- 3. RECEPCIÓN TÉCNICA & FOTO DE EVIDENCIA -->
             <section class="space-y-4">
               <div class="flex items-center justify-between pb-2 border-b border-border-subtle">
-                <span class="font-display text-xs font-bold uppercase tracking-wider text-carbon flex items-center gap-2">
-                  <span class="h-5 w-5 rounded-md bg-volt text-carbon text-xs font-bold flex items-center justify-center">3</span>
+                <span class="font-display text-xs font-bold uppercase tracking-wider text-primary flex items-center gap-2">
+                  <span class="h-5 w-5 rounded-md bg-volt text-white text-xs font-bold flex items-center justify-center shadow-volt-glow">3</span>
                   Telemetría de Ingreso & Evidencia
                 </span>
               </div>
@@ -234,7 +236,7 @@ interface MotivoForm {
                     type="number"
                     [(ngModel)]="kilometraje"
                     placeholder="Ej: 48500"
-                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-mono font-bold text-carbon focus:outline-none focus:border-carbon"
+                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-mono font-bold text-primary focus:outline-none focus:border-volt"
                   />
                 </div>
 
@@ -246,12 +248,14 @@ interface MotivoForm {
                         type="button"
                         (click)="selectedNivel.set(lvl)"
                         class="h-11 rounded-xl border text-[10px] font-mono font-bold uppercase transition-all"
-                        [class.bg-carbon]="selectedNivel() === lvl"
+                        [class.bg-volt]="selectedNivel() === lvl"
                         [class.text-white]="selectedNivel() === lvl"
-                        [class.border-carbon]="selectedNivel() === lvl"
+                        [class.border-volt]="selectedNivel() === lvl"
+                        [class.shadow-volt-glow]="selectedNivel() === lvl"
                         [class.bg-canvas]="selectedNivel() !== lvl"
-                        [class.text-carbon]="selectedNivel() !== lvl"
+                        [class.text-primary]="selectedNivel() !== lvl"
                         [class.border-border-subtle]="selectedNivel() !== lvl"
+                        [class.hover:bg-elevated]="selectedNivel() !== lvl"
                       >
                         {{ lvl }}
                       </button>
@@ -261,25 +265,25 @@ interface MotivoForm {
               </div>
 
               <!-- Foto de Evidencia de Ingreso (Cámara Android) -->
-              <div class="p-3.5 rounded-2xl bg-canvas border border-dashed border-zinc-300 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div class="p-3.5 rounded-2xl bg-elevated border border-dashed border-border-subtle flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
-                  <div class="h-10 w-10 rounded-xl bg-white text-carbon flex items-center justify-center text-xl shadow-sm border border-border-subtle">
+                  <div class="h-10 w-10 rounded-xl bg-card text-volt flex items-center justify-center text-xl shadow-sm border border-border-subtle">
                     <i class="bx bx-camera"></i>
                   </div>
                   <div>
-                    <p class="font-sans text-xs font-bold text-carbon">Foto de Evidencia de Ingreso</p>
+                    <p class="font-sans text-xs font-bold text-primary">Foto de Evidencia de Ingreso</p>
                     <p class="text-[10px] text-muted">Compresión automática WebP en el navegador (&lt; 200KB)</p>
                   </div>
                 </div>
 
                 <div class="flex items-center gap-2 w-full sm:w-auto">
                   @if (evidenceBlob()) {
-                    <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-mono font-bold">
+                    <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-500 text-[11px] font-mono font-bold border border-emerald-500/20">
                       <i class="bx bx-check"></i>
                       <span>{{ (evidenceBlob()!.size / 1024).toFixed(0) }} KB WebP</span>
                     </div>
                   }
-                  <label class="w-full sm:w-auto cursor-pointer inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-carbon text-white font-sans text-xs font-bold uppercase tracking-wider hover:bg-carbon/90 active:scale-95 transition-all">
+                  <label class="w-full sm:w-auto cursor-pointer inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-volt hover:bg-volt-hover text-white font-sans text-xs font-bold uppercase tracking-wider shadow-volt-glow active:scale-95 transition-all">
                     <i class="bx bx-upload"></i>
                     <span>{{ evidenceBlob() ? 'Cambiar Foto' : 'Tomar Foto' }}</span>
                     <input
@@ -299,7 +303,7 @@ interface MotivoForm {
                   [(ngModel)]="observaciones"
                   rows="2"
                   placeholder="Ej: Cliente refiere ruido metálico en tren delantero al pasar baches."
-                  class="w-full p-3 rounded-xl bg-canvas border border-border-subtle text-xs font-sans text-carbon focus:outline-none focus:border-carbon"
+                  class="w-full p-3 rounded-xl bg-canvas border border-border-subtle text-xs font-sans text-primary focus:outline-none focus:border-volt"
                 ></textarea>
               </div>
             </section>
@@ -307,28 +311,28 @@ interface MotivoForm {
             <!-- 4. MOTIVOS DE INGRESO & PRESUPUESTO PRELIMINAR -->
             <section class="space-y-4">
               <div class="flex items-center justify-between pb-2 border-b border-border-subtle">
-                <span class="font-display text-xs font-bold uppercase tracking-wider text-carbon flex items-center gap-2">
-                  <span class="h-5 w-5 rounded-md bg-volt text-carbon text-xs font-bold flex items-center justify-center">4</span>
+                <span class="font-display text-xs font-bold uppercase tracking-wider text-primary flex items-center gap-2">
+                  <span class="h-5 w-5 rounded-md bg-volt text-white text-xs font-bold flex items-center justify-center shadow-volt-glow">4</span>
                   Trabajos a Realizar & Presupuesto
                 </span>
                 <button
                   type="button"
                   (click)="addMotivo()"
-                  class="inline-flex items-center gap-1 text-xs font-sans font-bold text-carbon hover:text-black"
+                  class="inline-flex items-center gap-1.5 text-xs font-tech font-bold uppercase tracking-wider text-volt hover:text-volt-hover transition-colors"
                 >
-                  <i class="bx bx-plus text-volt bg-carbon rounded p-0.5"></i>
-                  <span>+ Agregar Motivo</span>
+                  <i class="bx bx-plus-circle text-base"></i>
+                  <span>Agregar Motivo</span>
                 </button>
               </div>
 
               @for (motivo of motivos(); track $index; let mIdx = $index) {
-                <div class="p-4 rounded-2xl bg-canvas border border-border-subtle space-y-3">
+                <div class="p-4 rounded-2xl bg-elevated border border-border-subtle space-y-3">
                   <div class="flex items-center justify-between">
                     <input
                       type="text"
                       [(ngModel)]="motivo.titulo"
                       placeholder="Título del motivo (ej: Service Completo)"
-                      class="w-full max-w-sm h-9 px-3 rounded-lg bg-white border border-border-subtle font-display text-xs font-bold uppercase tracking-wider text-carbon focus:outline-none focus:border-carbon"
+                      class="w-full max-w-sm h-9 px-3 rounded-lg bg-canvas border border-border-subtle font-display text-xs font-bold uppercase tracking-wider text-primary focus:outline-none focus:border-volt"
                     />
                     @if (motivos().length > 1) {
                       <button
@@ -341,54 +345,56 @@ interface MotivoForm {
                     }
                   </div>
 
-                  <!-- Lista de Ítems -->
-                  <div class="space-y-2">
+                  <!-- Lista de Ítems (Layout Responsive Anti-Colisión) -->
+                  <div class="space-y-2.5">
                     @for (item of motivo.items; track $index; let iIdx = $index) {
-                      <div class="grid grid-cols-12 gap-2 items-center bg-white p-2 rounded-xl border border-border-subtle">
-                        <div class="col-span-3 sm:col-span-2">
+                      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center bg-card p-3 rounded-xl border border-border-subtle">
+                        <div class="sm:col-span-3">
                           <select
                             [(ngModel)]="item.tipo"
-                            class="w-full h-8 px-1.5 rounded-lg bg-canvas border border-border-subtle text-[11px] font-sans font-semibold text-carbon"
+                            class="w-full h-9 px-2 rounded-lg bg-canvas border border-border-subtle text-xs font-sans font-semibold text-primary focus:outline-none focus:border-volt"
                           >
                             <option value="REPUESTO">Repuesto</option>
                             <option value="MANO_DE_OBRA">Mano de Obra</option>
                           </select>
                         </div>
-                        <div class="col-span-5 sm:col-span-5">
+                        <div class="sm:col-span-4">
                           <input
                             type="text"
                             [(ngModel)]="item.descripcion"
                             placeholder="Descripción del ítem"
-                            class="w-full h-8 px-2 rounded-lg bg-canvas border border-border-subtle text-xs font-sans text-carbon"
+                            class="w-full h-9 px-2.5 rounded-lg bg-canvas border border-border-subtle text-xs font-sans text-primary focus:outline-none focus:border-volt"
                           />
                         </div>
-                        <div class="col-span-2 sm:col-span-2">
-                          <input
-                            type="number"
-                            [(ngModel)]="item.precioUnitario"
-                            placeholder="Precio"
-                            class="w-full h-8 px-2 rounded-lg bg-canvas border border-border-subtle text-xs font-mono text-carbon"
-                          />
-                        </div>
-                        <div class="col-span-1 sm:col-span-1">
-                          <input
-                            type="number"
-                            [(ngModel)]="item.cantidad"
-                            min="1"
-                            class="w-full h-8 px-1 rounded-lg bg-canvas border border-border-subtle text-xs font-mono text-center text-carbon"
-                          />
-                        </div>
-                        <div class="col-span-1 text-right font-mono text-xs font-bold text-carbon sm:col-span-1 truncate">
-                          \${{ (item.precioUnitario * item.cantidad) | number:'1.0-0' }}
-                        </div>
-                        <div class="col-span-1 text-center">
-                          <button
-                            type="button"
-                            (click)="removeItem(mIdx, iIdx)"
-                            class="text-zinc-400 hover:text-rose-500"
-                          >
-                            <i class="bx bx-x text-base"></i>
-                          </button>
+                        <div class="grid grid-cols-3 sm:contents gap-2 items-center">
+                          <div class="sm:col-span-2">
+                            <input
+                              type="number"
+                              [(ngModel)]="item.precioUnitario"
+                              placeholder="Precio"
+                              class="w-full h-9 px-2 rounded-lg bg-canvas border border-border-subtle text-xs font-mono text-primary focus:outline-none focus:border-volt"
+                            />
+                          </div>
+                          <div class="sm:col-span-1">
+                            <input
+                              type="number"
+                              [(ngModel)]="item.cantidad"
+                              min="1"
+                              class="w-full h-9 px-1 rounded-lg bg-canvas border border-border-subtle text-xs font-mono text-center text-primary focus:outline-none focus:border-volt"
+                            />
+                          </div>
+                          <div class="sm:col-span-1 text-right font-mono text-xs font-bold text-primary truncate">
+                            $ {{ (item.precioUnitario * item.cantidad) | number:'1.0-0' }}
+                          </div>
+                          <div class="sm:col-span-1 text-center">
+                            <button
+                              type="button"
+                              (click)="removeItem(mIdx, iIdx)"
+                              class="h-8 w-8 rounded-lg bg-canvas text-muted hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center transition-colors"
+                            >
+                              <i class="bx bx-trash text-base"></i>
+                            </button>
+                          </div>
                         </div>
                       </div>
                     }
@@ -396,7 +402,7 @@ interface MotivoForm {
                     <button
                       type="button"
                       (click)="addItem(mIdx)"
-                      class="text-[11px] font-sans font-bold text-zinc-600 hover:text-carbon inline-flex items-center gap-1 pt-1"
+                      class="text-xs font-tech font-bold uppercase tracking-wider text-volt hover:text-volt-hover inline-flex items-center gap-1 pt-1 transition-colors"
                     >
                       <i class="bx bx-plus text-xs"></i>
                       <span>Agregar Repuesto o Trabajo</span>
@@ -406,13 +412,13 @@ interface MotivoForm {
               }
 
               <!-- Resumen Presupuesto Cotizado Preliminar -->
-              <div class="p-4 rounded-2xl bg-carbon text-white flex items-center justify-between">
+              <div class="p-4 rounded-2xl bg-card border border-border-subtle flex items-center justify-between">
                 <div>
-                  <span class="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block">Total Cotizado Estimado</span>
-                  <span class="text-xs text-zinc-400 font-sans">Impuesto 0% por defecto (Presupuesto directo)</span>
+                  <span class="text-[10px] font-mono uppercase tracking-wider text-muted block">Total Cotizado Estimado</span>
+                  <span class="text-xs text-muted font-sans">Impuesto 0% por defecto (Presupuesto directo)</span>
                 </div>
                 <div class="font-mono text-xl sm:text-2xl font-bold text-volt">
-                  \${{ totalCotizadoEstimado() | number:'1.0-0' }} ARS
+                  $ {{ totalCotizadoEstimado() | number:'1.0-0' }} ARS
                 </div>
               </div>
             </section>
@@ -423,11 +429,11 @@ interface MotivoForm {
 
         <!-- Footer Modal con Botones -->
         @if (!createdOrder()) {
-          <footer class="px-6 py-4 bg-canvas border-t border-border-subtle flex items-center justify-between shrink-0">
+          <footer class="px-6 py-4 bg-surface border-t border-border-subtle flex items-center justify-between shrink-0">
             <button
               type="button"
               (click)="onClose()"
-              class="px-5 py-2.5 rounded-full bg-white hover:bg-zinc-200 border border-border-subtle text-xs font-sans font-bold uppercase tracking-wider text-carbon"
+              class="px-5 py-2.5 rounded-full bg-canvas hover:bg-elevated border border-border-subtle text-xs font-sans font-bold uppercase tracking-wider text-primary transition-colors"
             >
               Cancelar
             </button>
@@ -436,13 +442,13 @@ interface MotivoForm {
               type="button"
               (click)="onSubmitOrder()"
               [disabled]="isSubmitting() || !isFormValid()"
-              class="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-carbon hover:bg-carbon/90 text-white font-sans text-xs font-bold uppercase tracking-wider shadow-md transition-all active:scale-95 disabled:opacity-50 disabled:pointer-events-none"
+              class="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-volt hover:bg-volt-hover text-white font-sans text-xs font-bold uppercase tracking-wider shadow-volt-glow transition-all active:scale-95 disabled:opacity-50 disabled:pointer-events-none"
             >
               @if (isSubmitting()) {
-                <i class="bx bx-loader-alt animate-spin text-volt text-base"></i>
+                <i class="bx bx-loader-alt animate-spin text-white text-base"></i>
                 <span>Creando Orden...</span>
               } @else {
-                <i class="bx bx-check text-volt text-base"></i>
+                <i class="bx bx-check text-white text-base"></i>
                 <span>Registrar Ingreso y Generar Link</span>
               }
             </button>

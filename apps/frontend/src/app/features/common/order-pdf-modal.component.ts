@@ -11,9 +11,9 @@ import { CommonModule } from '@angular/common';
       <div class="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-border-subtle overflow-hidden flex flex-col max-h-[95vh] print:max-h-none print:shadow-none print:border-none print:rounded-none">
         
         <!-- Barra de Acciones Superior (Oculta al Imprimir) -->
-        <header class="px-6 py-4 bg-carbon text-white flex items-center justify-between shrink-0 print:hidden">
+        <header class="px-6 py-4 bg-carbon text-white flex items-center justify-between shrink-0 print:hidden border-b border-border-subtle">
           <div class="flex items-center gap-3">
-            <div class="h-9 w-9 rounded-xl bg-volt text-carbon font-bold flex items-center justify-center text-lg">
+            <div class="h-9 w-9 rounded-xl bg-volt text-white font-bold flex items-center justify-center text-lg shadow-volt-glow">
               <i class="bx bx-printer"></i>
             </div>
             <div>
@@ -28,7 +28,7 @@ import { CommonModule } from '@angular/common';
             <button
               type="button"
               (click)="printPdf()"
-              class="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-volt text-carbon font-sans text-xs font-bold uppercase tracking-wider hover:bg-volt-light active:scale-95 transition-all shadow-sm"
+              class="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-volt text-white font-sans text-xs font-bold uppercase tracking-wider hover:bg-volt-hover active:scale-95 transition-all shadow-volt-glow cursor-pointer"
             >
               <i class="bx bx-download text-base"></i>
               <span>Imprimir / Guardar PDF</span>
@@ -36,7 +36,7 @@ import { CommonModule } from '@angular/common';
             <button
               type="button"
               (click)="close.emit()"
-              class="h-8 w-8 rounded-full bg-zinc-800 text-zinc-400 hover:text-white flex items-center justify-center"
+              class="h-8 w-8 rounded-full bg-zinc-800 text-zinc-400 hover:text-white flex items-center justify-center cursor-pointer"
             >
               <i class="bx bx-x text-xl"></i>
             </button>
