@@ -488,6 +488,11 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
                   ⚠️ Debés seleccionar al menos un trabajo para aprobar el presupuesto, o consultar con Maxi por WhatsApp.
                 </p>
               }
+              @if (confirmError()) {
+                <p class="text-xs text-rose-500 font-semibold font-sans text-center">
+                  {{ confirmError() }}
+                </p>
+              }
             </div>
           }
           }
@@ -514,6 +519,7 @@ export class PublicOrderViewComponent implements OnInit {
   isConfirming = signal(false);
   showPdfModal = signal(false);
   errorMessage = signal<string | null>(null);
+  confirmError = signal<string | null>(null);
   orderData = signal<PublicOrderData | null>(null);
   localMotivos = signal<MotivoIngreso[]>([]);
 
@@ -539,7 +545,7 @@ export class PublicOrderViewComponent implements OnInit {
       motivos: this.localMotivos().map((m) => ({
         id: m.id,
         titulo: m.titulo,
-        estado: m.aprobado ? 'APROBADO' : 'PENDIENTE',
+        estado: m.aprobado ? 'APROBADO' : (data.orden.estaAprobada ? 'RECHAZADO' : 'PENDIENTE'),
         items: m.items,
       })),
       evidencias: data.evidencias,
@@ -724,12 +730,13 @@ export class PublicOrderViewComponent implements OnInit {
   confirmarOrden(decision: 'SI' | 'NO') {
     const hashToken = this.route.snapshot.paramMap.get('hashToken');
     if (!hashToken) return;
+    this.confirmError.set(null);
 
     const canvas = this.canvasRef()?.nativeElement;
     const firmaBase64 = canvas ? canvas.toDataURL('image/png') : '';
 
     if (!this.hasSignature() || !firmaBase64) {
-      alert('Por favor, dibuje su firma en el recuadro antes de confirmar.');
+      this.confirmError.set('Por favor, dibujá tu firma en el recuadro antes de confirmar.');
       return;
     }
 
@@ -738,7 +745,7 @@ export class PublicOrderViewComponent implements OnInit {
       .map((m) => m.id);
 
     if (decision === 'SI' && aprobadosIds.length === 0) {
-      alert('Debes seleccionar al menos un trabajo para aprobar el presupuesto.');
+      this.confirmError.set('Debés seleccionar al menos un trabajo para aprobar el presupuesto.');
       return;
     }
 
@@ -753,6 +760,7 @@ export class PublicOrderViewComponent implements OnInit {
       .subscribe({
         next: (res: any) => {
           this.isConfirming.set(false);
+          this.confirmError.set(null);
 
           // Actualizar estado reactivo sin recargar la página (Modo Inmutable)
           this.orderData.update((prev) => {
@@ -788,7 +796,7 @@ export class PublicOrderViewComponent implements OnInit {
         },
         error: (err) => {
           this.isConfirming.set(false);
-          alert(err.error?.message || 'Error al confirmar presupuesto');
+          this.confirmError.set(err.error?.message || 'Error al confirmar presupuesto. Intentá de nuevo.');
         },
       });
   }

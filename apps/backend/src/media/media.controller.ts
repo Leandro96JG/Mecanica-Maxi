@@ -14,22 +14,34 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiConsumes, ApiBearerAuth, ApiQuery, ApiResponse } from '@nestjs/swagger';
 import { MediaService } from './media.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { Public } from '../auth/decorators/public.decorator';
 import { TipoEvidencia } from '@prisma/client';
 
+const ALLOWED_IMAGE_MIME = /^image\/(jpeg|jpg|png|webp|gif|heic|heif)$/i;
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
 @ApiTags('Multimedia & Cloudinary (Evidencias y Firmas)')
+@UseGuards(JwtAuthGuard)
+@ApiBearerAuth()
 @Controller('media')
 export class MediaController {
   constructor(private readonly mediaService: MediaService) {}
 
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
   @Post('upload/:ordenId')
   @ApiOperation({ summary: 'Subir fotografía WebP de evidencia comprimida en cliente a Cloudinary' })
   @ApiConsumes('multipart/form-data')
   @ApiQuery({ name: 'tipo', enum: TipoEvidencia, required: false, example: TipoEvidencia.INGRESO })
   @ApiQuery({ name: 'descripcion', required: false })
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_UPLOAD_BYTES },
+      fileFilter: (_req, file, cb) => {
+        if (!ALLOWED_IMAGE_MIME.test(file.mimetype || '')) {
+          return cb(new BadRequestException('Solo se permiten imágenes (JPEG, PNG, WebP, GIF, HEIC)'), false);
+        }
+        cb(null, true);
+      },
+    }),
+  )
   async uploadEvidence(
     @Param('ordenId') ordenId: string,
     @UploadedFile() file: Express.Multer.File,
@@ -42,9 +54,8 @@ export class MediaController {
     return this.mediaService.uploadEvidence(ordenId, file, tipo || TipoEvidencia.INGRESO, descripcion);
   }
 
-  @Public()
   @Post('signature/:ordenId')
-  @ApiOperation({ summary: 'Subir firma táctil del cliente en PNG a Cloudinary' })
+  @ApiOperation({ summary: 'Subir firma administrativa en PNG a Cloudinary' })
   @ApiResponse({ status: 200, description: 'Firma subida exitosamente' })
   async uploadSignature(
     @Param('ordenId') ordenId: string,
@@ -56,8 +67,6 @@ export class MediaController {
     return this.mediaService.uploadSignature(ordenId, firmaBase64);
   }
 
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
   @Delete('evidences/:id')
   @ApiOperation({ summary: 'Eliminar una fotografía de evidencia registrada' })
   async deleteEvidence(@Param('id') id: string) {

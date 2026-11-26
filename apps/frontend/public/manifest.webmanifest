@@ -1,13 +1,13 @@
 {
   "name": "Mecánica Gordillo · La Rioja",
   "short_name": "Mecánica Gordillo",
-  "description": "Sistema PWA de Gestión de Taller, Presupuestos Interactivos y Fichero Histórico de Vehículos para Mecánica Gordillo",
+  "description": "Taller mecánico en La Rioja, Argentina. Presupuestos digitales por WhatsApp y seguimiento vehicular.",
   "start_url": "/admin",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F2F3F5",
-  "theme_color": "#111315",
+  "background_color": "#0A0B0D",
+  "theme_color": "#0A0B0D",
   "icons": [
     {
       "src": "/icon.svg",

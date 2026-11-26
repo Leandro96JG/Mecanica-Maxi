@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
 
 export type TipoEvidencia =
   | 'INGRESO'
@@ -14,7 +15,7 @@ export type TipoEvidencia =
 })
 export class MediaService {
   private http = inject(HttpClient);
-  private readonly apiUrl = '/api/media';
+  private readonly apiUrl = `${environment.apiUrl}/media`;
 
   uploadEvidence(
     ordenId: string,

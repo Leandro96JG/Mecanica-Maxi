@@ -8,13 +8,15 @@ export const routes: Routes = [
       import('./features/public-landing/public-landing.component').then(
         (m) => m.PublicLandingComponent
       ),
-    title: 'Mecánica Gordillo | Taller Mecánico Integral y Diagnóstico Digital (La Rioja)',
+    title: 'Mecánica Gordillo | Taller Mecánico en La Rioja, Argentina',
+    data: { robots: 'index, follow' },
   },
   {
     path: 'login',
     loadComponent: () =>
       import('./features/login/login.component').then((m) => m.LoginComponent),
-    title: 'Acceso Operativo · Mecánica Gordillo',
+    title: 'Acceso Taller · Mecánica Gordillo',
+    data: { robots: 'noindex, nofollow' },
   },
   {
     path: 'orden/:hashToken',
@@ -22,7 +24,8 @@ export const routes: Routes = [
       import('./features/public-order/public-order-view.component').then(
         (m) => m.PublicOrderViewComponent
       ),
-    title: 'Presupuesto Interactivo · Mecánica Gordillo',
+    title: 'Presupuesto · Mecánica Gordillo',
+    data: { robots: 'noindex, nofollow' },
   },
   {
     path: 'admin',
@@ -32,6 +35,7 @@ export const routes: Routes = [
         (m) => m.AdminShellComponent
       ),
     title: 'Panel de Taller · Mecánica Gordillo',
+    data: { robots: 'noindex, nofollow' },
   },
   {
     path: '**',

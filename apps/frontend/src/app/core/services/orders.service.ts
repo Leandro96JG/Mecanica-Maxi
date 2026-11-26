@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import { PublicOrderData, EstadoOrden } from '../models/order.model';
 
 @Injectable({
@@ -8,7 +9,7 @@ import { PublicOrderData, EstadoOrden } from '../models/order.model';
 })
 export class OrdersService {
   private http = inject(HttpClient);
-  private readonly apiUrl = '/api/orders';
+  private readonly apiUrl = `${environment.apiUrl}/orders`;
 
   getPublicOrder(hashToken: string): Observable<PublicOrderData> {
     return this.http.get<PublicOrderData>(`${this.apiUrl}/public/${hashToken}`);

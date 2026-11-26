@@ -2,6 +2,7 @@ import { Injectable, inject, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import { User, AuthResponse } from '../models/user.model';
 
 @Injectable({
@@ -10,7 +11,7 @@ import { User, AuthResponse } from '../models/user.model';
 export class AuthService {
   private http = inject(HttpClient);
   private router = inject(Router);
-  private readonly apiUrl = '/api/auth';
+  private readonly apiUrl = `${environment.apiUrl}/auth`;
 
   private readonly tokenKey = 'mecanica_auth_token';
   private readonly userKey = 'mecanica_auth_user';
