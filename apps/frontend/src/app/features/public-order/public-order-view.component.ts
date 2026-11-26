@@ -54,7 +54,7 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
         @if (isLoading()) {
           <div class="p-12 text-center text-muted font-sans text-sm">
             <i class="bx bx-loader-alt bx-spin text-3xl text-volt mb-2"></i>
-            <p class="font-tech text-xs uppercase tracking-wider">Cargando telemetría y presupuesto del vehículo...</p>
+            <p class="font-tech text-xs uppercase tracking-wider">Cargando presupuesto del vehículo...</p>
           </div>
         } @else if (errorMessage()) {
           <div class="p-8 rounded-3xl bg-card border border-rose-500/30 text-center shadow-sm">
@@ -334,7 +334,7 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
 
               <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-muted">
                 <span>Sello Hash: {{ (data.orden.hashToken || '').slice(0, 16) }}...</span>
-                <span>IP Origen: {{ data.firma?.ipOrigen || '181.44.20.10' }}</span>
+                <span>IP Origen: {{ data.firma?.ipOrigen || 'Registrada' }}</span>
               </div>
             </div>
 
@@ -367,7 +367,7 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
               <div class="flex items-center justify-between pb-3 border-b border-border-subtle text-[10px] font-mono mb-4">
                 <span class="text-secondary font-bold uppercase tracking-wider flex items-center gap-2">
                   <i class="bx bx-pen text-volt text-base"></i>
-                  TERMINAL DE CERTIFICACIÓN MG-DS-2026
+                  FIRMA DIGITAL DE CONFORMIDAD
                 </span>
                 <span class="text-emerald-500 font-bold uppercase">
                   {{ hasSignature() ? '✓ TRAZO CAPTURADO' : '● ESPERANDO TRAZO' }}

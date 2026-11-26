@@ -225,7 +225,7 @@ interface MotivoForm {
               <div class="flex items-center justify-between pb-2 border-b border-border-subtle">
                 <span class="font-display text-xs font-bold uppercase tracking-wider text-primary flex items-center gap-2">
                   <span class="h-5 w-5 rounded-md bg-volt text-white text-xs font-bold flex items-center justify-center shadow-volt-glow">3</span>
-                  Telemetría de Ingreso & Evidencia
+                  Datos de Ingreso y Fotos
                 </span>
               </div>
 

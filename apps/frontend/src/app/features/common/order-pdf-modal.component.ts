@@ -1,42 +1,46 @@
 import { Component, ChangeDetectionStrategy, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { BrandLogoComponent } from './brand-logo.component';
+import { TALLER_INFO } from '../../core/config/taller.config';
 
 @Component({
   selector: 'app-order-pdf-modal',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, BrandLogoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-carbon/80 backdrop-blur-sm overflow-y-auto print:p-0 print:bg-white print:static">
       <div class="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-border-subtle overflow-hidden flex flex-col max-h-[95vh] print:max-h-none print:shadow-none print:border-none print:rounded-none">
         
         <!-- Barra de Acciones Superior (Oculta al Imprimir) -->
-        <header class="px-6 py-4 bg-carbon text-white flex items-center justify-between shrink-0 print:hidden border-b border-border-subtle">
-          <div class="flex items-center gap-3">
-            <div class="h-9 w-9 rounded-xl bg-volt text-white font-bold flex items-center justify-center text-lg shadow-volt-glow">
+        <header class="px-4 sm:px-6 py-3.5 sm:py-4 bg-carbon text-white flex items-center justify-between gap-2 shrink-0 print:hidden border-b border-border-subtle">
+          <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+            <div class="h-9 w-9 shrink-0 rounded-xl bg-volt text-white font-bold flex items-center justify-center text-lg shadow-volt-glow">
               <i class="bx bx-printer"></i>
             </div>
-            <div>
-              <h3 class="font-display text-sm font-bold uppercase tracking-wider text-white">
-                Comprobante Oficial de Presupuesto / Servicio
+            <div class="min-w-0">
+              <h3 class="font-display text-xs sm:text-sm font-bold uppercase tracking-wider text-white truncate">
+                Comprobante Oficial
               </h3>
-              <span class="font-mono text-[11px] text-zinc-400">Orden #{{ order()?.codigoOrden }} · Mecánica Gordillo</span>
+              <span class="font-mono text-[11px] text-zinc-400 block truncate">Orden {{ formattedCode() }} · Mecánica Gordillo</span>
             </div>
           </div>
 
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 shrink-0">
             <button
               type="button"
               (click)="printPdf()"
-              class="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-volt text-white font-sans text-xs font-bold uppercase tracking-wider hover:bg-volt-hover active:scale-95 transition-all shadow-volt-glow cursor-pointer"
+              class="inline-flex items-center gap-1.5 px-3.5 sm:px-5 py-2 rounded-full bg-volt text-white font-sans text-xs font-bold uppercase tracking-wider hover:bg-volt-hover active:scale-95 transition-all shadow-volt-glow cursor-pointer whitespace-nowrap"
             >
               <i class="bx bx-download text-base"></i>
-              <span>Imprimir / Guardar PDF</span>
+              <span class="hidden sm:inline">Imprimir / Guardar</span>
+              <span>PDF</span>
             </button>
             <button
               type="button"
               (click)="close.emit()"
-              class="h-8 w-8 rounded-full bg-zinc-800 text-zinc-400 hover:text-white flex items-center justify-center cursor-pointer"
+              aria-label="Cerrar comprobante"
+              class="h-9 w-9 shrink-0 rounded-full bg-zinc-800 text-zinc-300 hover:text-white flex items-center justify-center cursor-pointer"
             >
               <i class="bx bx-x text-xl"></i>
             </button>
@@ -44,29 +48,21 @@ import { CommonModule } from '@angular/common';
         </header>
 
         <!-- Contenedor del Documento A4 Imprimible -->
-        <div id="printable-order-sheet" class="p-6 sm:p-10 overflow-y-auto space-y-6 flex-1 text-primary print:p-0 print:overflow-visible font-sans bg-white">
+        <div id="printable-order-sheet" class="p-4 sm:p-10 overflow-y-auto space-y-6 flex-1 text-carbon print:p-0 print:overflow-visible font-sans bg-white">
           
           <!-- Encabezado Membretado Oficial -->
           <div class="border-b-2 border-carbon pb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div class="flex items-center gap-3.5">
-              <div class="h-14 w-14 rounded-2xl bg-carbon text-volt font-display font-bold text-2xl flex items-center justify-center shadow-md print:border print:border-black">
-                MG
-              </div>
-              <div>
-                <h1 class="font-display text-xl sm:text-2xl font-bold uppercase tracking-wider text-carbon leading-none">
-                  MECÁNICA GORDILLO
-                </h1>
-                <p class="text-xs text-muted font-sans mt-1">Inyección Electrónica · Frenos · Diagnóstico Computarizado</p>
-                <p class="text-[11px] text-muted font-sans">Av. San Nicolás de Bari 450 · La Rioja Capital · Tel: +54 9 380 455-6677</p>
-              </div>
+            <div class="flex flex-col items-start gap-1.5">
+              <app-brand-logo [compact]="true" variant="light" [showSubtitle]="true" />
+              <p class="text-[11px] text-zinc-600 font-sans">{{ tallerInfo.ciudad }} · Tel: {{ tallerInfo.whatsappVisible }}</p>
             </div>
 
             <!-- Datos de la Orden -->
             <div class="text-left sm:text-right">
               <span class="inline-block px-3 py-1 rounded-lg bg-carbon text-volt font-mono text-sm font-bold tracking-wider mb-1">
-                #{{ order()?.codigoOrden || order()?.orden?.codigoOrden }}
+                {{ formattedCode() }}
               </span>
-              <p class="text-[11px] text-muted font-mono">
+              <p class="text-[11px] text-zinc-600 font-mono">
                 Fecha: {{ (order()?.createdAt || order()?.fechaIngreso || order()?.orden?.fechaIngreso) | date:'dd/MM/yyyy HH:mm' }}
               </p>
               <p class="text-[10px] text-zinc-500 font-mono truncate max-w-xs">
@@ -76,7 +72,7 @@ import { CommonModule } from '@angular/common';
           </div>
 
           <!-- Grilla de Cliente y Vehículo -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-canvas print:bg-zinc-100 print:border border border-border-subtle text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-zinc-50 print:bg-zinc-100 border border-zinc-200 text-xs">
             <!-- Datos del Cliente -->
             <div class="space-y-1">
               <p class="font-mono text-[10px] uppercase font-bold text-muted tracking-wider">Cliente / Titular</p>
@@ -259,8 +255,15 @@ import { CommonModule } from '@angular/common';
   `],
 })
 export class OrderPdfModalComponent {
+  protected readonly tallerInfo = TALLER_INFO;
   order = input.required<any>();
   close = output<void>();
+
+  formattedCode(): string {
+    const raw = String(this.order()?.codigoOrden || this.order()?.orden?.codigoOrden || '').trim();
+    if (!raw) return '#-';
+    return raw.startsWith('#') ? raw : `#${raw}`;
+  }
 
   printPdf() {
     window.print();
