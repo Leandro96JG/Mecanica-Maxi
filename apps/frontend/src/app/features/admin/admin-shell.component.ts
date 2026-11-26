@@ -11,9 +11,11 @@ import { BrandLogoComponent } from '../common/brand-logo.component';
 import { NewOrderModalComponent } from './new-order-modal.component';
 import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
 import { OrderPhotosModalComponent } from './order-photos-modal.component';
+import { OrderBudgetModalComponent } from './order-budget-modal.component';
+import { EstadoOrden } from '../../core/models/order.model';
 
 export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
-export type OrderFilter = 'todos' | 'pendientes' | 'aprobados';
+export type OrderFilter = 'activos' | 'pendientes' | 'aprobados' | 'entregados';
 
 /** Datos mínimos de una orden que usa el panel para armar el mensaje de WhatsApp. */
 interface OrderShareData {
@@ -35,6 +37,7 @@ interface OrderShareData {
     NewOrderModalComponent,
     OrderPdfModalComponent,
     OrderPhotosModalComponent,
+    OrderBudgetModalComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
@@ -128,6 +131,28 @@ interface OrderShareData {
               </div>
             </div>
 
+            <!-- Buscador rápido en el taller -->
+            <div class="relative">
+              <i class="bx bx-search text-lg text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input
+                type="text"
+                [ngModel]="orderSearchInput()"
+                (ngModelChange)="orderSearchInput.set($event)"
+                placeholder="Buscar patente, cliente o modelo..."
+                class="w-full h-11 pl-10 pr-10 rounded-xl bg-card border border-border-subtle text-sm text-primary placeholder:text-muted focus:outline-none focus:border-volt"
+              />
+              @if (orderSearchInput()) {
+                <button
+                  type="button"
+                  (click)="orderSearchInput.set('')"
+                  aria-label="Limpiar búsqueda"
+                  class="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-lg text-muted hover:text-primary flex items-center justify-center cursor-pointer"
+                >
+                  <i class="bx bx-x text-xl"></i>
+                </button>
+              }
+            </div>
+
             <!-- Filtros -->
             <div class="flex gap-2 overflow-x-auto pb-1 max-w-full">
               @for (f of filters; track f.id) {
@@ -156,17 +181,7 @@ interface OrderShareData {
                       <span class="plate-badge text-xs">{{ ord.vehiculo?.patente || 'SIN PATENTE' }}</span>
                       <span
                         class="px-3 py-1 rounded-full text-xs font-bold border whitespace-nowrap"
-                        [class.bg-emerald-500/15]="isOrderFullyApproved(ord)"
-                        [class.text-emerald-600]="isOrderFullyApproved(ord)"
-                        [class.dark:text-emerald-400]="isOrderFullyApproved(ord)"
-                        [class.border-emerald-500/30]="isOrderFullyApproved(ord)"
-                        [class.bg-amber-500/15]="isOrderPartiallyApproved(ord)"
-                        [class.text-amber-600]="isOrderPartiallyApproved(ord)"
-                        [class.dark:text-amber-400]="isOrderPartiallyApproved(ord)"
-                        [class.border-amber-500/30]="isOrderPartiallyApproved(ord)"
-                        [class.bg-volt/10]="!isOrderApproved(ord)"
-                        [class.text-volt]="!isOrderApproved(ord)"
-                        [class.border-volt/30]="!isOrderApproved(ord)"
+                        [class]="getStatusBadgeClass(ord)"
                       >
                         {{ getOrderListBadge(ord) }}
                       </span>
@@ -219,17 +234,70 @@ interface OrderShareData {
                       </button>
                     }
 
-                    <a
-                      [href]="whatsappUrl(ord)"
-                      target="_blank"
-                      rel="noopener"
-                      class="h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-base font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
-                    >
-                      <i class="bx bxl-whatsapp text-2xl"></i>
-                      <span>Enviar por WhatsApp</span>
-                    </a>
+                    <!-- Acción principal según estado del auto -->
+                    @if (!isOrderApproved(ord) && ord.estado !== 'CANCELADO' && !hasMotivos(ord)) {
+                      <button
+                        type="button"
+                        (click)="openBudget(ord)"
+                        class="h-12 rounded-xl bg-volt hover:bg-volt-hover text-white text-base font-bold flex items-center justify-center gap-2 shadow-volt-glow active:scale-[0.98] transition-all cursor-pointer"
+                      >
+                        <i class="bx bx-receipt text-xl"></i>
+                        <span>Cargar presupuesto</span>
+                      </button>
+                    } @else if (ord.estado === 'APROBADO') {
+                      <button
+                        type="button"
+                        [disabled]="statusUpdatingId() === ord.id"
+                        (click)="changeOrderStatus(ord, 'EN_REPARACION')"
+                        class="h-12 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-base font-bold flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-60 transition-all cursor-pointer"
+                      >
+                        <i class="bx bx-wrench text-xl"></i>
+                        <span>{{ statusUpdatingId() === ord.id ? 'Actualizando...' : 'Pasar a reparación' }}</span>
+                      </button>
+                    } @else if (ord.estado === 'EN_REPARACION') {
+                      <button
+                        type="button"
+                        [disabled]="statusUpdatingId() === ord.id"
+                        (click)="changeOrderStatus(ord, 'LISTO')"
+                        class="h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-base font-bold flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-60 transition-all cursor-pointer"
+                      >
+                        <i class="bx bx-check-double text-2xl"></i>
+                        <span>{{ statusUpdatingId() === ord.id ? 'Actualizando...' : 'Marcar listo para retirar' }}</span>
+                      </button>
+                    } @else if (ord.estado === 'LISTO') {
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <a
+                          [href]="whatsappUrl(ord)"
+                          target="_blank"
+                          rel="noopener"
+                          class="h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
+                        >
+                          <i class="bx bxl-whatsapp text-2xl"></i>
+                          <span>Avisar auto listo</span>
+                        </a>
+                        <button
+                          type="button"
+                          [disabled]="statusUpdatingId() === ord.id"
+                          (click)="changeOrderStatus(ord, 'ENTREGADO')"
+                          class="h-12 rounded-xl bg-elevated hover:bg-canvas border border-border-subtle text-primary text-sm font-bold flex items-center justify-center gap-1.5 disabled:opacity-60 transition-all cursor-pointer"
+                        >
+                          <i class="bx bx-car text-xl text-emerald-500"></i>
+                          <span>{{ statusUpdatingId() === ord.id ? '...' : 'Marcar entregado' }}</span>
+                        </button>
+                      </div>
+                    } @else if (ord.estado !== 'ENTREGADO' && ord.estado !== 'CANCELADO') {
+                      <a
+                        [href]="whatsappUrl(ord)"
+                        target="_blank"
+                        rel="noopener"
+                        class="h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-base font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
+                      >
+                        <i class="bx bxl-whatsapp text-2xl"></i>
+                        <span>Enviar por WhatsApp</span>
+                      </a>
+                    }
 
-                    <div class="grid grid-cols-3 gap-2">
+                    <div class="grid gap-2" [class.grid-cols-4]="canEditBudget(ord)" [class.grid-cols-3]="!canEditBudget(ord)">
                       <button
                         type="button"
                         (click)="openPhotos(ord)"
@@ -238,6 +306,16 @@ interface OrderShareData {
                         <i class="bx bx-camera text-base sm:text-lg text-volt"></i>
                         <span>Fotos ({{ ord.evidencias?.length || 0 }})</span>
                       </button>
+                      @if (canEditBudget(ord)) {
+                        <button
+                          type="button"
+                          (click)="openBudget(ord)"
+                          class="h-11 rounded-xl bg-elevated hover:bg-canvas border border-border-subtle text-xs sm:text-sm font-semibold text-primary flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                        >
+                          <i class="bx bx-edit text-base sm:text-lg text-volt"></i>
+                          <span>Editar</span>
+                        </button>
+                      }
                       <button
                         type="button"
                         (click)="openPdf(ord)"
@@ -508,6 +586,14 @@ interface OrderShareData {
         />
       }
 
+      @if (showBudgetModal() && selectedOrder()) {
+        <app-order-budget-modal
+          [order]="selectedOrder()!"
+          (close)="showBudgetModal.set(false)"
+          (budgetUpdated)="onBudgetUpdated($event)"
+        />
+      }
+
       @if (showTransferOwnerModal()) {
         <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
           <div class="fade-up w-full max-w-md bg-surface rounded-2xl p-5 shadow-2xl border border-border-subtle space-y-4">
@@ -574,9 +660,10 @@ export class AdminShellComponent implements OnInit {
   ];
 
   readonly filters: ReadonlyArray<{ id: OrderFilter; label: string }> = [
-    { id: 'todos', label: 'Todos' },
+    { id: 'activos', label: 'Activos' },
     { id: 'pendientes', label: 'Esperando firma' },
     { id: 'aprobados', label: 'Aprobados' },
+    { id: 'entregados', label: 'Entregados' },
   ];
 
   readonly months: ReadonlyArray<{ value: number; label: string }> = [
@@ -590,28 +677,63 @@ export class AdminShellComponent implements OnInit {
   })();
 
   activeTab = signal<AdminTab>('ordenes');
-  orderFilter = signal<OrderFilter>('todos');
+  orderFilter = signal<OrderFilter>('activos');
+  orderSearchInput = signal<string>('');
+  statusUpdatingId = signal<string | null>(null);
 
   // Órdenes
   ordersList = signal<any[]>([]);
   selectedOrder = signal<any | null>(null);
 
+  private isClosedOrder(ord: any): boolean {
+    return ord?.estado === 'ENTREGADO' || ord?.estado === 'CANCELADO';
+  }
+
   readonly filteredOrders = computed(() => {
     const list = this.ordersList();
-    switch (this.orderFilter()) {
-      case 'pendientes':
-        return list.filter((o) => !this.isOrderApproved(o));
-      case 'aprobados':
-        return list.filter((o) => this.isOrderApproved(o));
-      default:
-        return list;
-    }
+    const q = this.orderSearchInput().trim().toLowerCase().replace(/\s+/g, '');
+
+    const byTab = (() => {
+      switch (this.orderFilter()) {
+        case 'pendientes':
+          return list.filter((o) => !this.isClosedOrder(o) && !this.isOrderApproved(o));
+        case 'aprobados':
+          return list.filter((o) => !this.isClosedOrder(o) && this.isOrderApproved(o));
+        case 'entregados':
+          return list.filter((o) => this.isClosedOrder(o));
+        case 'activos':
+        default:
+          return list.filter((o) => !this.isClosedOrder(o));
+      }
+    })();
+
+    if (!q) return byTab;
+    return byTab.filter((o) => {
+      const hay = [
+        o?.vehiculo?.patente,
+        o?.vehiculo?.marca,
+        o?.vehiculo?.modelo,
+        o?.cliente?.nombre,
+        o?.codigoOrden,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .replace(/\s+/g, '');
+      return hay.includes(q);
+    });
   });
 
   readonly filterCounts = computed<Record<OrderFilter, number>>(() => {
     const list = this.ordersList();
-    const aprobados = list.filter((o) => this.isOrderApproved(o)).length;
-    return { todos: list.length, pendientes: list.length - aprobados, aprobados };
+    const activosList = list.filter((o) => !this.isClosedOrder(o));
+    const aprobados = activosList.filter((o) => this.isOrderApproved(o)).length;
+    return {
+      activos: activosList.length,
+      pendientes: activosList.length - aprobados,
+      aprobados,
+      entregados: list.length - activosList.length,
+    };
   });
 
   monthlyStats = signal<any>(null);
@@ -620,6 +742,7 @@ export class AdminShellComponent implements OnInit {
   showNewOrderModal = signal<boolean>(false);
   showPdfModal = signal<boolean>(false);
   showPhotosModal = signal<boolean>(false);
+  showBudgetModal = signal<boolean>(false);
 
   // Fichero
   ficheroSearchInput = '';
@@ -680,7 +803,7 @@ export class AdminShellComponent implements OnInit {
 
   onOrderCreated(newOrder: any) {
     this.activeTab.set('ordenes');
-    this.orderFilter.set('todos');
+    this.orderFilter.set('activos');
     this.loadOrders();
     this.loadMonthlyStats();
     if (newOrder) {
@@ -698,24 +821,62 @@ export class AdminShellComponent implements OnInit {
     this.showPhotosModal.set(true);
   }
 
+  openBudget(order: unknown) {
+    this.selectedOrder.set(order);
+    this.showBudgetModal.set(true);
+  }
+
   onPhotosUpdated() {
     this.loadOrders();
+  }
+
+  onBudgetUpdated(updatedOrder: any) {
+    this.ordersList.update((list) =>
+      list.map((o) => (o.id === updatedOrder?.id ? updatedOrder : o))
+    );
+    this.loadMonthlyStats();
+  }
+
+  async changeOrderStatus(order: any, nextStatus: EstadoOrden) {
+    if (!order?.id) return;
+    this.statusUpdatingId.set(order.id);
+    try {
+      const updated = await firstValueFrom(
+        this.ordersService.updateOrderStatus(order.id, nextStatus)
+      );
+      this.ordersList.update((list) =>
+        list.map((o) => (o.id === updated?.id ? updated : o))
+      );
+      this.loadMonthlyStats();
+    } finally {
+      this.statusUpdatingId.set(null);
+    }
+  }
+
+  canEditBudget(ord: any): boolean {
+    return !this.isOrderApproved(ord) && ord?.estado !== 'CANCELADO';
   }
 
   hasMotivos(ord: any): boolean {
     return Array.isArray(ord?.motivos) && ord.motivos.length > 0;
   }
 
-  /** Arma el link de WhatsApp con el mensaje y el link público del presupuesto. */
+  /** Arma el link de WhatsApp con el mensaje según el estado actual de la orden. */
   whatsappUrl(order: OrderShareData): string {
     const link = `${window.location.origin}/orden/${order?.hashToken ?? ''}`;
     const nombre = order?.cliente?.nombre?.trim();
     const auto = [order?.vehiculo?.marca, order?.vehiculo?.modelo].filter(Boolean).join(' ');
     const patente = order?.vehiculo?.patente ? ` (${order.vehiculo.patente})` : '';
     const hasBudget = Array.isArray(order?.motivos) && order.motivos.length > 0;
-    const text = hasBudget
-      ? `Hola${nombre ? ' ' + nombre : ''}! Te mando el presupuesto de tu ${auto || 'vehículo'}${patente}. Podés verlo y aprobarlo desde acá: ${link}`
-      : `Hola${nombre ? ' ' + nombre : ''}! Registramos el ingreso de tu ${auto || 'vehículo'}${patente} en Mecánica Gordillo. Podés seguir el estado acá: ${link}`;
+
+    let text: string;
+    if (order?.estado === 'LISTO') {
+      text = `Hola${nombre ? ' ' + nombre : ''}! Tu ${auto || 'vehículo'}${patente} ya está listo para retirar en Mecánica Gordillo. Podés ver el detalle acá: ${link}`;
+    } else if (hasBudget) {
+      text = `Hola${nombre ? ' ' + nombre : ''}! Te mando el presupuesto de tu ${auto || 'vehículo'}${patente}. Podés verlo y aprobarlo desde acá: ${link}`;
+    } else {
+      text = `Hola${nombre ? ' ' + nombre : ''}! Registramos el ingreso de tu ${auto || 'vehículo'}${patente} en Mecánica Gordillo. Podés seguir el estado acá: ${link}`;
+    }
 
     const digits = (order?.cliente?.telefono ?? '').replace(/\D/g, '').replace(/^0+/, '');
     const phone = digits ? (digits.startsWith('54') ? digits : `549${digits}`) : '';
@@ -767,7 +928,11 @@ export class AdminShellComponent implements OnInit {
   }
 
   isOrderApproved(ord: any): boolean {
-    return ord?.estado === 'APROBADO' || Number(ord?.totalAprobado) > 0;
+    return (
+      ['APROBADO', 'EN_REPARACION', 'LISTO', 'ENTREGADO'].includes(ord?.estado) ||
+      Boolean(ord?.firma) ||
+      Number(ord?.totalAprobado) > 0
+    );
   }
 
   isOrderFullyApproved(ord: any): boolean {
@@ -782,9 +947,36 @@ export class AdminShellComponent implements OnInit {
   }
 
   getOrderListBadge(ord: any): string {
-    if (this.isOrderFullyApproved(ord)) return 'Aprobado';
-    if (this.isOrderPartiallyApproved(ord)) return 'Aprobado parcial';
-    if (!this.hasMotivos(ord)) return 'En taller';
-    return 'Esperando firma';
+    switch (ord?.estado) {
+      case 'ENTREGADO': return 'Entregado';
+      case 'CANCELADO': return 'Cancelado';
+      case 'LISTO': return 'Listo para retirar';
+      case 'EN_REPARACION': return 'En reparación';
+      case 'APROBADO':
+        return this.isOrderPartiallyApproved(ord) ? 'Aprobado parcial' : 'Aprobado';
+      default:
+        return this.hasMotivos(ord) ? 'Esperando firma' : 'Sin presupuesto';
+    }
+  }
+
+  getStatusBadgeClass(ord: any): string {
+    switch (ord?.estado) {
+      case 'ENTREGADO':
+        return 'bg-zinc-500/15 text-secondary border-border-subtle';
+      case 'CANCELADO':
+        return 'bg-rose-500/15 text-rose-500 border-rose-500/30';
+      case 'LISTO':
+        return 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-emerald-500/40';
+      case 'EN_REPARACION':
+        return 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30';
+      case 'APROBADO':
+        return this.isOrderPartiallyApproved(ord)
+          ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30'
+          : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30';
+      default:
+        return this.hasMotivos(ord)
+          ? 'bg-volt/10 text-volt border-volt/30'
+          : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30';
+    }
   }
 }

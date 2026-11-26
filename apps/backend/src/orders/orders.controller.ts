@@ -1,8 +1,9 @@
-import { Controller, Get, Post, Body, Param, Query, UseGuards, Request, Ip, Headers } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Body, Param, Query, UseGuards, Request, Ip, Headers } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { ConfirmQuoteDto } from './dto/confirm-quote.dto';
+import { UpdateOrderBudgetDto, UpdateOrderStatusDto } from './dto/update-order.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Public } from '../auth/decorators/public.decorator';
 import { EstadoOrden } from '@prisma/client';
@@ -57,6 +58,22 @@ export class OrdersController {
   @ApiOperation({ summary: 'Obtener detalle interno de una orden por ID' })
   async getOrderById(@Param('id') id: string) {
     return this.ordersService.getOrderById(id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Patch(':id/budget')
+  @ApiOperation({ summary: 'Cargar o actualizar presupuesto de una orden antes de su firma' })
+  async updateOrderBudget(@Param('id') id: string, @Body() dto: UpdateOrderBudgetDto) {
+    return this.ordersService.updateOrderBudget(id, dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Patch(':id/status')
+  @ApiOperation({ summary: 'Actualizar estado operativo de la orden (en reparación, listo, entregado, cancelado)' })
+  async updateOrderStatus(@Param('id') id: string, @Body() dto: UpdateOrderStatusDto) {
+    return this.ordersService.updateOrderStatus(id, dto);
   }
 
   // -------------------------------------------------------------

@@ -45,4 +45,12 @@ export class OrdersService {
   createOrder(data: any): Observable<any> {
     return this.http.post<any>(this.apiUrl, data);
   }
+
+  updateOrderBudget(id: string, motivos: unknown[]): Observable<any> {
+    return this.http.patch<any>(`${this.apiUrl}/${id}/budget`, { motivos });
+  }
+
+  updateOrderStatus(id: string, estado: EstadoOrden): Observable<any> {
+    return this.http.patch<any>(`${this.apiUrl}/${id}/status`, { estado });
+  }
 }

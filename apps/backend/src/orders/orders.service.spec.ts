@@ -30,6 +30,7 @@ describe('OrdersService - confirmPublicOrder', () => {
       },
       motivoIngreso: {
         update: jest.fn(),
+        deleteMany: jest.fn(),
       },
       firmaCliente: {
         create: jest.fn(),
@@ -228,5 +229,62 @@ describe('OrdersService - confirmPublicOrder', () => {
 
     expect(created.estado).toBe(EstadoOrden.COTIZADO);
     expect(created.totalCotizado).toBe(40000);
+  });
+
+  it('debe rechazar updateOrderBudget con ConflictException si la orden ya fue firmada o aprobada', async () => {
+    prisma.ordenServicio.findUnique.mockResolvedValue({
+      id: 'ord-1',
+      estado: EstadoOrden.APROBADO,
+      firma: { id: 'f-1' },
+    });
+
+    await expect(
+      service.updateOrderBudget('ord-1', { motivos: [] }),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('debe actualizar presupuesto y pasar orden EN_TALLER a COTIZADO con totales recalculados', async () => {
+    prisma.ordenServicio.findUnique.mockResolvedValue({
+      id: 'ord-1',
+      estado: EstadoOrden.EN_TALLER,
+      firma: null,
+    });
+    prisma.motivoIngreso.deleteMany.mockResolvedValue({ count: 0 });
+    prisma.ordenServicio.update.mockImplementation(({ data }: { data: any }) =>
+      Promise.resolve({ id: 'ord-1', ...data }),
+    );
+
+    const updated = await service.updateOrderBudget('ord-1', {
+      motivos: [
+        {
+          titulo: 'Embrague',
+          items: [
+            { tipo: 'REPUESTO', descripcion: 'Kit embrague', precioUnitario: 120000, cantidad: 1 },
+            { tipo: 'MANO_DE_OBRA', descripcion: 'Colocación', precioUnitario: 60000, cantidad: 1 },
+          ],
+        },
+      ],
+    });
+
+    expect(prisma.motivoIngreso.deleteMany).toHaveBeenCalledWith({ where: { ordenId: 'ord-1' } });
+    expect(updated.estado).toBe(EstadoOrden.COTIZADO);
+    expect(updated.totalCotizado).toBe(180000);
+    expect(updated.totalAprobado).toBe(0);
+  });
+
+  it('debe actualizar el estado de la orden y guardar fechaEntregaReal al pasar a ENTREGADO', async () => {
+    prisma.ordenServicio.findUnique.mockResolvedValue({
+      id: 'ord-1',
+      estado: EstadoOrden.LISTO,
+      fechaEntregaReal: null,
+    });
+    prisma.ordenServicio.update.mockImplementation(({ data }: { data: any }) =>
+      Promise.resolve({ id: 'ord-1', ...data }),
+    );
+
+    const delivered = await service.updateOrderStatus('ord-1', { estado: EstadoOrden.ENTREGADO });
+
+    expect(delivered.estado).toBe(EstadoOrden.ENTREGADO);
+    expect(delivered.fechaEntregaReal).toBeInstanceOf(Date);
   });
 });

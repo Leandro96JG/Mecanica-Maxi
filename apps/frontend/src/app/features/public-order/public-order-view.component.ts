@@ -86,7 +86,22 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
                   <span>Comprobante PDF</span>
                 </button>
 
-                @if (data.orden.estaAprobada) {
+                @if (data.orden.estado === 'LISTO') {
+                  <span class="px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider font-tech flex items-center gap-1.5 border bg-emerald-500/20 text-emerald-400 border-emerald-500/40">
+                    <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span>LISTO PARA RETIRAR</span>
+                  </span>
+                } @else if (data.orden.estado === 'EN_REPARACION') {
+                  <span class="px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider font-tech flex items-center gap-1.5 border bg-sky-500/15 text-sky-400 border-sky-500/30">
+                    <span class="h-2 w-2 rounded-full bg-sky-400 animate-pulse"></span>
+                    <span>EN REPARACIÓN</span>
+                  </span>
+                } @else if (data.orden.estado === 'ENTREGADO') {
+                  <span class="px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider font-tech flex items-center gap-1.5 border bg-zinc-500/15 text-secondary border-border-subtle">
+                    <span class="h-2 w-2 rounded-full bg-zinc-400"></span>
+                    <span>ENTREGADO</span>
+                  </span>
+                } @else if (data.orden.estaAprobada) {
                   <span
                     class="px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider font-tech flex items-center gap-1.5 border"
                     [class.bg-emerald-500/15]="esAprobacionTotal()"
@@ -527,6 +542,7 @@ export class PublicOrderViewComponent implements OnInit {
         estado: m.aprobado ? 'APROBADO' : 'PENDIENTE',
         items: m.items,
       })),
+      evidencias: data.evidencias,
       firma: data.firma
         ? {
             trazoSvgUrl: data.firma.firmaUrl,
@@ -571,15 +587,21 @@ export class PublicOrderViewComponent implements OnInit {
     return this.calculatedAprobado() >= this.calculatedCotizado() && this.totalMotivosCount() > 0;
   });
 
+  private getTallerPhone(): string {
+    const raw = this.orderData()?.taller?.telefonoWhatsApp || '5493804556677';
+    return raw.replace(/\D/g, '');
+  }
+
   readonly whatsappConsultUrl = computed(() => {
     const codigo = this.orderData()?.orden.codigoOrden || '';
     const text = encodeURIComponent(`Hola Maxi, tengo una duda sobre el presupuesto de la orden ${codigo}.`);
-    return `https://wa.me/5493804556677?text=${text}`;
+    return `https://wa.me/${this.getTallerPhone()}?text=${text}`;
   });
 
   readonly whatsappNotificationUrl = computed(() => {
+    const phone = this.getTallerPhone();
     const data = this.orderData();
-    if (!data) return 'https://wa.me/5493804556677';
+    if (!data) return `https://wa.me/${phone}`;
     const orden = data.orden;
     const veh = data.vehiculo;
     const codigo = this.formatOrderCode(orden.codigoOrden);
@@ -589,7 +611,7 @@ export class PublicOrderViewComponent implements OnInit {
     const text = encodeURIComponent(
       `Hola Maxi, acabo de firmar y aprobar el presupuesto de mi ${veh.marcaModelo} ${veh.patente} (Orden ${codigo}) por $${monto} ARS (${tipo}). Ya quedó registrada mi firma digital.`
     );
-    return `https://wa.me/5493804556677?text=${text}`;
+    return `https://wa.me/${phone}?text=${text}`;
   });
 
   ngOnInit() {

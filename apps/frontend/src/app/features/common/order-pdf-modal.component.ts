@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, input, output } from '@angular/core';
+import { Component, ChangeDetectionStrategy, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { BrandLogoComponent } from './brand-logo.component';
 import { TALLER_INFO } from '../../core/config/taller.config';
@@ -27,6 +27,16 @@ import { TALLER_INFO } from '../../core/config/taller.config';
           </div>
 
           <div class="flex items-center gap-2 shrink-0">
+            @if (order()?.evidencias?.length) {
+              <button
+                type="button"
+                (click)="includePhotos.set(!includePhotos())"
+                class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-sans text-xs font-semibold cursor-pointer transition-colors"
+              >
+                <i class="bx text-base" [class.bx-check-square]="includePhotos()" [class.bx-square]="!includePhotos()"></i>
+                <span>Fotos ({{ order()?.evidencias?.length }})</span>
+              </button>
+            }
             <button
               type="button"
               (click)="printPdf()"
@@ -230,6 +240,24 @@ import { TALLER_INFO } from '../../core/config/taller.config';
             </div>
           </div>
 
+          @if (includePhotos() && order()?.evidencias?.length) {
+            <div class="border-t border-zinc-200 pt-5 space-y-2.5">
+              <h4 class="font-display text-xs font-bold uppercase tracking-wider text-carbon">
+                Registro Fotográfico ({{ order()?.evidencias?.length }})
+              </h4>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                @for (ev of order()?.evidencias; track ev.id) {
+                  <div class="border border-zinc-200 rounded-xl overflow-hidden bg-zinc-50">
+                    <img [src]="ev.url" [alt]="ev.descripcion || 'Foto del vehículo'" class="w-full h-28 object-cover" />
+                    <p class="px-2 py-1.5 text-[10px] text-zinc-700 truncate">
+                      {{ ev.descripcion || ev.tipo || 'Foto registrada' }}
+                    </p>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
         </div>
 
       </div>
@@ -258,6 +286,7 @@ export class OrderPdfModalComponent {
   protected readonly tallerInfo = TALLER_INFO;
   order = input.required<any>();
   close = output<void>();
+  readonly includePhotos = signal(true);
 
   formattedCode(): string {
     const raw = String(this.order()?.codigoOrden || this.order()?.orden?.codigoOrden || '').trim();

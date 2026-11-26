@@ -4,8 +4,37 @@ import { PrismaService } from '../prisma/prisma.service';
 import { MediaService } from '../media/media.service';
 import { CreateOrderDto, CreateMotivoDto } from './dto/create-order.dto';
 import { ConfirmQuoteDto, ClientDecisionEnum } from './dto/confirm-quote.dto';
+import { UpdateOrderBudgetDto, UpdateOrderStatusDto } from './dto/update-order.dto';
 import { calculateItemFinancials, calculateDualTotals } from './utils/quote-calculator';
 import { EstadoOrden, EstadoMotivo, Prisma } from '@prisma/client';
+
+const APPROVED_POST_STATES = new Set<EstadoOrden>([
+  EstadoOrden.APROBADO,
+  EstadoOrden.EN_REPARACION,
+  EstadoOrden.LISTO,
+  EstadoOrden.ENTREGADO,
+]);
+
+const LOCKED_BUDGET_STATES = new Set<EstadoOrden>([
+  EstadoOrden.APROBADO,
+  EstadoOrden.EN_REPARACION,
+  EstadoOrden.LISTO,
+  EstadoOrden.ENTREGADO,
+  EstadoOrden.CANCELADO,
+]);
+
+const ORDER_CARD_INCLUDE = {
+  vehiculo: true,
+  cliente: true,
+  motivos: {
+    orderBy: { ordenVisual: 'asc' as const },
+    include: { items: true },
+  },
+  evidencias: {
+    orderBy: { createdAt: 'asc' as const },
+  },
+  firma: true,
+};
 
 @Injectable()
 export class OrdersService {
@@ -36,6 +65,42 @@ export class OrdersService {
     return `#${hoyStr}${correlativo}`;
   }
 
+  private buildMotivosCreatePayload(motivos: CreateMotivoDto[]) {
+    const motivosData = (motivos || []).map((motivo, index) => {
+      const itemsCalculados = (motivo.items || []).map((item) => calculateItemFinancials(item));
+      return {
+        titulo: motivo.titulo,
+        diagnostico: motivo.diagnostico || '',
+        estado: motivo.estado || EstadoMotivo.PENDIENTE,
+        ordenVisual: index + 1,
+        items: itemsCalculados,
+      };
+    });
+
+    const { totalCotizado, totalAprobado } = calculateDualTotals(motivosData);
+
+    const prismaCreateData = motivosData.map((m) => ({
+      titulo: m.titulo,
+      diagnostico: m.diagnostico,
+      estado: m.estado,
+      ordenVisual: m.ordenVisual,
+      items: {
+        create: m.items.map((it) => ({
+          tipo: it.tipo,
+          descripcion: it.descripcion,
+          precioUnitario: it.precioUnitario,
+          cantidad: it.cantidad,
+          descuentoPorcentaje: it.descuentoPorcentaje,
+          baseImponible: it.baseImponible,
+          impuestoPorcentaje: it.impuestoPorcentaje,
+          subtotal: it.subtotal,
+        })),
+      },
+    }));
+
+    return { totalCotizado, totalAprobado, prismaCreateData };
+  }
+
   /**
    * Crea una nueva Orden de Servicio en el taller con cálculo financiero dual.
    */
@@ -53,22 +118,12 @@ export class OrdersService {
       const hashToken = crypto.randomBytes(24).toString('hex');
 
       // 3. Procesar motivos e ítems con cálculo financiero estricto
-      const motivosData = (dto.motivos || []).map((motivo, index) => {
-        const itemsCalculados = motivo.items.map((item) => calculateItemFinancials(item));
-        return {
-          titulo: motivo.titulo,
-          diagnostico: motivo.diagnostico || '',
-          estado: motivo.estado || EstadoMotivo.PENDIENTE,
-          ordenVisual: index + 1,
-          items: itemsCalculados,
-        };
-      });
+      const { totalCotizado, totalAprobado, prismaCreateData } = this.buildMotivosCreatePayload(
+        dto.motivos || [],
+      );
 
-      // 4. Calcular totales Cotizado vs Aprobado
-      const { totalCotizado, totalAprobado } = calculateDualTotals(motivosData);
-
-      // 5. Crear la orden de servicio en la base de datos
-      const estadoInicial = motivosData.length > 0 ? EstadoOrden.COTIZADO : EstadoOrden.EN_TALLER;
+      // 4. Crear la orden de servicio en la base de datos
+      const estadoInicial = prismaCreateData.length > 0 ? EstadoOrden.COTIZADO : EstadoOrden.EN_TALLER;
       const orden = await tx.ordenServicio.create({
         data: {
           codigoOrden,
@@ -83,36 +138,10 @@ export class OrdersService {
           totalAprobado,
           hashToken,
           motivos: {
-            create: motivosData.map((m) => ({
-              titulo: m.titulo,
-              diagnostico: m.diagnostico,
-              estado: m.estado,
-              ordenVisual: m.ordenVisual,
-              items: {
-                create: m.items.map((it) => ({
-                  tipo: it.tipo,
-                  descripcion: it.descripcion,
-                  precioUnitario: it.precioUnitario,
-                  cantidad: it.cantidad,
-                  descuentoPorcentaje: it.descuentoPorcentaje,
-                  baseImponible: it.baseImponible,
-                  impuestoPorcentaje: it.impuestoPorcentaje,
-                  subtotal: it.subtotal,
-                })),
-              },
-            })),
+            create: prismaCreateData,
           },
         },
-        include: {
-          vehiculo: true,
-          cliente: true,
-          motivos: {
-            include: { items: true },
-          },
-          evidencias: {
-            orderBy: { createdAt: 'asc' },
-          },
-        },
+        include: ORDER_CARD_INCLUDE,
       });
 
       // 6. Actualizar kilometraje actual del vehículo si es mayor
@@ -183,11 +212,11 @@ export class OrdersService {
 
     return {
       taller: {
-        nombre: 'Mecánica Gordillo',
-        eslogan: 'Mecánica Integral & Diagnóstico Digital',
-        localidad: 'La Rioja Capital, Argentina',
-        telefonoWhatsApp: '+5493804556677',
-        direccion: 'Av. San Nicolás de Bari',
+        nombre: process.env.TALLER_NOMBRE || 'Mecánica Gordillo',
+        eslogan: 'Servicios & Mantenimiento Automotriz',
+        localidad: process.env.TALLER_CIUDAD || 'La Rioja, Argentina',
+        telefonoWhatsApp: process.env.TALLER_WHATSAPP || '+5493804556677',
+        direccion: process.env.TALLER_DIRECCION || '',
       },
       orden: {
         id: orden.id,
@@ -200,7 +229,7 @@ export class OrdersService {
         observaciones: orden.observacionesRecepcion,
         totalCotizado: Number(orden.totalCotizado),
         totalAprobado: Number(orden.totalAprobado),
-        estaAprobada: orden.estado === EstadoOrden.APROBADO,
+        estaAprobada: Boolean(orden.firma) || APPROVED_POST_STATES.has(orden.estado),
       },
       vehiculo: {
         patente: orden.vehiculo.patente,
@@ -270,7 +299,7 @@ export class OrdersService {
       throw new NotFoundException('Orden no encontrada');
     }
 
-    if (orden.estado === EstadoOrden.APROBADO || orden.firma) {
+    if (LOCKED_BUDGET_STATES.has(orden.estado) || orden.firma) {
       throw new ConflictException('Esta orden ya fue certificada y firmada digitalmente');
     }
 
@@ -458,24 +487,77 @@ export class OrdersService {
   }
 
   /**
-   * Lista órdenes de servicio activas para el tablero Bento.
+   * Lista órdenes de servicio activas para el panel del taller.
    */
   async listOrders(estado?: EstadoOrden) {
     return this.prisma.ordenServicio.findMany({
       where: estado ? { estado } : undefined,
       orderBy: { fechaIngreso: 'desc' },
-      include: {
-        vehiculo: true,
-        cliente: true,
-        motivos: {
-          include: { items: true },
-        },
-        evidencias: {
-          orderBy: { createdAt: 'asc' },
-        },
-        firma: true,
-      },
+      include: ORDER_CARD_INCLUDE,
       take: 50,
+    });
+  }
+
+  /**
+   * Carga o actualiza el presupuesto de una orden antes de que el cliente la firme.
+   */
+  async updateOrderBudget(orderId: string, dto: UpdateOrderBudgetDto) {
+    const orden = await this.prisma.ordenServicio.findUnique({
+      where: { id: orderId },
+      include: { firma: true },
+    });
+
+    if (!orden) {
+      throw new NotFoundException('Orden no encontrada');
+    }
+
+    if (LOCKED_BUDGET_STATES.has(orden.estado) || orden.firma) {
+      throw new ConflictException('No se puede editar el presupuesto porque la orden ya fue firmada o cerrada');
+    }
+
+    const { totalCotizado, totalAprobado, prismaCreateData } = this.buildMotivosCreatePayload(
+      dto.motivos || [],
+    );
+
+    const nuevoEstado = prismaCreateData.length > 0 ? EstadoOrden.COTIZADO : EstadoOrden.EN_TALLER;
+
+    return this.prisma.$transaction(async (tx) => {
+      await tx.motivoIngreso.deleteMany({ where: { ordenId: orderId } });
+
+      return tx.ordenServicio.update({
+        where: { id: orderId },
+        data: {
+          estado: nuevoEstado,
+          totalCotizado,
+          totalAprobado,
+          motivos: {
+            create: prismaCreateData,
+          },
+        },
+        include: ORDER_CARD_INCLUDE,
+      });
+    });
+  }
+
+  /**
+   * Actualiza el estado operativo de una orden (En reparación, Listo, Entregado, Cancelado).
+   */
+  async updateOrderStatus(orderId: string, dto: UpdateOrderStatusDto) {
+    const orden = await this.prisma.ordenServicio.findUnique({
+      where: { id: orderId },
+    });
+
+    if (!orden) {
+      throw new NotFoundException('Orden no encontrada');
+    }
+
+    return this.prisma.ordenServicio.update({
+      where: { id: orderId },
+      data: {
+        estado: dto.estado,
+        fechaEntregaReal: dto.estado === EstadoOrden.ENTREGADO ? new Date() : orden.fechaEntregaReal,
+      },
+      include: ORDER_CARD_INCLUDE,
     });
   }
 }

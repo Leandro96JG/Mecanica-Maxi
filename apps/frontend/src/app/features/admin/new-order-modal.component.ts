@@ -15,19 +15,12 @@ import { OrdersService } from '../../core/services/orders.service';
 import { MediaService } from '../../core/services/media.service';
 import { ImageCompressorService } from '../../core/services/image-compressor.service';
 import { formatStandardPlate, normalizePlateSearch } from '../../core/utils/plate-formatter';
-
-interface ItemForm {
-  tipo: 'REPUESTO' | 'MANO_DE_OBRA';
-  descripcion: string;
-  precioUnitario: number | null;
-  cantidad: number;
-}
-
-interface MotivoForm {
-  titulo: string;
-  diagnostico: string;
-  items: ItemForm[];
-}
+import {
+  BudgetMotivoForm,
+  JOB_PRESETS,
+  calculateBudgetTotal,
+  sanitizeBudgetMotivos,
+} from './budget-form.helpers';
 
 interface PhotoEntry {
   id: string;
@@ -696,26 +689,11 @@ export class NewOrderModalComponent {
   readonly photos = signal<PhotoEntry[]>([]);
 
   // Paso 3
-  readonly jobPresets = [
-    'Service y aceite',
-    'Frenos',
-    'Tren delantero',
-    'Diagnóstico',
-    'Mecánica general',
-    'Embrague',
-  ];
+  readonly jobPresets = JOB_PRESETS;
 
-  readonly motivos = signal<MotivoForm[]>([]);
+  readonly motivos = signal<BudgetMotivoForm[]>([]);
 
-  readonly totalCotizadoEstimado = computed(() => {
-    return this.motivos().reduce((accM, m) => {
-      const sub = m.items.reduce(
-        (accI, i) => accI + (Number(i.precioUnitario) || 0) * (Number(i.cantidad) || 1),
-        0
-      );
-      return accM + sub;
-    }, 0);
-  });
+  readonly totalCotizadoEstimado = computed(() => calculateBudgetTotal(this.motivos()));
 
   readonly hasBudgetItems = computed(() =>
     this.motivos().some(
@@ -977,22 +955,7 @@ export class NewOrderModalComponent {
       }
 
       this.submitStatus.set('Guardando orden...');
-      const motivosValidos = this.motivos()
-        .map((m) => ({
-          titulo: m.titulo.trim(),
-          diagnostico: m.diagnostico.trim() || undefined,
-          items: m.items
-            .filter((it) => it.descripcion.trim().length > 0)
-            .map((it) => ({
-              tipo: it.tipo,
-              descripcion: it.descripcion.trim(),
-              precioUnitario: Math.max(0, Number(it.precioUnitario) || 0),
-              cantidad: Math.max(1, Number(it.cantidad) || 1),
-              descuentoPorcentaje: 0,
-              impuestoPorcentaje: 0,
-            })),
-        }))
-        .filter((m) => m.titulo.length > 0 && m.items.length > 0);
+      const motivosValidos = sanitizeBudgetMotivos(this.motivos());
 
       const orderRes = await firstValueFrom(
         this.ordersService.createOrder({
