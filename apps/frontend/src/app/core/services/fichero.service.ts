@@ -35,4 +35,22 @@ export class FicheroService {
   assignTitular(data: { vehiculoId: string; clienteId: string }): Observable<any> {
     return this.http.post<any>(`${this.apiUrl}/asignar-titular`, data);
   }
+
+  updateClient(id: string, data: { nombre?: string; telefono?: string }): Observable<any> {
+    return this.http.patch<any>(`${this.apiUrl}/clientes/${id}`, data);
+  }
+
+  updateVehicle(
+    id: string,
+    data: {
+      patente?: string;
+      sinPatenteEnTramite?: boolean;
+      marca?: string;
+      modelo?: string;
+      anio?: number;
+      tipo?: string;
+    }
+  ): Observable<any> {
+    return this.http.patch<any>(`${this.apiUrl}/vehiculos/${id}`, data);
+  }
 }

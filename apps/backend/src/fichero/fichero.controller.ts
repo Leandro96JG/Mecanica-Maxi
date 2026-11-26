@@ -1,8 +1,10 @@
-import { Controller, Get, Post, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { FicheroService } from './fichero.service';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { CreateClientDto } from './dto/create-client.dto';
+import { UpdateVehicleDto } from './dto/update-vehicle.dto';
+import { UpdateClientDto } from './dto/update-client.dto';
 import { AssignTitularDto } from './dto/assign-titular.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
@@ -33,6 +35,12 @@ export class FicheroController {
     return this.ficheroService.createVehicle(dto);
   }
 
+  @Patch('vehiculos/:id')
+  @ApiOperation({ summary: 'Actualizar datos o patente de un vehículo registrado' })
+  async updateVehicle(@Param('id') id: string, @Body() dto: UpdateVehicleDto) {
+    return this.ficheroService.updateVehicle(id, dto);
+  }
+
   @Get('clientes')
   @ApiOperation({ summary: 'Listar clientes del taller' })
   @ApiQuery({ name: 'q', required: false, description: 'Filtro por nombre o teléfono' })
@@ -45,6 +53,12 @@ export class FicheroController {
   @ApiResponse({ status: 201, description: 'Cliente registrado exitosamente' })
   async createClient(@Body() dto: CreateClientDto) {
     return this.ficheroService.createClient(dto);
+  }
+
+  @Patch('clientes/:id')
+  @ApiOperation({ summary: 'Actualizar nombre o WhatsApp/teléfono de un cliente' })
+  async updateClient(@Param('id') id: string, @Body() dto: UpdateClientDto) {
+    return this.ficheroService.updateClient(id, dto);
   }
 
   @Post('asignar-titular')

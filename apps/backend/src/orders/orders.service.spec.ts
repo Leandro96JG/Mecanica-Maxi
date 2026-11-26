@@ -25,8 +25,10 @@ describe('OrdersService - confirmPublicOrder', () => {
       },
       ordenServicio: {
         findUnique: jest.fn(),
+        findMany: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
+        delete: jest.fn(),
       },
       motivoIngreso: {
         update: jest.fn(),
@@ -286,5 +288,63 @@ describe('OrdersService - confirmPublicOrder', () => {
 
     expect(delivered.estado).toBe(EstadoOrden.ENTREGADO);
     expect(delivered.fechaEntregaReal).toBeInstanceOf(Date);
+  });
+
+  it('debe limpiar fechaEntregaReal al reabrir una orden ENTREGADO hacia LISTO', async () => {
+    prisma.ordenServicio.findUnique.mockResolvedValue({
+      id: 'ord-1',
+      estado: EstadoOrden.ENTREGADO,
+      fechaEntregaReal: new Date('2026-11-26T10:00:00Z'),
+    });
+    prisma.ordenServicio.update.mockImplementation(({ data }: { data: any }) =>
+      Promise.resolve({ id: 'ord-1', ...data }),
+    );
+
+    const reopened = await service.updateOrderStatus('ord-1', { estado: EstadoOrden.LISTO });
+    expect(reopened.estado).toBe(EstadoOrden.LISTO);
+    expect(reopened.fechaEntregaReal).toBeNull();
+  });
+
+  it('debe eliminar una orden COTIZADO sin firma y rechazar con ConflictException si tiene firma', async () => {
+    prisma.ordenServicio.findUnique.mockResolvedValueOnce({
+      id: 'ord-draft',
+      estado: EstadoOrden.COTIZADO,
+      firma: null,
+    });
+    prisma.ordenServicio.delete.mockResolvedValue({ id: 'ord-draft' });
+
+    const res = await service.deleteOrder('ord-draft');
+    expect(res).toEqual({ deleted: true, id: 'ord-draft' });
+
+    prisma.ordenServicio.findUnique.mockResolvedValueOnce({
+      id: 'ord-signed',
+      estado: EstadoOrden.APROBADO,
+      firma: { id: 'f-1' },
+    });
+
+    await expect(service.deleteOrder('ord-signed')).rejects.toThrow(ConflictException);
+  });
+
+  it('debe excluir órdenes CANCELADO de los totales e ingresados de getMonthlyStats', async () => {
+    prisma.ordenServicio.findMany.mockResolvedValue([
+      {
+        estado: EstadoOrden.COTIZADO,
+        totalCotizado: 50000,
+        totalAprobado: 0,
+        vehiculo: { tipo: 'AUTO' },
+      },
+      {
+        estado: EstadoOrden.CANCELADO,
+        totalCotizado: 99999,
+        totalAprobado: 99999,
+        vehiculo: { tipo: 'AUTO' },
+      },
+    ]);
+
+    const stats = await service.getMonthlyStats(2026, 11);
+    expect(stats.resumen.totalIngresados).toBe(1);
+    expect(stats.resumen.montoCotizadoTotal).toBe(50000);
+    expect(stats.resumen.montoAprobadoTotal).toBe(0);
+    expect(stats.desglosePorEstado.CANCELADO).toBe(1);
   });
 });

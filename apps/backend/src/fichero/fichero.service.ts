@@ -2,6 +2,8 @@ import { Injectable, NotFoundException, ConflictException, BadRequestException }
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { CreateClientDto } from './dto/create-client.dto';
+import { UpdateVehicleDto } from './dto/update-vehicle.dto';
+import { UpdateClientDto } from './dto/update-client.dto';
 import { AssignTitularDto } from './dto/assign-titular.dto';
 import { formatStandardPlate, generateSinPatenteCode, normalizePlateSearch } from './utils/plate-normalizer';
 
@@ -251,6 +253,78 @@ export class FicheroService {
         },
         include: { cliente: true, vehiculo: true },
       });
+    });
+  }
+
+  /**
+   * Actualiza los datos de un cliente existente (ej. corregir teléfono/WhatsApp o nombre).
+   */
+  async updateClient(id: string, dto: UpdateClientDto) {
+    const existing = await this.prisma.cliente.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Cliente no encontrado');
+
+    if (dto.nombre !== undefined && dto.nombre.trim().length === 0) {
+      throw new BadRequestException('El nombre del cliente no puede quedar vacío');
+    }
+    if (dto.telefono !== undefined && dto.telefono.trim().length < 6) {
+      throw new BadRequestException('El teléfono / WhatsApp debe tener al menos 6 dígitos');
+    }
+
+    return this.prisma.cliente.update({
+      where: { id },
+      data: {
+        ...(dto.nombre !== undefined && { nombre: dto.nombre.trim() }),
+        ...(dto.telefono !== undefined && { telefono: dto.telefono.trim() }),
+        ...(dto.email !== undefined && { email: dto.email.trim() || null }),
+        ...(dto.localidad !== undefined && { localidad: dto.localidad.trim() || 'La Rioja' }),
+        ...(dto.direccion !== undefined && { direccion: dto.direccion.trim() || null }),
+        ...(dto.notas !== undefined && { notas: dto.notas.trim() || null }),
+      },
+    });
+  }
+
+  /**
+   * Actualiza datos o patente de un vehículo existente validando patente única.
+   */
+  async updateVehicle(id: string, dto: UpdateVehicleDto) {
+    const existing = await this.prisma.vehiculo.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Vehículo no encontrado');
+
+    let nextPatente = existing.patente;
+    let nextSinPatente = existing.sinPatenteEnTramite;
+
+    if (dto.sinPatenteEnTramite === true) {
+      nextSinPatente = true;
+      if (!existing.patente.startsWith('SIN-PAT-')) {
+        nextPatente = generateSinPatenteCode();
+      }
+    } else if (dto.patente !== undefined && dto.patente.trim().length > 0) {
+      const formatted = formatStandardPlate(dto.patente);
+      const duplicate = await this.prisma.vehiculo.findFirst({
+        where: {
+          patente: formatted,
+          id: { not: id },
+        },
+      });
+      if (duplicate) {
+        throw new ConflictException(`Ya existe otro vehículo con la patente "${formatted}"`);
+      }
+      nextPatente = formatted;
+      nextSinPatente = dto.sinPatenteEnTramite ?? false;
+    } else if (dto.sinPatenteEnTramite === false) {
+      nextSinPatente = false;
+    }
+
+    return this.prisma.vehiculo.update({
+      where: { id },
+      data: {
+        patente: nextPatente,
+        sinPatenteEnTramite: nextSinPatente,
+        ...(dto.marca !== undefined && dto.marca.trim() && { marca: dto.marca.trim() }),
+        ...(dto.modelo !== undefined && dto.modelo.trim() && { modelo: dto.modelo.trim() }),
+        ...(dto.anio !== undefined && { anio: dto.anio }),
+        ...(dto.tipo !== undefined && { tipo: dto.tipo }),
+      },
     });
   }
 }

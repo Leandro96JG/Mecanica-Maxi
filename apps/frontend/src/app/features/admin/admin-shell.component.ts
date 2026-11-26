@@ -12,6 +12,7 @@ import { NewOrderModalComponent } from './new-order-modal.component';
 import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
 import { OrderPhotosModalComponent } from './order-photos-modal.component';
 import { OrderBudgetModalComponent } from './order-budget-modal.component';
+import { OrderEditDetailsModalComponent } from './order-edit-details-modal.component';
 import { EstadoOrden } from '../../core/models/order.model';
 
 export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
@@ -38,8 +39,10 @@ interface OrderShareData {
     OrderPdfModalComponent,
     OrderPhotosModalComponent,
     OrderBudgetModalComponent,
+    OrderEditDetailsModalComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:click)': 'onDocumentClick($event)' },
   styles: [
     `
       @keyframes adminFadeUp {
@@ -176,15 +179,80 @@ interface OrderShareData {
             @if (filteredOrders().length > 0) {
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 @for (ord of filteredOrders(); track ord.id) {
-                  <article class="fade-up rounded-2xl bg-card border border-border-subtle p-4 flex flex-col gap-3 hover:border-volt/40 transition-colors">
-                    <div class="flex items-start justify-between gap-2">
+                  <article
+                    class="fade-up relative rounded-2xl bg-card border border-border-subtle p-4 flex flex-col gap-3 hover:border-volt/40 transition-colors"
+                    [class.z-30]="openMenuOrderId() === ord.id"
+                  >
+                    <div class="flex items-start justify-between gap-2 relative order-menu-zone">
                       <span class="plate-badge text-xs">{{ ord.vehiculo?.patente || 'SIN PATENTE' }}</span>
-                      <span
-                        class="px-3 py-1 rounded-full text-xs font-bold border whitespace-nowrap"
-                        [class]="getStatusBadgeClass(ord)"
-                      >
-                        {{ getOrderListBadge(ord) }}
-                      </span>
+                      <div class="flex items-center gap-1.5">
+                        <span
+                          class="px-3 py-1 rounded-full text-xs font-bold border whitespace-nowrap"
+                          [class]="getStatusBadgeClass(ord)"
+                        >
+                          {{ getOrderListBadge(ord) }}
+                        </span>
+                        <button
+                          type="button"
+                          (click)="toggleOrderMenu(ord.id)"
+                          aria-label="Más opciones"
+                          title="Más opciones"
+                          class="h-8 w-8 rounded-lg bg-elevated hover:bg-canvas border border-border-subtle flex items-center justify-center text-secondary hover:text-primary transition-colors cursor-pointer"
+                        >
+                          <i class="bx bx-dots-vertical-rounded text-lg"></i>
+                        </button>
+                      </div>
+
+                      @if (openMenuOrderId() === ord.id) {
+                        <div class="absolute right-0 top-10 z-20 w-56 rounded-2xl bg-surface border border-border-subtle shadow-2xl p-1.5 space-y-1">
+                          <button
+                            type="button"
+                            (click)="openEditDetailsFromOrder(ord)"
+                            class="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-primary hover:bg-elevated flex items-center gap-2 cursor-pointer"
+                          >
+                            <i class="bx bx-edit-alt text-base text-volt"></i>
+                            <span>Editar WhatsApp / auto</span>
+                          </button>
+                          <button
+                            type="button"
+                            (click)="copyOrderLink(ord)"
+                            class="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-primary hover:bg-elevated flex items-center gap-2 cursor-pointer"
+                          >
+                            <i class="bx bx-copy text-base text-volt"></i>
+                            <span>Copiar link</span>
+                          </button>
+                          @if (previousStatusOf(ord); as prev) {
+                            <button
+                              type="button"
+                              (click)="revertOrderStatus(ord, prev.status)"
+                              class="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-primary hover:bg-elevated flex items-center gap-2 cursor-pointer"
+                            >
+                              <i class="bx bx-undo text-base text-amber-500"></i>
+                              <span>Volver a {{ prev.label }}</span>
+                            </button>
+                          }
+                          @if (canCancelOrder(ord)) {
+                            <button
+                              type="button"
+                              (click)="requestOrderRemoval(ord, 'cancel')"
+                              class="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-amber-500 hover:bg-amber-500/10 flex items-center gap-2 cursor-pointer"
+                            >
+                              <i class="bx bx-block text-base"></i>
+                              <span>Cancelar orden</span>
+                            </button>
+                          }
+                          @if (canDeleteOrder(ord)) {
+                            <button
+                              type="button"
+                              (click)="requestOrderRemoval(ord, 'delete')"
+                              class="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-rose-500 hover:bg-rose-500/10 flex items-center gap-2 cursor-pointer"
+                            >
+                              <i class="bx bx-trash text-base"></i>
+                              <span>Eliminar orden</span>
+                            </button>
+                          }
+                        </div>
+                      }
                     </div>
 
                     <div class="min-w-0">
@@ -414,14 +482,24 @@ interface OrderShareData {
                     </p>
                     <p class="text-sm text-secondary font-mono">{{ vDetail.titularActual?.telefono || vDetail.titulares?.[0]?.cliente?.telefono || '-' }}</p>
                   </div>
-                  <button
-                    type="button"
-                    (click)="showTransferOwnerModal.set(true)"
-                    class="h-11 px-4 rounded-xl bg-card hover:bg-canvas border border-border-subtle text-sm font-semibold text-primary flex items-center justify-center gap-1.5 transition-colors"
-                  >
-                    <i class="bx bx-transfer-alt text-lg"></i>
-                    <span>Cambiar dueño</span>
-                  </button>
+                  <div class="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      (click)="openEditDetailsFromFicha(vDetail)"
+                      class="h-11 px-4 rounded-xl bg-card hover:bg-canvas border border-border-subtle text-sm font-semibold text-primary flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <i class="bx bx-edit-alt text-lg text-volt"></i>
+                      <span>Editar datos</span>
+                    </button>
+                    <button
+                      type="button"
+                      (click)="showTransferOwnerModal.set(true)"
+                      class="h-11 px-4 rounded-xl bg-card hover:bg-canvas border border-border-subtle text-sm font-semibold text-primary flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <i class="bx bx-transfer-alt text-lg"></i>
+                      <span>Cambiar dueño</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div>
@@ -594,6 +672,59 @@ interface OrderShareData {
         />
       }
 
+      @if (editDetailsTarget(); as target) {
+        <app-order-edit-details-modal
+          [target]="target"
+          (close)="editDetailsTarget.set(null)"
+          (saved)="onDetailsSaved()"
+        />
+      }
+
+      @if (confirmOrderAction(); as act) {
+        <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div class="fade-up w-full max-w-sm bg-surface rounded-2xl p-5 shadow-2xl border border-border-subtle space-y-4">
+            <h3 class="text-lg font-bold text-primary">
+              {{ act.mode === 'delete' ? '¿Eliminar esta orden?' : '¿Cancelar esta orden?' }}
+            </h3>
+            <p class="text-sm text-secondary">
+              {{ act.order?.vehiculo?.patente || 'SIN PATENTE' }} · {{ act.order?.vehiculo?.marca }} {{ act.order?.vehiculo?.modelo }}.
+              {{ act.mode === 'delete'
+                ? 'Se borrará del taller y de los números del mes.'
+                : 'Pasará a Canceladas conservando la firma y el historial.' }}
+            </p>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                (click)="confirmOrderAction.set(null)"
+                [disabled]="isRemovingOrder()"
+                class="h-12 rounded-xl border border-border-subtle text-sm font-semibold text-secondary hover:text-primary bg-canvas cursor-pointer"
+              >
+                Volver
+              </button>
+              <button
+                type="button"
+                (click)="executeOrderRemoval()"
+                [disabled]="isRemovingOrder()"
+                class="h-12 rounded-xl text-white text-sm font-bold disabled:opacity-50 cursor-pointer"
+                [class.bg-rose-600]="act.mode === 'delete'"
+                [class.hover:bg-rose-700]="act.mode === 'delete'"
+                [class.bg-amber-600]="act.mode === 'cancel'"
+                [class.hover:bg-amber-700]="act.mode === 'cancel'"
+              >
+                {{ isRemovingOrder() ? '...' : (act.mode === 'delete' ? 'Sí, eliminar' : 'Sí, cancelar') }}
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (toastMessage()) {
+        <div class="fixed bottom-24 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-carbon text-white text-xs sm:text-sm font-semibold shadow-2xl border border-zinc-700 flex items-center gap-2 whitespace-nowrap">
+          <i class="bx bx-check-circle text-emerald-400 text-lg"></i>
+          <span>{{ toastMessage() }}</span>
+        </div>
+      }
+
       @if (showTransferOwnerModal()) {
         <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
           <div class="fade-up w-full max-w-md bg-surface rounded-2xl p-5 shadow-2xl border border-border-subtle space-y-4">
@@ -738,11 +869,24 @@ export class AdminShellComponent implements OnInit {
 
   monthlyStats = signal<any>(null);
 
-  // Modales
+  // Modales y overlays
   showNewOrderModal = signal<boolean>(false);
   showPdfModal = signal<boolean>(false);
   showPhotosModal = signal<boolean>(false);
   showBudgetModal = signal<boolean>(false);
+  openMenuOrderId = signal<string | null>(null);
+  editDetailsTarget = signal<{
+    orderId?: string | null;
+    kilometrajeIngreso?: number | null;
+    nivelCombustible?: string | null;
+    observacionesRecepcion?: string | null;
+    vehiculo?: any;
+    cliente?: any;
+  } | null>(null);
+  confirmOrderAction = signal<{ order: any; mode: 'delete' | 'cancel' } | null>(null);
+  isRemovingOrder = signal<boolean>(false);
+  toastMessage = signal<string>('');
+  private toastTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Fichero
   ficheroSearchInput = '';
@@ -824,6 +968,126 @@ export class AdminShellComponent implements OnInit {
   openBudget(order: unknown) {
     this.selectedOrder.set(order);
     this.showBudgetModal.set(true);
+  }
+
+  toggleOrderMenu(orderId: string) {
+    this.openMenuOrderId.update((cur) => (cur === orderId ? null : orderId));
+  }
+
+  onDocumentClick(event: Event): void {
+    if (!this.openMenuOrderId()) return;
+    const target = event.target as HTMLElement | null;
+    if (!target?.closest('.order-menu-zone')) {
+      this.openMenuOrderId.set(null);
+    }
+  }
+
+  openEditDetailsFromOrder(order: any) {
+    this.openMenuOrderId.set(null);
+    this.editDetailsTarget.set({
+      orderId: order?.id,
+      kilometrajeIngreso: order?.kilometrajeIngreso,
+      nivelCombustible: order?.nivelCombustible,
+      observacionesRecepcion: order?.observacionesRecepcion,
+      vehiculo: order?.vehiculo,
+      cliente: order?.cliente,
+    });
+  }
+
+  openEditDetailsFromFicha(vDetail: any) {
+    const titular = vDetail?.titularActual || vDetail?.titulares?.[0]?.cliente || null;
+    this.editDetailsTarget.set({
+      orderId: null,
+      vehiculo: vDetail,
+      cliente: titular,
+    });
+  }
+
+  onDetailsSaved() {
+    this.loadOrders();
+    this.loadMonthlyStats();
+    this.onFicheroSearch();
+    const curFicha = this.selectedVehicleDetail();
+    if (curFicha?.patente) {
+      this.onSelectVehicleFicha(curFicha.patente);
+    }
+    this.showToast('Datos actualizados');
+  }
+
+  async copyOrderLink(order: any) {
+    this.openMenuOrderId.set(null);
+    const link = `${window.location.origin}/orden/${order?.hashToken ?? ''}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      this.showToast('¡Link copiado!');
+    } catch {
+      this.showToast('No se pudo copiar el link');
+    }
+  }
+
+  previousStatusOf(ord: any): { status: EstadoOrden; label: string } | null {
+    switch (ord?.estado) {
+      case 'EN_REPARACION':
+        return { status: 'APROBADO', label: 'Aprobado' };
+      case 'LISTO':
+        return { status: 'EN_REPARACION', label: 'En reparación' };
+      case 'ENTREGADO':
+        return { status: 'LISTO', label: 'Listo para retirar' };
+      default:
+        return null;
+    }
+  }
+
+  async revertOrderStatus(ord: any, prevStatus: EstadoOrden) {
+    this.openMenuOrderId.set(null);
+    await this.changeOrderStatus(ord, prevStatus);
+    this.showToast('Estado actualizado');
+  }
+
+  canDeleteOrder(ord: any): boolean {
+    return !ord?.firma && ['EN_TALLER', 'COTIZADO', 'CANCELADO'].includes(ord?.estado);
+  }
+
+  canCancelOrder(ord: any): boolean {
+    return ord?.estado !== 'CANCELADO' && ord?.estado !== 'ENTREGADO';
+  }
+
+  requestOrderRemoval(ord: any, mode: 'delete' | 'cancel') {
+    this.openMenuOrderId.set(null);
+    this.confirmOrderAction.set({ order: ord, mode });
+  }
+
+  async executeOrderRemoval() {
+    const act = this.confirmOrderAction();
+    if (!act?.order?.id) return;
+    this.isRemovingOrder.set(true);
+    try {
+      if (act.mode === 'delete') {
+        await firstValueFrom(this.ordersService.deleteOrder(act.order.id));
+        this.ordersList.update((list) => list.filter((o) => o.id !== act.order.id));
+        this.showToast('Orden eliminada');
+      } else {
+        const updated = await firstValueFrom(
+          this.ordersService.updateOrderStatus(act.order.id, 'CANCELADO')
+        );
+        this.ordersList.update((list) =>
+          list.map((o) => (o.id === updated?.id ? updated : o))
+        );
+        this.showToast('Orden cancelada');
+      }
+      this.loadMonthlyStats();
+      this.confirmOrderAction.set(null);
+    } catch {
+      this.showToast('No se pudo completar la acción');
+    } finally {
+      this.isRemovingOrder.set(false);
+    }
+  }
+
+  showToast(msg: string) {
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.toastMessage.set(msg);
+    this.toastTimer = setTimeout(() => this.toastMessage.set(''), 3000);
   }
 
   onPhotosUpdated() {
@@ -921,9 +1185,9 @@ export class AdminShellComponent implements OnInit {
       this.transferNewOwnerName = '';
       this.transferNewOwnerPhone = '';
       this.onSelectVehicleFicha(v.patente);
-      alert('Dueño actualizado con éxito');
+      this.showToast('Dueño actualizado');
     } catch {
-      alert('No se pudo cambiar el dueño. Probá de nuevo.');
+      this.showToast('No se pudo cambiar el dueño');
     }
   }
 

@@ -1,9 +1,9 @@
-import { Controller, Get, Post, Patch, Body, Param, Query, UseGuards, Request, Ip, Headers } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, Request, Ip, Headers } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { ConfirmQuoteDto } from './dto/confirm-quote.dto';
-import { UpdateOrderBudgetDto, UpdateOrderStatusDto } from './dto/update-order.dto';
+import { UpdateOrderBudgetDto, UpdateOrderDetailsDto, UpdateOrderStatusDto } from './dto/update-order.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Public } from '../auth/decorators/public.decorator';
 import { EstadoOrden } from '@prisma/client';
@@ -74,6 +74,22 @@ export class OrdersController {
   @ApiOperation({ summary: 'Actualizar estado operativo de la orden (en reparación, listo, entregado, cancelado)' })
   async updateOrderStatus(@Param('id') id: string, @Body() dto: UpdateOrderStatusDto) {
     return this.ordersService.updateOrderStatus(id, dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Patch(':id')
+  @ApiOperation({ summary: 'Editar datos de recepción (kilometraje, combustible, observaciones) de una orden' })
+  async updateOrderDetails(@Param('id') id: string, @Body() dto: UpdateOrderDetailsDto) {
+    return this.ordersService.updateOrderDetails(id, dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Delete(':id')
+  @ApiOperation({ summary: 'Eliminar una orden no firmada (duplicada o de prueba)' })
+  async deleteOrder(@Param('id') id: string) {
+    return this.ordersService.deleteOrder(id);
   }
 
   // -------------------------------------------------------------

@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { MediaService } from '../media/media.service';
 import { CreateOrderDto, CreateMotivoDto } from './dto/create-order.dto';
 import { ConfirmQuoteDto, ClientDecisionEnum } from './dto/confirm-quote.dto';
-import { UpdateOrderBudgetDto, UpdateOrderStatusDto } from './dto/update-order.dto';
+import { UpdateOrderBudgetDto, UpdateOrderDetailsDto, UpdateOrderStatusDto } from './dto/update-order.dto';
 import { calculateItemFinancials, calculateDualTotals } from './utils/quote-calculator';
 import { EstadoOrden, EstadoMotivo, Prisma } from '@prisma/client';
 
@@ -20,6 +20,12 @@ const LOCKED_BUDGET_STATES = new Set<EstadoOrden>([
   EstadoOrden.EN_REPARACION,
   EstadoOrden.LISTO,
   EstadoOrden.ENTREGADO,
+  EstadoOrden.CANCELADO,
+]);
+
+const DELETABLE_STATES = new Set<EstadoOrden>([
+  EstadoOrden.EN_TALLER,
+  EstadoOrden.COTIZADO,
   EstadoOrden.CANCELADO,
 ]);
 
@@ -405,12 +411,13 @@ export class OrdersService {
       },
     });
 
-    // Cálculos de métricas
-    const totalVehiculosIngresados = ordenesDelMes.length;
+    // Cálculos de métricas (excluye órdenes canceladas de los conteos y montos)
+    const ordenesValidas = ordenesDelMes.filter((o) => o.estado !== EstadoOrden.CANCELADO);
+    const totalVehiculosIngresados = ordenesValidas.length;
 
-    const WIP_ESTADOS = new Set<EstadoOrden>([EstadoOrden.EN_TALLER, EstadoOrden.COTIZADO, EstadoOrden.APROBADO, EstadoOrden.EN_REPARACION]);
-    const vehiculosEnTallerActivos = ordenesDelMes.filter((o) => WIP_ESTADOS.has(o.estado)).length;
-    const vehiculosEntregados = ordenesDelMes.filter((o) => o.estado === EstadoOrden.ENTREGADO).length;
+    const WIP_ESTADOS = new Set<EstadoOrden>([EstadoOrden.EN_TALLER, EstadoOrden.COTIZADO, EstadoOrden.APROBADO, EstadoOrden.EN_REPARACION, EstadoOrden.LISTO]);
+    const vehiculosEnTallerActivos = ordenesValidas.filter((o) => WIP_ESTADOS.has(o.estado)).length;
+    const vehiculosEntregados = ordenesValidas.filter((o) => o.estado === EstadoOrden.ENTREGADO).length;
 
     // Desglose por tipo de vehículo
     const desgloseVehiculos = {
@@ -435,9 +442,10 @@ export class OrdersService {
     let montoAprobadoMes = 0;
 
     for (const orden of ordenesDelMes) {
-      desgloseVehiculos[orden.vehiculo.tipo] = (desgloseVehiculos[orden.vehiculo.tipo] || 0) + 1;
       desgloseEstados[orden.estado] = (desgloseEstados[orden.estado] || 0) + 1;
+      if (orden.estado === EstadoOrden.CANCELADO) continue;
 
+      desgloseVehiculos[orden.vehiculo.tipo] = (desgloseVehiculos[orden.vehiculo.tipo] || 0) + 1;
       montoCotizadoMes += Number(orden.totalCotizado);
       montoAprobadoMes += Number(orden.totalAprobado);
     }
@@ -555,9 +563,79 @@ export class OrdersService {
       where: { id: orderId },
       data: {
         estado: dto.estado,
-        fechaEntregaReal: dto.estado === EstadoOrden.ENTREGADO ? new Date() : orden.fechaEntregaReal,
+        fechaEntregaReal:
+          dto.estado === EstadoOrden.ENTREGADO
+            ? new Date()
+            : orden.estado === EstadoOrden.ENTREGADO
+              ? null
+              : orden.fechaEntregaReal,
       },
       include: ORDER_CARD_INCLUDE,
     });
+  }
+
+  /**
+   * Edita datos de recepción (kilometraje, combustible, observaciones) de una orden.
+   */
+  async updateOrderDetails(orderId: string, dto: UpdateOrderDetailsDto) {
+    const orden = await this.prisma.ordenServicio.findUnique({
+      where: { id: orderId },
+      include: { vehiculo: true },
+    });
+
+    if (!orden) {
+      throw new NotFoundException('Orden no encontrada');
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      if (
+        dto.kilometrajeIngreso !== undefined &&
+        dto.kilometrajeIngreso > orden.vehiculo.kilometrajeActual
+      ) {
+        await tx.vehiculo.update({
+          where: { id: orden.vehiculoId },
+          data: { kilometrajeActual: dto.kilometrajeIngreso },
+        });
+      }
+
+      return tx.ordenServicio.update({
+        where: { id: orderId },
+        data: {
+          ...(dto.kilometrajeIngreso !== undefined && {
+            kilometrajeIngreso: dto.kilometrajeIngreso,
+          }),
+          ...(dto.nivelCombustible !== undefined && {
+            nivelCombustible: dto.nivelCombustible || '1/2',
+          }),
+          ...(dto.observacionesRecepcion !== undefined && {
+            observacionesRecepcion: dto.observacionesRecepcion.trim() || null,
+          }),
+        },
+        include: ORDER_CARD_INCLUDE,
+      });
+    });
+  }
+
+  /**
+   * Elimina una orden no firmada (duplicada o de prueba). Si ya fue firmada, exige cancelar.
+   */
+  async deleteOrder(orderId: string) {
+    const orden = await this.prisma.ordenServicio.findUnique({
+      where: { id: orderId },
+      include: { firma: true },
+    });
+
+    if (!orden) {
+      throw new NotFoundException('Orden no encontrada');
+    }
+
+    if (orden.firma || !DELETABLE_STATES.has(orden.estado)) {
+      throw new ConflictException(
+        'No se puede eliminar una orden firmada o en curso. Cancelala para conservar el respaldo.'
+      );
+    }
+
+    await this.prisma.ordenServicio.delete({ where: { id: orderId } });
+    return { deleted: true, id: orderId };
   }
 }

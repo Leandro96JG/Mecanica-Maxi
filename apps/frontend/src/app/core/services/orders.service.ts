@@ -53,4 +53,19 @@ export class OrdersService {
   updateOrderStatus(id: string, estado: EstadoOrden): Observable<any> {
     return this.http.patch<any>(`${this.apiUrl}/${id}/status`, { estado });
   }
+
+  updateOrderDetails(
+    id: string,
+    data: {
+      kilometrajeIngreso?: number;
+      nivelCombustible?: string;
+      observacionesRecepcion?: string;
+    }
+  ): Observable<any> {
+    return this.http.patch<any>(`${this.apiUrl}/${id}`, data);
+  }
+
+  deleteOrder(id: string): Observable<{ deleted: boolean; id: string }> {
+    return this.http.delete<{ deleted: boolean; id: string }>(`${this.apiUrl}/${id}`);
+  }
 }

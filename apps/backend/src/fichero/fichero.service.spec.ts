@@ -1,0 +1,90 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { FicheroService } from './fichero.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
+
+describe('FicheroService - CRUD clientes y vehículos', () => {
+  let service: FicheroService;
+  let prisma: any;
+
+  beforeEach(async () => {
+    prisma = {
+      cliente: {
+        findUnique: jest.fn(),
+        update: jest.fn(),
+      },
+      vehiculo: {
+        findUnique: jest.fn(),
+        findFirst: jest.fn(),
+        update: jest.fn(),
+      },
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        FicheroService,
+        { provide: PrismaService, useValue: prisma },
+      ],
+    }).compile();
+
+    service = module.get<FicheroService>(FicheroService);
+  });
+
+  it('debe actualizar nombre y WhatsApp de un cliente existente', async () => {
+    prisma.cliente.findUnique.mockResolvedValue({ id: 'cli-1', nombre: 'Juan', telefono: '3804000000' });
+    prisma.cliente.update.mockImplementation(({ data }: { data: any }) =>
+      Promise.resolve({ id: 'cli-1', ...data }),
+    );
+
+    const updated = await service.updateClient('cli-1', {
+      nombre: 'Juan Pérez',
+      telefono: '3804111222',
+    });
+
+    expect(updated.nombre).toBe('Juan Pérez');
+    expect(updated.telefono).toBe('3804111222');
+  });
+
+  it('debe rechazar teléfono inválido o cliente inexistente', async () => {
+    prisma.cliente.findUnique.mockResolvedValueOnce(null);
+    await expect(service.updateClient('no-existe', { telefono: '3804111222' })).rejects.toThrow(NotFoundException);
+
+    prisma.cliente.findUnique.mockResolvedValueOnce({ id: 'cli-1' });
+    await expect(service.updateClient('cli-1', { telefono: '123' })).rejects.toThrow(BadRequestException);
+  });
+
+  it('debe lanzar ConflictException si la nueva patente ya pertenece a otro vehículo', async () => {
+    prisma.vehiculo.findUnique.mockResolvedValue({
+      id: 'veh-1',
+      patente: 'AA 123 BB',
+      sinPatenteEnTramite: false,
+    });
+    prisma.vehiculo.findFirst.mockResolvedValue({ id: 'veh-2', patente: 'AE 987 ZT' });
+
+    await expect(
+      service.updateVehicle('veh-1', { patente: 'AE987ZT' }),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('debe formatear y guardar la patente actualizada cuando no hay colisión', async () => {
+    prisma.vehiculo.findUnique.mockResolvedValue({
+      id: 'veh-1',
+      patente: 'SIN-PAT-ABC',
+      sinPatenteEnTramite: true,
+    });
+    prisma.vehiculo.findFirst.mockResolvedValue(null);
+    prisma.vehiculo.update.mockImplementation(({ data }: { data: any }) =>
+      Promise.resolve({ id: 'veh-1', ...data }),
+    );
+
+    const updated = await service.updateVehicle('veh-1', {
+      patente: 'AF999ZZ',
+      sinPatenteEnTramite: false,
+      marca: 'Renault',
+    });
+
+    expect(updated.patente).toBe('AF 999 ZZ');
+    expect(updated.sinPatenteEnTramite).toBe(false);
+    expect(updated.marca).toBe('Renault');
+  });
+});
