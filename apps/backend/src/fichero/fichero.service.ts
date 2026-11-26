@@ -20,13 +20,15 @@ export class FicheroService {
 
     const limpio = termino.trim();
     const plateQuery = normalizePlateSearch(limpio);
+    const formattedPlate = formatStandardPlate(limpio);
 
-    // 1. Buscar vehículos que coincidan por patente, marca o modelo
+    // 1. Buscar vehículos que coincidan por patente (con o sin espacios), marca o modelo
     const vehiculos = await this.prisma.vehiculo.findMany({
       where: {
         OR: [
           { patente: { contains: limpio, mode: 'insensitive' } },
           { patente: { contains: plateQuery, mode: 'insensitive' } },
+          { patente: { contains: formattedPlate, mode: 'insensitive' } },
           { marca: { contains: limpio, mode: 'insensitive' } },
           { modelo: { contains: limpio, mode: 'insensitive' } },
         ],

@@ -68,13 +68,14 @@ export class OrdersService {
       const { totalCotizado, totalAprobado } = calculateDualTotals(motivosData);
 
       // 5. Crear la orden de servicio en la base de datos
+      const estadoInicial = motivosData.length > 0 ? EstadoOrden.COTIZADO : EstadoOrden.EN_TALLER;
       const orden = await tx.ordenServicio.create({
         data: {
           codigoOrden,
           vehiculoId: dto.vehiculoId,
           clienteId: dto.clienteId,
           usuarioId: usuarioId || null,
-          estado: EstadoOrden.COTIZADO,
+          estado: estadoInicial,
           kilometrajeIngreso: dto.kilometrajeIngreso,
           nivelCombustible: dto.nivelCombustible || '1/2',
           observacionesRecepcion: dto.observacionesRecepcion || null,
@@ -107,6 +108,9 @@ export class OrdersService {
           cliente: true,
           motivos: {
             include: { items: true },
+          },
+          evidencias: {
+            orderBy: { createdAt: 'asc' },
           },
         },
       });
@@ -254,6 +258,9 @@ export class OrdersService {
       include: {
         motivos: {
           include: { items: true },
+        },
+        evidencias: {
+          orderBy: { createdAt: 'asc' },
         },
         firma: true,
       },
@@ -462,6 +469,9 @@ export class OrdersService {
         cliente: true,
         motivos: {
           include: { items: true },
+        },
+        evidencias: {
+          orderBy: { createdAt: 'asc' },
         },
         firma: true,
       },

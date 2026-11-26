@@ -2,6 +2,13 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
+export type TipoEvidencia =
+  | 'INGRESO'
+  | 'DIAGNOSTICO'
+  | 'REPUESTO_DANIADO'
+  | 'REPUESTO_NUEVO'
+  | 'ENTREGA';
+
 @Injectable({
   providedIn: 'root',
 })
@@ -13,7 +20,7 @@ export class MediaService {
     ordenId: string,
     file: Blob,
     filename: string = 'evidencia.webp',
-    tipo: 'INGRESO' | 'PROCESO' | 'FINALIZADO' | 'REPUESTO_DEFECTUOSO' = 'INGRESO',
+    tipo: TipoEvidencia = 'INGRESO',
     descripcion?: string,
   ): Observable<any> {
     const formData = new FormData();
@@ -25,5 +32,9 @@ export class MediaService {
     }
 
     return this.http.post<any>(`${this.apiUrl}/upload/${ordenId}`, formData, { params });
+  }
+
+  deleteEvidence(evidenciaId: string): Observable<any> {
+    return this.http.delete<any>(`${this.apiUrl}/evidences/${evidenciaId}`);
   }
 }

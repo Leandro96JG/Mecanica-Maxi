@@ -42,10 +42,8 @@ export class MediaService {
   ): Promise<{ url: string; publicId: string; bytes: number }> {
     if (!this.isCloudinaryConfigured) {
       const mockId = `mock_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      // Para firmas táctiles en local dev, devolver el data URL real para que el trazo sea visible en pantalla y PDF
-      const mockUrl = folder.includes('firmas')
-        ? `data:image/${format};base64,${buffer.toString('base64')}`
-        : `https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=1280&q=80`;
+      // En desarrollo local sin Cloudinary, devolver el Data URL real (WebP/PNG) para ver las fotos y firmas reales
+      const mockUrl = `data:image/${format};base64,${buffer.toString('base64')}`;
 
       return {
         url: mockUrl,
@@ -93,6 +91,9 @@ export class MediaService {
 
     if (!orden) throw new NotFoundException('Orden no encontrada');
 
+    const validTipos = new Set<string>(Object.values(TipoEvidencia));
+    const safeTipo: TipoEvidencia = validTipos.has(tipo) ? tipo : TipoEvidencia.INGRESO;
+
     const folder = `mecanica-gordillo/ordenes/${orden.codigoOrden.replace('#', '')}/evidencias`;
     const result = await this.uploadBuffer(file.buffer, folder, 'webp');
 
@@ -101,8 +102,8 @@ export class MediaService {
         ordenId: orden.id,
         url: result.url,
         publicId: result.publicId,
-        tipo,
-        descripcion: descripcion || `Evidencia fotográfica (${tipo})`,
+        tipo: safeTipo,
+        descripcion: descripcion || `Evidencia fotográfica (${safeTipo})`,
         pesoBytes: result.bytes,
       },
     });
@@ -151,5 +152,24 @@ export class MediaService {
         motivosAprobadosSnapshot: [],
       },
     });
+  }
+
+  /**
+   * Elimina una fotografía de evidencia (BD y Cloudinary si aplica).
+   */
+  async deleteEvidence(id: string) {
+    const evidencia = await this.prisma.evidenciaFoto.findUnique({ where: { id } });
+    if (!evidencia) throw new NotFoundException('Fotografía no encontrada');
+
+    if (this.isCloudinaryConfigured && evidencia.publicId) {
+      try {
+        await cloudinary.uploader.destroy(evidencia.publicId);
+      } catch (err) {
+        this.logger.warn(`No se pudo eliminar ${evidencia.publicId} en Cloudinary: ${String(err)}`);
+      }
+    }
+
+    await this.prisma.evidenciaFoto.delete({ where: { id } });
+    return { deleted: true, id };
   }
 }

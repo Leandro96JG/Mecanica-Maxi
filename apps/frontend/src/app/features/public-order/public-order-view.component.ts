@@ -154,6 +154,27 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
           }
 
           <!-- 4. Desglose de Motivos de Ingreso -->
+          @if (localMotivos().length === 0 && !data.orden.estaAprobada) {
+            <div class="rounded-3xl bg-card p-6 border border-border-subtle text-center space-y-3 mb-6">
+              <div class="h-14 w-14 mx-auto rounded-2xl bg-volt/10 text-volt flex items-center justify-center text-3xl">
+                <i class="bx bx-wrench"></i>
+              </div>
+              <h3 class="font-display text-base font-bold uppercase tracking-wider text-primary">
+                Vehículo en revisión técnica
+              </h3>
+              <p class="text-sm text-secondary max-w-md mx-auto">
+                Tu auto ya quedó registrado en Mecánica Gordillo. Estamos terminando de revisarlo para enviarte el presupuesto detallado por WhatsApp.
+              </p>
+              <a
+                [href]="whatsappConsultUrl()"
+                target="_blank"
+                class="mt-2 inline-flex h-12 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold items-center justify-center gap-2 transition-colors"
+              >
+                <i class="bx bxl-whatsapp text-xl"></i>
+                <span>Consultar con Maxi</span>
+              </a>
+            </div>
+          } @else {
           <div class="rounded-3xl bg-card p-5 sm:p-6 border border-border-subtle shadow-sm mb-6">
             <div class="flex items-center justify-between pb-4 border-b border-border-subtle">
               <div>
@@ -453,6 +474,7 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
                 </p>
               }
             </div>
+          }
           }
 
           @if (showPdfModal() && pdfOrderPayload()) {

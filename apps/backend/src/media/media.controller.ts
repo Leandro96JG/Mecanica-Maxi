@@ -1,6 +1,7 @@
 import {
   Controller,
   Post,
+  Delete,
   Param,
   UseInterceptors,
   UploadedFile,
@@ -53,5 +54,13 @@ export class MediaController {
       throw new BadRequestException('El campo firmaBase64 es obligatorio');
     }
     return this.mediaService.uploadSignature(ordenId, firmaBase64);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Delete('evidences/:id')
+  @ApiOperation({ summary: 'Eliminar una fotografía de evidencia registrada' })
+  async deleteEvidence(@Param('id') id: string) {
+    return this.mediaService.deleteEvidence(id);
   }
 }

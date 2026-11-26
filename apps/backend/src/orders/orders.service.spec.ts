@@ -13,8 +13,19 @@ describe('OrdersService - confirmPublicOrder', () => {
 
   beforeEach(async () => {
     prisma = {
+      vehiculo: {
+        findUnique: jest.fn(),
+        update: jest.fn(),
+      },
+      cliente: {
+        findUnique: jest.fn(),
+      },
+      secuenciaDiariaOrden: {
+        upsert: jest.fn(),
+      },
       ordenServicio: {
         findUnique: jest.fn(),
+        create: jest.fn(),
         update: jest.fn(),
       },
       motivoIngreso: {
@@ -168,5 +179,54 @@ describe('OrdersService - confirmPublicOrder', () => {
     expect(result.esAprobacionTotal).toBe(true);
     expect(result.motivosAprobadosCount).toBe(2);
     expect(result.motivosTotalCount).toBe(2);
+  });
+
+  it('debe crear la orden en estado EN_TALLER cuando ingresa sin presupuesto (0 motivos)', async () => {
+    prisma.vehiculo.findUnique.mockResolvedValue({ id: 'veh-1', kilometrajeActual: 10000 });
+    prisma.cliente.findUnique.mockResolvedValue({ id: 'cli-1' });
+    prisma.secuenciaDiariaOrden.upsert.mockResolvedValue({ ultimoNumero: 3 });
+    prisma.ordenServicio.create.mockImplementation(({ data }: { data: any }) =>
+      Promise.resolve({ id: 'ord-new', ...data }),
+    );
+
+    const created = await service.createOrder({
+      vehiculoId: 'veh-1',
+      clienteId: 'cli-1',
+      kilometrajeIngreso: 12000,
+      motivos: [],
+    });
+
+    expect(created.estado).toBe(EstadoOrden.EN_TALLER);
+    expect(created.totalCotizado).toBe(0);
+    expect(prisma.vehiculo.update).toHaveBeenCalledWith({
+      where: { id: 'veh-1' },
+      data: { kilometrajeActual: 12000 },
+    });
+  });
+
+  it('debe crear la orden en estado COTIZADO cuando incluye motivos con ítems', async () => {
+    prisma.vehiculo.findUnique.mockResolvedValue({ id: 'veh-1', kilometrajeActual: 10000 });
+    prisma.cliente.findUnique.mockResolvedValue({ id: 'cli-1' });
+    prisma.secuenciaDiariaOrden.upsert.mockResolvedValue({ ultimoNumero: 4 });
+    prisma.ordenServicio.create.mockImplementation(({ data }: { data: any }) =>
+      Promise.resolve({ id: 'ord-cot', ...data }),
+    );
+
+    const created = await service.createOrder({
+      vehiculoId: 'veh-1',
+      clienteId: 'cli-1',
+      kilometrajeIngreso: 9000,
+      motivos: [
+        {
+          titulo: 'Frenos',
+          items: [
+            { tipo: 'REPUESTO', descripcion: 'Pastillas', precioUnitario: 40000, cantidad: 1 },
+          ],
+        },
+      ],
+    });
+
+    expect(created.estado).toBe(EstadoOrden.COTIZADO);
+    expect(created.totalCotizado).toBe(40000);
   });
 });

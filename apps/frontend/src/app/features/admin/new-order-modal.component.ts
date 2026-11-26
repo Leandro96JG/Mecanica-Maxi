@@ -1,4 +1,12 @@
-import { Component, ChangeDetectionStrategy, inject, signal, output, computed } from '@angular/core';
+import {
+  Component,
+  ChangeDetectionStrategy,
+  DestroyRef,
+  inject,
+  signal,
+  output,
+  computed,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
@@ -11,7 +19,7 @@ import { formatStandardPlate, normalizePlateSearch } from '../../core/utils/plat
 interface ItemForm {
   tipo: 'REPUESTO' | 'MANO_DE_OBRA';
   descripcion: string;
-  precioUnitario: number;
+  precioUnitario: number | null;
   cantidad: number;
 }
 
@@ -21,134 +29,170 @@ interface MotivoForm {
   items: ItemForm[];
 }
 
+interface PhotoEntry {
+  id: string;
+  blob: Blob;
+  previewUrl: string;
+  sizeKb: number;
+  descripcion: string;
+}
+
 @Component({
   selector: 'app-new-order-modal',
   standalone: true,
   imports: [CommonModule, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm overflow-y-auto">
-      <div class="relative w-full max-w-3xl my-6 bg-surface rounded-3xl shadow-2xl border border-border-subtle overflow-hidden flex flex-col max-h-[92vh]">
-        
-        <!-- Header Modal -->
-        <header class="px-6 py-4 bg-carbon text-white flex items-center justify-between border-b border-border-dark shrink-0">
-          <div class="flex items-center gap-3">
-            <div class="h-9 w-9 rounded-xl bg-volt text-white font-bold flex items-center justify-center text-lg shadow-volt-glow">
-              <i class="bx bx-plus"></i>
+    <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-sm">
+      <div class="relative w-full max-w-2xl bg-surface rounded-t-3xl sm:rounded-3xl shadow-2xl border border-border-subtle overflow-hidden flex flex-col max-h-[94dvh]">
+
+        <!-- Cabecera -->
+        <header class="px-4 sm:px-6 py-4 bg-carbon text-white flex items-center justify-between gap-2 border-b border-border-dark shrink-0">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="h-10 w-10 shrink-0 rounded-xl bg-volt text-white flex items-center justify-center text-xl shadow-volt-glow">
+              <i class="bx bx-car"></i>
             </div>
-            <div>
-              <h2 class="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-white">
-                NUEVO INGRESO A TALLER
+            <div class="min-w-0">
+              <h2 class="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-white truncate">
+                Nuevo ingreso
               </h2>
-              <span class="font-mono text-[11px] text-zinc-400">Recepción técnica & Presupuesto digital</span>
+              @if (!createdOrder()) {
+                <span class="text-xs text-zinc-400">Paso {{ currentStep() }} de 3</span>
+              }
             </div>
           </div>
           <button
             type="button"
             (click)="onClose()"
-            class="h-8 w-8 rounded-full bg-zinc-800 text-zinc-400 hover:text-white hover:bg-zinc-700 flex items-center justify-center transition-colors"
+            aria-label="Cerrar"
+            class="h-10 w-10 shrink-0 rounded-full bg-zinc-800 text-zinc-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
           >
-            <i class="bx bx-x text-xl"></i>
+            <i class="bx bx-x text-2xl"></i>
           </button>
         </header>
 
-        <!-- Contenido Scrollable -->
-        <div class="p-5 sm:p-6 overflow-y-auto space-y-6 flex-1 text-primary">
+        <!-- Barra de pasos -->
+        @if (!createdOrder()) {
+          <div class="px-4 sm:px-6 py-2.5 bg-card border-b border-border-subtle grid grid-cols-3 gap-2 shrink-0">
+            @for (step of steps; track step.num) {
+              <button
+                type="button"
+                (click)="goToStep(step.num)"
+                [disabled]="step.num > 1 && !isStep1Valid()"
+                class="flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl text-xs font-semibold transition-colors disabled:opacity-45 cursor-pointer"
+                [class.bg-volt]="currentStep() === step.num"
+                [class.text-white]="currentStep() === step.num"
+                [class.bg-elevated]="currentStep() !== step.num"
+                [class.text-secondary]="currentStep() !== step.num"
+              >
+                <span class="h-5 w-5 rounded-full text-[11px] font-bold flex items-center justify-center"
+                  [class.bg-white]="currentStep() === step.num"
+                  [class.text-volt]="currentStep() === step.num"
+                  [class.bg-card]="currentStep() !== step.num"
+                >
+                  {{ step.num }}
+                </span>
+                <span class="truncate">{{ step.label }}</span>
+              </button>
+            }
+          </div>
+        }
 
-          @if (createdOrder()) {
-            <!-- Pantalla de Éxito y Envío de WhatsApp -->
-            <div class="p-6 rounded-2xl bg-card border border-border-subtle text-center space-y-4">
-              <div class="h-16 w-16 mx-auto rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center text-3xl">
+        <!-- Cuerpo scrollable -->
+        <div class="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1 text-primary">
+
+          @if (createdOrder(); as created) {
+            <!-- ÉXITO -->
+            <div class="py-4 text-center space-y-4">
+              <div class="h-16 w-16 mx-auto rounded-full bg-emerald-500/15 text-emerald-500 flex items-center justify-center text-4xl">
                 <i class="bx bx-check-circle"></i>
               </div>
-              <h3 class="font-display text-lg font-bold uppercase tracking-wider text-primary">
-                ¡Orden Registrada con Éxito!
-              </h3>
-              <div class="inline-block px-4 py-2 rounded-xl bg-elevated border border-border-subtle text-primary font-mono text-sm font-bold tracking-wider">
-                Orden #{{ createdOrder()?.codigoOrden }}
+              <div>
+                <h3 class="text-xl font-bold text-primary">¡Ingreso registrado!</h3>
+                <p class="mt-1 font-mono text-sm font-bold text-volt">{{ formattedOrderCode(created.codigoOrden) }}</p>
               </div>
-              <p class="text-xs text-muted max-w-md mx-auto">
-                El vehículo fue registrado en el taller y se generó el enlace público interactivo para que el cliente revise y firme desde su celular.
+              <p class="text-sm text-secondary max-w-md mx-auto">
+                {{ created.vehiculo?.marca || marca }} {{ created.vehiculo?.modelo || modelo }}
+                @if (uploadedPhotoCount() > 0) {
+                  · <strong>{{ uploadedPhotoCount() }}</strong> {{ uploadedPhotoCount() === 1 ? 'foto guardada' : 'fotos guardadas' }}
+                }
               </p>
 
-              <!-- Acciones WhatsApp -->
-              <div class="pt-3 flex flex-col sm:flex-row items-center justify-center gap-3">
+              @if (photoWarning()) {
+                <p class="text-xs text-amber-500 font-semibold">{{ photoWarning() }}</p>
+              }
+
+              <div class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
                 <a
                   [href]="whatsappLink()"
                   target="_blank"
-                  class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-sans text-xs font-bold uppercase tracking-wider shadow-md transition-all active:scale-95"
+                  rel="noopener"
+                  class="h-12 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
                 >
-                  <i class="bx bxl-whatsapp text-lg"></i>
-                  <span>Enviar Presupuesto por WhatsApp</span>
+                  <i class="bx bxl-whatsapp text-2xl"></i>
+                  <span>{{ hasBudgetItems() ? 'Enviar presupuesto por WhatsApp' : 'Avisar ingreso por WhatsApp' }}</span>
                 </a>
                 <button
                   type="button"
                   (click)="onCompleteSuccess()"
-                  class="w-full sm:w-auto px-6 py-3 rounded-full bg-volt hover:bg-volt-hover text-white font-sans text-xs font-bold uppercase tracking-wider shadow-volt-glow transition-all"
+                  class="h-12 px-6 rounded-xl bg-volt hover:bg-volt-hover text-white text-sm font-bold shadow-volt-glow transition-all cursor-pointer"
                 >
-                  Finalizar y Ver en Panel
+                  Ver en el panel
                 </button>
               </div>
             </div>
-          } @else {
-
-            <!-- Formulario de Ingreso -->
-
-            <!-- 1. SECCIÓN VEHÍCULO -->
+          } @else if (currentStep() === 1) {
+            <!-- PASO 1: AUTO Y CLIENTE -->
             <section class="space-y-4">
-              <div class="flex items-center justify-between pb-2 border-b border-border-subtle">
-                <span class="font-display text-xs font-bold uppercase tracking-wider text-primary flex items-center gap-2">
-                  <span class="h-5 w-5 rounded-md bg-volt text-white text-xs font-bold flex items-center justify-center shadow-volt-glow">1</span>
-                  Datos del Rodado
-                </span>
-                <label class="flex items-center gap-2 text-xs font-sans text-muted cursor-pointer select-none">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-base font-bold text-primary">Datos del auto</h3>
+                <label class="flex items-center gap-2 text-xs font-semibold text-secondary cursor-pointer select-none">
                   <input
                     type="checkbox"
                     [checked]="sinPatente()"
                     (change)="toggleSinPatente($event)"
-                    class="rounded border-border-subtle text-volt focus:ring-volt"
+                    class="h-4 w-4 rounded border-border-subtle text-volt focus:ring-volt accent-volt"
                   />
-                  <span>Sin patente / En trámite</span>
+                  <span>Sin patente</span>
                 </label>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <!-- Patente -->
                 <div>
-                  <label class="block text-[11px] font-mono font-bold uppercase text-muted mb-1">Patente / Dominio</label>
+                  <label class="block text-xs font-semibold text-secondary mb-1">Patente *</label>
                   <input
                     type="text"
                     [disabled]="sinPatente()"
-                    [(ngModel)]="patenteInput"
+                    [ngModel]="patenteInput()"
+                    (ngModelChange)="onPatenteChange($event)"
                     (blur)="onPatenteBlur()"
                     placeholder="Ej: AA 123 BB"
-                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle font-mono text-xs font-bold text-primary uppercase focus:outline-none focus:border-volt disabled:opacity-50"
+                    class="w-full h-12 px-3 rounded-xl bg-canvas border border-border-subtle font-mono text-base font-bold text-primary uppercase focus:outline-none focus:border-volt disabled:opacity-50"
                   />
                   @if (patenteSearching()) {
-                    <span class="text-[10px] text-muted font-sans mt-0.5 block">Buscando historial...</span>
+                    <span class="text-[11px] text-muted mt-1 block">Buscando en fichero...</span>
+                  } @else if (existingVehicleId()) {
+                    <span class="text-[11px] text-emerald-500 font-semibold mt-1 block">✓ Auto encontrado en fichero</span>
                   }
                 </div>
 
-                <!-- Tipo de Vehículo -->
                 <div class="sm:col-span-2">
-                  <label class="block text-[11px] font-mono font-bold uppercase text-muted mb-1">Tipo de Vehículo</label>
+                  <label class="block text-xs font-semibold text-secondary mb-1">Tipo</label>
                   <div class="grid grid-cols-4 gap-2">
                     @for (tipo of tiposVehiculo; track tipo.value) {
                       <button
                         type="button"
                         (click)="selectedTipo.set(tipo.value)"
-                        class="h-11 rounded-xl border text-xs font-sans font-bold flex items-center justify-center gap-1.5 transition-all"
+                        class="h-12 rounded-xl border text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-1 transition-all cursor-pointer"
                         [class.bg-volt]="selectedTipo() === tipo.value"
                         [class.text-white]="selectedTipo() === tipo.value"
                         [class.border-volt]="selectedTipo() === tipo.value"
-                        [class.shadow-volt-glow]="selectedTipo() === tipo.value"
                         [class.bg-canvas]="selectedTipo() !== tipo.value"
                         [class.text-primary]="selectedTipo() !== tipo.value"
                         [class.border-border-subtle]="selectedTipo() !== tipo.value"
-                        [class.hover:bg-elevated]="selectedTipo() !== tipo.value"
                       >
-                        <i [class]="tipo.icon + ' text-base'"></i>
-                        <span class="text-[10px] hidden sm:inline">{{ tipo.label }}</span>
+                        <i [class]="tipo.icon + ' text-lg'"></i>
+                        <span class="text-[11px]">{{ tipo.label }}</span>
                       </button>
                     }
                   </div>
@@ -157,105 +201,106 @@ interface MotivoForm {
 
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label class="block text-[11px] font-mono font-bold uppercase text-muted mb-1">Marca</label>
+                  <label class="block text-xs font-semibold text-secondary mb-1">Marca *</label>
                   <input
                     type="text"
                     [(ngModel)]="marca"
-                    placeholder="Ej: Toyota / Honda"
-                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-sans text-primary focus:outline-none focus:border-volt"
+                    (ngModelChange)="step1Error.set('')"
+                    placeholder="Ej: Toyota"
+                    class="w-full h-12 px-3 rounded-xl bg-canvas border border-border-subtle text-sm text-primary focus:outline-none focus:border-volt"
                   />
                 </div>
                 <div>
-                  <label class="block text-[11px] font-mono font-bold uppercase text-muted mb-1">Modelo</label>
+                  <label class="block text-xs font-semibold text-secondary mb-1">Modelo *</label>
                   <input
                     type="text"
                     [(ngModel)]="modelo"
-                    placeholder="Ej: Corolla 2.0 / Tornado 250"
-                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-sans text-primary focus:outline-none focus:border-volt"
+                    (ngModelChange)="step1Error.set('')"
+                    placeholder="Ej: Corolla"
+                    class="w-full h-12 px-3 rounded-xl bg-canvas border border-border-subtle text-sm text-primary focus:outline-none focus:border-volt"
                   />
                 </div>
                 <div>
-                  <label class="block text-[11px] font-mono font-bold uppercase text-muted mb-1">Año</label>
+                  <label class="block text-xs font-semibold text-secondary mb-1">Año</label>
                   <input
                     type="number"
+                    inputmode="numeric"
                     [(ngModel)]="anio"
                     placeholder="2021"
-                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-sans text-primary focus:outline-none focus:border-volt"
+                    class="w-full h-12 px-3 rounded-xl bg-canvas border border-border-subtle text-sm font-mono text-primary focus:outline-none focus:border-volt"
                   />
                 </div>
               </div>
             </section>
 
-            <!-- 2. SECCIÓN CLIENTE -->
-            <section class="space-y-4">
-              <div class="flex items-center justify-between pb-2 border-b border-border-subtle">
-                <span class="font-display text-xs font-bold uppercase tracking-wider text-primary flex items-center gap-2">
-                  <span class="h-5 w-5 rounded-md bg-volt text-white text-xs font-bold flex items-center justify-center shadow-volt-glow">2</span>
-                  Titular / Cliente
-                </span>
+            <section class="space-y-3 pt-2 border-t border-border-subtle">
+              <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-primary">Dueño / Cliente</h3>
                 @if (existingClientId()) {
-                  <span class="text-[10px] text-emerald-500 font-bold uppercase tracking-wider">Cliente Registrado</span>
+                  <span class="text-xs text-emerald-500 font-semibold">✓ Cliente registrado</span>
                 }
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div class="sm:col-span-2">
-                  <label class="block text-[11px] font-mono font-bold uppercase text-muted mb-1">Nombre Completo</label>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-secondary mb-1">Nombre *</label>
                   <input
                     type="text"
                     [(ngModel)]="clienteNombre"
-                    placeholder="Ej: Roberto Carlos Fernández"
-                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-sans text-primary focus:outline-none focus:border-volt"
+                    (ngModelChange)="onClientEdited()"
+                    placeholder="Ej: Roberto Fernández"
+                    class="w-full h-12 px-3 rounded-xl bg-canvas border border-border-subtle text-sm text-primary focus:outline-none focus:border-volt"
                   />
                 </div>
                 <div>
-                  <label class="block text-[11px] font-mono font-bold uppercase text-muted mb-1">WhatsApp / Teléfono</label>
+                  <label class="block text-xs font-semibold text-secondary mb-1">WhatsApp / Teléfono *</label>
                   <input
-                    type="text"
+                    type="tel"
+                    inputmode="tel"
                     [(ngModel)]="clienteTelefono"
+                    (ngModelChange)="onClientEdited()"
                     placeholder="Ej: 3804556677"
-                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-mono font-bold text-primary focus:outline-none focus:border-volt"
+                    class="w-full h-12 px-3 rounded-xl bg-canvas border border-border-subtle text-sm font-mono text-primary focus:outline-none focus:border-volt"
                   />
                 </div>
               </div>
-            </section>
 
-            <!-- 3. RECEPCIÓN TÉCNICA & FOTO DE EVIDENCIA -->
+              @if (step1Error()) {
+                <p class="text-xs text-rose-500 font-semibold flex items-center gap-1.5">
+                  <i class="bx bx-error-circle text-base"></i>{{ step1Error() }}
+                </p>
+              }
+            </section>
+          } @else if (currentStep() === 2) {
+            <!-- PASO 2: RECEPCIÓN Y FOTOS -->
             <section class="space-y-4">
-              <div class="flex items-center justify-between pb-2 border-b border-border-subtle">
-                <span class="font-display text-xs font-bold uppercase tracking-wider text-primary flex items-center gap-2">
-                  <span class="h-5 w-5 rounded-md bg-volt text-white text-xs font-bold flex items-center justify-center shadow-volt-glow">3</span>
-                  Datos de Ingreso y Fotos
-                </span>
-              </div>
+              <h3 class="text-base font-bold text-primary">Estado al ingresar</h3>
 
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label class="block text-[11px] font-mono font-bold uppercase text-muted mb-1">Kilometraje Actual</label>
+                  <label class="block text-xs font-semibold text-secondary mb-1">Kilometraje</label>
                   <input
                     type="number"
+                    inputmode="numeric"
                     [(ngModel)]="kilometraje"
                     placeholder="Ej: 48500"
-                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-mono font-bold text-primary focus:outline-none focus:border-volt"
+                    class="w-full h-12 px-3 rounded-xl bg-canvas border border-border-subtle text-sm font-mono text-primary focus:outline-none focus:border-volt"
                   />
                 </div>
-
                 <div class="sm:col-span-2">
-                  <label class="block text-[11px] font-mono font-bold uppercase text-muted mb-1">Nivel de Combustible</label>
+                  <label class="block text-xs font-semibold text-secondary mb-1">Combustible</label>
                   <div class="grid grid-cols-5 gap-1.5">
                     @for (lvl of nivelesCombustible; track lvl) {
                       <button
                         type="button"
                         (click)="selectedNivel.set(lvl)"
-                        class="h-11 rounded-xl border text-[10px] font-mono font-bold uppercase transition-all"
+                        class="h-12 rounded-xl border text-xs font-mono font-bold transition-all cursor-pointer"
                         [class.bg-volt]="selectedNivel() === lvl"
                         [class.text-white]="selectedNivel() === lvl"
                         [class.border-volt]="selectedNivel() === lvl"
-                        [class.shadow-volt-glow]="selectedNivel() === lvl"
                         [class.bg-canvas]="selectedNivel() !== lvl"
                         [class.text-primary]="selectedNivel() !== lvl"
                         [class.border-border-subtle]="selectedNivel() !== lvl"
-                        [class.hover:bg-elevated]="selectedNivel() !== lvl"
                       >
                         {{ lvl }}
                       </button>
@@ -264,135 +309,209 @@ interface MotivoForm {
                 </div>
               </div>
 
-              <!-- Foto de Evidencia de Ingreso (Cámara Android) -->
-              <div class="p-3.5 rounded-2xl bg-elevated border border-dashed border-border-subtle flex flex-col sm:flex-row items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                  <div class="h-10 w-10 rounded-xl bg-card text-volt flex items-center justify-center text-xl shadow-sm border border-border-subtle">
-                    <i class="bx bx-camera"></i>
-                  </div>
-                  <div>
-                    <p class="font-sans text-xs font-bold text-primary">Foto de Evidencia de Ingreso</p>
-                    <p class="text-[10px] text-muted">Compresión automática WebP en el navegador (&lt; 200KB)</p>
-                  </div>
-                </div>
-
-                <div class="flex items-center gap-2 w-full sm:w-auto">
-                  @if (evidenceBlob()) {
-                    <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-500 text-[11px] font-mono font-bold border border-emerald-500/20">
-                      <i class="bx bx-check"></i>
-                      <span>{{ (evidenceBlob()!.size / 1024).toFixed(0) }} KB WebP</span>
-                    </div>
-                  }
-                  <label class="w-full sm:w-auto cursor-pointer inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-volt hover:bg-volt-hover text-white font-sans text-xs font-bold uppercase tracking-wider shadow-volt-glow active:scale-95 transition-all">
-                    <i class="bx bx-upload"></i>
-                    <span>{{ evidenceBlob() ? 'Cambiar Foto' : 'Tomar Foto' }}</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      capture="environment"
-                      (change)="onFileSelected($event)"
-                      class="hidden"
-                    />
-                  </label>
-                </div>
-              </div>
-
               <div>
-                <label class="block text-[11px] font-mono font-bold uppercase text-muted mb-1">Observaciones / Ruidos Reportados</label>
+                <label class="block text-xs font-semibold text-secondary mb-1">Qué contó el cliente / observaciones</label>
                 <textarea
                   [(ngModel)]="observaciones"
                   rows="2"
-                  placeholder="Ej: Cliente refiere ruido metálico en tren delantero al pasar baches."
-                  class="w-full p-3 rounded-xl bg-canvas border border-border-subtle text-xs font-sans text-primary focus:outline-none focus:border-volt"
+                  placeholder="Ej: Ruido al frenar, luz de check encendida..."
+                  class="w-full p-3 rounded-xl bg-canvas border border-border-subtle text-sm text-primary focus:outline-none focus:border-volt"
                 ></textarea>
               </div>
             </section>
 
-            <!-- 4. MOTIVOS DE INGRESO & PRESUPUESTO PRELIMINAR -->
-            <section class="space-y-4">
-              <div class="flex items-center justify-between pb-2 border-b border-border-subtle">
-                <span class="font-display text-xs font-bold uppercase tracking-wider text-primary flex items-center gap-2">
-                  <span class="h-5 w-5 rounded-md bg-volt text-white text-xs font-bold flex items-center justify-center shadow-volt-glow">4</span>
-                  Trabajos a Realizar & Presupuesto
-                </span>
-                <button
-                  type="button"
-                  (click)="addMotivo()"
-                  class="inline-flex items-center gap-1.5 text-xs font-tech font-bold uppercase tracking-wider text-volt hover:text-volt-hover transition-colors"
+            <!-- FOTOS MÚLTIPLES -->
+            <section class="space-y-3 pt-3 border-t border-border-subtle">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-base font-bold text-primary">Fotos del auto ({{ photos().length }}/6)</h3>
+                  <p class="text-xs text-muted">Guardá fotos de cómo entra el auto (se achican solas).</p>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <label
+                  class="h-12 rounded-xl bg-volt hover:bg-volt-hover text-white text-sm font-bold flex items-center justify-center gap-2 shadow-volt-glow active:scale-[0.98] transition-all cursor-pointer"
+                  [class.opacity-50]="photos().length >= 6"
+                  [class.pointer-events-none]="photos().length >= 6"
                 >
-                  <i class="bx bx-plus-circle text-base"></i>
-                  <span>Agregar Motivo</span>
-                </button>
+                  <i class="bx bx-camera text-xl"></i>
+                  <span>Sacar foto</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    (change)="onFilesSelected($event)"
+                    class="hidden"
+                  />
+                </label>
+
+                <label
+                  class="h-12 rounded-xl bg-card hover:bg-elevated border border-border-subtle text-primary text-sm font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
+                  [class.opacity-50]="photos().length >= 6"
+                  [class.pointer-events-none]="photos().length >= 6"
+                >
+                  <i class="bx bx-images text-xl text-volt"></i>
+                  <span>Subir de galería</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    (change)="onFilesSelected($event)"
+                    class="hidden"
+                  />
+                </label>
+              </div>
+
+              @if (photos().length > 0) {
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
+                  @for (p of photos(); track p.id) {
+                    <div class="rounded-2xl overflow-hidden bg-card border border-border-subtle flex flex-col">
+                      <div class="relative">
+                        <img [src]="p.previewUrl" alt="Foto de ingreso" class="w-full h-28 object-cover bg-elevated" />
+                        <span class="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/75 text-white font-mono text-[10px]">
+                          {{ p.sizeKb }} KB
+                        </span>
+                        <button
+                          type="button"
+                          (click)="removePhoto(p.id)"
+                          aria-label="Quitar foto"
+                          class="absolute top-1.5 right-1.5 h-7 w-7 rounded-full bg-black/75 text-white hover:bg-rose-600 flex items-center justify-center cursor-pointer"
+                        >
+                          <i class="bx bx-x text-lg"></i>
+                        </button>
+                      </div>
+                      <div class="p-2 space-y-1.5">
+                        <input
+                          type="text"
+                          [(ngModel)]="p.descripcion"
+                          placeholder="Detalle (ej: Frente)"
+                          class="w-full h-8 px-2 rounded-lg bg-canvas border border-border-subtle text-xs text-primary focus:outline-none focus:border-volt"
+                        />
+                        <div class="flex flex-wrap gap-1">
+                          @for (tag of photoTags; track tag) {
+                            <button
+                              type="button"
+                              (click)="p.descripcion = tag"
+                              class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-elevated hover:bg-volt hover:text-white text-muted transition-colors cursor-pointer"
+                            >
+                              {{ tag }}
+                            </button>
+                          }
+                        </div>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </section>
+          } @else {
+            <!-- PASO 3: PRESUPUESTO -->
+            <section class="space-y-4">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="text-base font-bold text-primary">Trabajos y presupuesto</h3>
+                  <p class="text-xs text-muted">
+                    Si todavía estás revisando el auto, podés guardar el ingreso así y cotizar después.
+                  </p>
+                </div>
+              </div>
+
+              <!-- Atajos rápidos para empezar un trabajo -->
+              <div class="flex flex-wrap gap-1.5">
+                @for (preset of jobPresets; track preset) {
+                  <button
+                    type="button"
+                    (click)="addMotivo(preset)"
+                    class="h-9 px-3 rounded-full bg-card hover:bg-volt hover:text-white border border-border-subtle text-xs font-semibold text-secondary transition-colors cursor-pointer inline-flex items-center gap-1"
+                  >
+                    <i class="bx bx-plus text-sm"></i>
+                    <span>{{ preset }}</span>
+                  </button>
+                }
               </div>
 
               @for (motivo of motivos(); track $index; let mIdx = $index) {
-                <div class="p-4 rounded-2xl bg-elevated border border-border-subtle space-y-3">
-                  <div class="flex items-center justify-between">
+                <div class="p-3.5 sm:p-4 rounded-2xl bg-card border border-border-subtle space-y-3">
+                  <div class="flex items-center gap-2">
                     <input
                       type="text"
                       [(ngModel)]="motivo.titulo"
-                      placeholder="Título del motivo (ej: Service Completo)"
-                      class="w-full max-w-sm h-9 px-3 rounded-lg bg-canvas border border-border-subtle font-display text-xs font-bold uppercase tracking-wider text-primary focus:outline-none focus:border-volt"
+                      (ngModelChange)="onBudgetChange()"
+                      placeholder="Trabajo a realizar (ej: Frenos delanteros)"
+                      class="flex-1 min-w-0 h-10 px-3 rounded-xl bg-canvas border border-border-subtle text-sm font-bold text-primary focus:outline-none focus:border-volt"
                     />
-                    @if (motivos().length > 1) {
-                      <button
-                        type="button"
-                        (click)="removeMotivo(mIdx)"
-                        class="text-xs text-rose-500 hover:text-rose-700 font-bold ml-2"
-                      >
-                        <i class="bx bx-trash text-base"></i>
-                      </button>
-                    }
+                    <button
+                      type="button"
+                      (click)="removeMotivo(mIdx)"
+                      aria-label="Quitar trabajo"
+                      class="h-10 w-10 shrink-0 rounded-xl bg-elevated text-rose-500 hover:bg-rose-500/15 flex items-center justify-center cursor-pointer"
+                    >
+                      <i class="bx bx-trash text-lg"></i>
+                    </button>
                   </div>
 
-                  <!-- Lista de Ítems (Layout Responsive Anti-Colisión) -->
                   <div class="space-y-2.5">
                     @for (item of motivo.items; track $index; let iIdx = $index) {
-                      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center bg-card p-3 rounded-xl border border-border-subtle">
-                        <div class="sm:col-span-3">
-                          <select
-                            [(ngModel)]="item.tipo"
-                            class="w-full h-9 px-2 rounded-lg bg-canvas border border-border-subtle text-xs font-sans font-semibold text-primary focus:outline-none focus:border-volt"
-                          >
-                            <option value="REPUESTO">Repuesto</option>
-                            <option value="MANO_DE_OBRA">Mano de Obra</option>
-                          </select>
+                      <div class="p-3 rounded-xl bg-elevated border border-border-subtle space-y-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                          <div class="sm:col-span-4">
+                            <label class="block text-[11px] font-semibold text-muted mb-1">Tipo</label>
+                            <select
+                              [(ngModel)]="item.tipo"
+                              (ngModelChange)="onBudgetChange()"
+                              class="w-full h-10 px-2.5 rounded-lg bg-canvas border border-border-subtle text-xs font-semibold text-primary focus:outline-none focus:border-volt"
+                            >
+                              <option value="REPUESTO">Repuesto</option>
+                              <option value="MANO_DE_OBRA">Mano de obra</option>
+                            </select>
+                          </div>
+                          <div class="sm:col-span-8">
+                            <label class="block text-[11px] font-semibold text-muted mb-1">Descripción</label>
+                            <input
+                              type="text"
+                              [(ngModel)]="item.descripcion"
+                              (ngModelChange)="onBudgetChange()"
+                              placeholder="Ej: Pastillas delanteras / Colocación"
+                              class="w-full h-10 px-2.5 rounded-lg bg-canvas border border-border-subtle text-xs text-primary focus:outline-none focus:border-volt"
+                            />
+                          </div>
                         </div>
-                        <div class="sm:col-span-4">
-                          <input
-                            type="text"
-                            [(ngModel)]="item.descripcion"
-                            placeholder="Descripción del ítem"
-                            class="w-full h-9 px-2.5 rounded-lg bg-canvas border border-border-subtle text-xs font-sans text-primary focus:outline-none focus:border-volt"
-                          />
-                        </div>
-                        <div class="grid grid-cols-3 sm:contents gap-2 items-center">
-                          <div class="sm:col-span-2">
+
+                        <div class="grid grid-cols-12 gap-2 items-end">
+                          <div class="col-span-5">
+                            <label class="block text-[11px] font-semibold text-muted mb-1">Precio $</label>
                             <input
                               type="number"
+                              inputmode="decimal"
                               [(ngModel)]="item.precioUnitario"
-                              placeholder="Precio"
-                              class="w-full h-9 px-2 rounded-lg bg-canvas border border-border-subtle text-xs font-mono text-primary focus:outline-none focus:border-volt"
+                              (ngModelChange)="onBudgetChange()"
+                              placeholder="0"
+                              class="w-full h-10 px-2.5 rounded-lg bg-canvas border border-border-subtle text-xs font-mono text-primary focus:outline-none focus:border-volt"
                             />
                           </div>
-                          <div class="sm:col-span-1">
+                          <div class="col-span-3">
+                            <label class="block text-[11px] font-semibold text-muted mb-1">Cant.</label>
                             <input
                               type="number"
+                              inputmode="numeric"
                               [(ngModel)]="item.cantidad"
+                              (ngModelChange)="onBudgetChange()"
                               min="1"
-                              class="w-full h-9 px-1 rounded-lg bg-canvas border border-border-subtle text-xs font-mono text-center text-primary focus:outline-none focus:border-volt"
+                              class="w-full h-10 px-2 rounded-lg bg-canvas border border-border-subtle text-xs font-mono text-center text-primary focus:outline-none focus:border-volt"
                             />
                           </div>
-                          <div class="sm:col-span-1 text-right font-mono text-xs font-bold text-primary truncate">
-                            $ {{ (item.precioUnitario * item.cantidad) | number:'1.0-0' }}
+                          <div class="col-span-3 text-right pb-2 font-mono text-xs font-bold text-primary truncate">
+                            $ {{ ((item.precioUnitario || 0) * (item.cantidad || 1)) | number:'1.0-0' }}
                           </div>
-                          <div class="sm:col-span-1 text-center">
+                          <div class="col-span-1 flex justify-end">
                             <button
                               type="button"
                               (click)="removeItem(mIdx, iIdx)"
-                              class="h-8 w-8 rounded-lg bg-canvas text-muted hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center transition-colors"
+                              aria-label="Quitar ítem"
+                              class="h-10 w-8 rounded-lg bg-canvas text-muted hover:text-rose-500 flex items-center justify-center cursor-pointer"
                             >
-                              <i class="bx bx-trash text-base"></i>
+                              <i class="bx bx-x text-lg"></i>
                             </button>
                           </div>
                         </div>
@@ -402,174 +521,293 @@ interface MotivoForm {
                     <button
                       type="button"
                       (click)="addItem(mIdx)"
-                      class="text-xs font-tech font-bold uppercase tracking-wider text-volt hover:text-volt-hover inline-flex items-center gap-1 pt-1 transition-colors"
+                      class="h-9 px-3 rounded-lg text-xs font-bold text-volt hover:bg-volt/10 inline-flex items-center gap-1 transition-colors cursor-pointer"
                     >
-                      <i class="bx bx-plus text-xs"></i>
-                      <span>Agregar Repuesto o Trabajo</span>
+                      <i class="bx bx-plus text-base"></i>
+                      <span>Agregar repuesto o mano de obra</span>
                     </button>
                   </div>
                 </div>
+              } @empty {
+                <div class="rounded-2xl bg-card border border-dashed border-border-subtle p-6 text-center space-y-3">
+                  <p class="text-sm text-secondary">Todavía no agregaste trabajos.</p>
+                  <button
+                    type="button"
+                    (click)="addMotivo('')"
+                    class="h-11 px-5 rounded-xl bg-elevated hover:bg-volt hover:text-white border border-border-subtle text-sm font-bold text-primary inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <i class="bx bx-plus text-lg"></i>
+                    <span>Cargar un trabajo y precio</span>
+                  </button>
+                </div>
               }
 
-              <!-- Resumen Presupuesto Cotizado Preliminar -->
-              <div class="p-4 rounded-2xl bg-card border border-border-subtle flex items-center justify-between">
+              @if (motivos().length > 0) {
+                <button
+                  type="button"
+                  (click)="addMotivo('')"
+                  class="w-full h-11 rounded-xl border border-dashed border-volt/50 text-xs font-bold text-volt hover:bg-volt/10 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <i class="bx bx-plus-circle text-base"></i>
+                  <span>Agregar otro trabajo</span>
+                </button>
+              }
+
+              <!-- Resumen Total -->
+              <div class="p-4 rounded-2xl bg-card border border-border-subtle flex items-center justify-between gap-3">
                 <div>
-                  <span class="text-[10px] font-mono uppercase tracking-wider text-muted block">Total Cotizado Estimado</span>
-                  <span class="text-xs text-muted font-sans">Impuesto 0% por defecto (Presupuesto directo)</span>
+                  <span class="text-xs font-semibold text-secondary block">
+                    {{ hasBudgetItems() ? 'Total presupuesto' : 'Sin presupuesto todavía' }}
+                  </span>
+                  <span class="text-[11px] text-muted">
+                    {{ hasBudgetItems() ? 'Impuesto 0% incluido' : 'Se registra como En Taller' }}
+                  </span>
                 </div>
-                <div class="font-mono text-xl sm:text-2xl font-bold text-volt">
-                  $ {{ totalCotizadoEstimado() | number:'1.0-0' }} ARS
+                <div class="font-mono text-xl font-bold text-volt whitespace-nowrap">
+                  $ {{ totalCotizadoEstimado() | number:'1.0-0' }}
                 </div>
               </div>
+
+              @if (submitError()) {
+                <p class="text-xs text-rose-500 font-semibold flex items-center gap-1.5">
+                  <i class="bx bx-error-circle text-base"></i>{{ submitError() }}
+                </p>
+              }
             </section>
-
           }
-
         </div>
 
-        <!-- Footer Modal con Botones -->
+        <!-- Footer con navegación de pasos -->
         @if (!createdOrder()) {
-          <footer class="px-6 py-4 bg-surface border-t border-border-subtle flex items-center justify-between shrink-0">
-            <button
-              type="button"
-              (click)="onClose()"
-              class="px-5 py-2.5 rounded-full bg-canvas hover:bg-elevated border border-border-subtle text-xs font-sans font-bold uppercase tracking-wider text-primary transition-colors"
-            >
-              Cancelar
-            </button>
-
-            <button
-              type="button"
-              (click)="onSubmitOrder()"
-              [disabled]="isSubmitting() || !isFormValid()"
-              class="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-volt hover:bg-volt-hover text-white font-sans text-xs font-bold uppercase tracking-wider shadow-volt-glow transition-all active:scale-95 disabled:opacity-50 disabled:pointer-events-none"
-            >
-              @if (isSubmitting()) {
-                <i class="bx bx-loader-alt animate-spin text-white text-base"></i>
-                <span>Creando Orden...</span>
-              } @else {
-                <i class="bx bx-check text-white text-base"></i>
-                <span>Registrar Ingreso y Generar Link</span>
-              }
-            </button>
+          <footer class="px-4 sm:px-6 py-3.5 bg-surface border-t border-border-subtle flex items-center justify-between gap-3 shrink-0">
+            @if (currentStep() === 1) {
+              <button
+                type="button"
+                (click)="onClose()"
+                class="h-12 px-5 rounded-xl bg-canvas hover:bg-elevated border border-border-subtle text-sm font-semibold text-secondary hover:text-primary transition-colors cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                (click)="nextStep()"
+                class="h-12 px-6 rounded-xl bg-volt hover:bg-volt-hover text-white text-sm font-bold inline-flex items-center gap-1.5 shadow-volt-glow active:scale-[0.98] transition-all cursor-pointer"
+              >
+                <span>Siguiente</span>
+                <i class="bx bx-right-arrow-alt text-xl"></i>
+              </button>
+            } @else if (currentStep() === 2) {
+              <button
+                type="button"
+                (click)="currentStep.set(1)"
+                class="h-12 px-5 rounded-xl bg-canvas hover:bg-elevated border border-border-subtle text-sm font-semibold text-secondary hover:text-primary inline-flex items-center gap-1 transition-colors cursor-pointer"
+              >
+                <i class="bx bx-left-arrow-alt text-xl"></i>
+                <span>Atrás</span>
+              </button>
+              <button
+                type="button"
+                (click)="currentStep.set(3)"
+                class="h-12 px-6 rounded-xl bg-volt hover:bg-volt-hover text-white text-sm font-bold inline-flex items-center gap-1.5 shadow-volt-glow active:scale-[0.98] transition-all cursor-pointer"
+              >
+                <span>Siguiente</span>
+                <i class="bx bx-right-arrow-alt text-xl"></i>
+              </button>
+            } @else {
+              <button
+                type="button"
+                (click)="currentStep.set(2)"
+                [disabled]="isSubmitting()"
+                class="h-12 px-5 rounded-xl bg-canvas hover:bg-elevated border border-border-subtle text-sm font-semibold text-secondary hover:text-primary inline-flex items-center gap-1 transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                <i class="bx bx-left-arrow-alt text-xl"></i>
+                <span>Atrás</span>
+              </button>
+              <button
+                type="button"
+                (click)="onSubmitOrder()"
+                [disabled]="isSubmitting() || !isStep1Valid()"
+                class="h-12 px-5 sm:px-6 rounded-xl bg-volt hover:bg-volt-hover text-white text-sm font-bold inline-flex items-center gap-2 shadow-volt-glow transition-all active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+              >
+                @if (isSubmitting()) {
+                  <i class="bx bx-loader-alt bx-spin text-xl"></i>
+                  <span>{{ submitStatus() || 'Guardando...' }}</span>
+                } @else {
+                  <i class="bx bx-check text-xl"></i>
+                  <span>{{ hasBudgetItems() ? 'Guardar y generar link' : 'Guardar ingreso' }}</span>
+                }
+              </button>
+            }
           </footer>
         }
-
       </div>
     </div>
   `,
 })
 export class NewOrderModalComponent {
-  private ficheroService = inject(FicheroService);
-  private ordersService = inject(OrdersService);
-  private mediaService = inject(MediaService);
-  private compressor = inject(ImageCompressorService);
+  private readonly ficheroService = inject(FicheroService);
+  private readonly ordersService = inject(OrdersService);
+  private readonly mediaService = inject(MediaService);
+  private readonly compressor = inject(ImageCompressorService);
+  private readonly destroyRef = inject(DestroyRef);
 
   close = output<void>();
   orderCreated = output<any>();
 
-  // Estados del Formulario
-  sinPatente = signal<boolean>(false);
-  patenteInput = '';
-  patenteSearching = signal<boolean>(false);
+  readonly steps = [
+    { num: 1 as const, label: 'Auto y Cliente' },
+    { num: 2 as const, label: 'Ingreso y Fotos' },
+    { num: 3 as const, label: 'Presupuesto' },
+  ];
 
-  tiposVehiculo = [
+  readonly currentStep = signal<1 | 2 | 3>(1);
+
+  // Paso 1
+  readonly sinPatente = signal<boolean>(false);
+  readonly patenteInput = signal<string>('');
+  readonly patenteSearching = signal<boolean>(false);
+
+  readonly tiposVehiculo = [
     { label: 'Auto', value: 'AUTO', icon: 'bx bx-car' },
     { label: 'Moto', value: 'MOTO', icon: 'bx bx-cycling' },
-    { label: 'Camioneta', value: 'CAMIONETA', icon: 'bx bxs-car' },
+    { label: 'Camioneta', value: 'CAMIONETA', icon: 'bx bxs-truck' },
     { label: 'Utilitario', value: 'UTILITARIO', icon: 'bx bx-wrench' },
   ];
-  selectedTipo = signal<string>('AUTO');
+  readonly selectedTipo = signal<string>('AUTO');
 
   marca = '';
   modelo = '';
   anio: number | null = new Date().getFullYear();
-
   existingVehicleId = signal<string | null>(null);
   existingClientId = signal<string | null>(null);
+  private lastSearchedPlate = '';
 
   clienteNombre = '';
   clienteTelefono = '';
+  readonly step1Error = signal<string>('');
 
+  // Paso 2
   kilometraje: number | null = null;
-  nivelesCombustible = ['LLENO', '3/4', '1/2', '1/4', 'RESERVA'];
-  selectedNivel = signal<string>('1/2');
+  readonly nivelesCombustible = ['LLENO', '3/4', '1/2', '1/4', 'RESERVA'];
+  readonly selectedNivel = signal<string>('1/2');
   observaciones = '';
 
-  evidenceBlob = signal<Blob | null>(null);
+  readonly photoTags = ['Frente', 'Atrás', 'Lateral', 'Tablero', 'Detalle'];
+  readonly photos = signal<PhotoEntry[]>([]);
 
-  motivos = signal<MotivoForm[]>([
-    {
-      titulo: 'Service y Mantenimiento General',
-      diagnostico: 'Revisión técnica de ingreso y chequeo general de fluidos.',
-      items: [
-        {
-          tipo: 'REPUESTO',
-          descripcion: 'Aceite Motor Sintético + Filtros',
-          precioUnitario: 80000,
-          cantidad: 1,
-        },
-        {
-          tipo: 'MANO_DE_OBRA',
-          descripcion: 'Mano de obra y control de puntos clave',
-          precioUnitario: 35000,
-          cantidad: 1,
-        },
-      ],
-    },
-  ]);
+  // Paso 3
+  readonly jobPresets = [
+    'Service y aceite',
+    'Frenos',
+    'Tren delantero',
+    'Diagnóstico',
+    'Mecánica general',
+    'Embrague',
+  ];
 
-  totalCotizadoEstimado = computed(() => {
+  readonly motivos = signal<MotivoForm[]>([]);
+
+  readonly totalCotizadoEstimado = computed(() => {
     return this.motivos().reduce((accM, m) => {
-      const sub = m.items.reduce((accI, i) => accI + (i.precioUnitario || 0) * (i.cantidad || 1), 0);
+      const sub = m.items.reduce(
+        (accI, i) => accI + (Number(i.precioUnitario) || 0) * (Number(i.cantidad) || 1),
+        0
+      );
       return accM + sub;
     }, 0);
   });
 
-  isSubmitting = signal<boolean>(false);
-  createdOrder = signal<any | null>(null);
+  readonly hasBudgetItems = computed(() =>
+    this.motivos().some(
+      (m) =>
+        m.titulo.trim().length > 0 &&
+        m.items.some((it) => it.descripcion.trim().length > 0 && Number(it.precioUnitario) >= 0)
+    )
+  );
 
-  whatsappLink = computed(() => {
+  // Envío
+  readonly isSubmitting = signal<boolean>(false);
+  readonly submitStatus = signal<string>('');
+  readonly submitError = signal<string>('');
+  readonly photoWarning = signal<string>('');
+  readonly uploadedPhotoCount = signal<number>(0);
+  readonly createdOrder = signal<any | null>(null);
+
+  readonly whatsappLink = computed(() => {
     const o = this.createdOrder();
     if (!o) return '#';
-    const tel = (this.clienteTelefono || '').replace(/[^0-9]/g, '');
-    const cleanTel = tel.startsWith('54') ? tel : `549${tel}`;
+    const digits = (this.clienteTelefono || '').replace(/\D/g, '').replace(/^0+/, '');
+    const cleanTel = digits ? (digits.startsWith('54') ? digits : `549${digits}`) : '';
     const url = `${window.location.origin}/orden/${o.hashToken}`;
-    const text = encodeURIComponent(
-      `Hola ${this.clienteNombre || 'estimado cliente'}, Maxi de Mecánica Gordillo te envía el presupuesto interactivo de tu ${this.marca} ${this.modelo} (Orden #${o.codigoOrden}):\n${url}\n\nPuedes revisar los trabajos y confirmarlo desde tu celular.`
-    );
-    return `https://wa.me/${cleanTel}?text=${text}`;
+    const auto = `${this.marca} ${this.modelo}`.trim();
+    const mensaje = this.hasBudgetItems()
+      ? `Hola ${this.clienteNombre || ''}! Te mando el presupuesto de tu ${auto} (${this.formattedOrderCode(o.codigoOrden)}). Podés revisarlo y aprobarlo acá: ${url}`
+      : `Hola ${this.clienteNombre || ''}! Registramos el ingreso de tu ${auto} en Mecánica Gordillo (${this.formattedOrderCode(o.codigoOrden)}). Podés seguir el estado acá: ${url}`;
+    return `https://wa.me/${cleanTel}?text=${encodeURIComponent(mensaje)}`;
   });
 
-  toggleSinPatente(event: Event) {
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      for (const p of this.photos()) {
+        URL.revokeObjectURL(p.previewUrl);
+      }
+    });
+  }
+
+  formattedOrderCode(code: string | undefined): string {
+    const raw = String(code || '').trim();
+    if (!raw) return '#-';
+    return raw.startsWith('#') ? raw : `#${raw}`;
+  }
+
+  toggleSinPatente(event: Event): void {
     const checked = (event.target as HTMLInputElement).checked;
     this.sinPatente.set(checked);
+    this.step1Error.set('');
     if (checked) {
-      this.patenteInput = '';
+      this.patenteInput.set('');
+      this.existingVehicleId.set(null);
+      this.lastSearchedPlate = '';
     }
   }
 
-  onPatenteBlur() {
-    if (this.sinPatente() || !this.patenteInput) return;
-    const clean = normalizePlateSearch(this.patenteInput);
-    this.patenteInput = formatStandardPlate(clean);
+  onPatenteChange(value: string): void {
+    this.patenteInput.set(value);
+    this.step1Error.set('');
+    const normalized = normalizePlateSearch(value);
+    if (normalized !== this.lastSearchedPlate) {
+      this.existingVehicleId.set(null);
+    }
+  }
 
+  onClientEdited(): void {
+    this.step1Error.set('');
+    this.existingClientId.set(null);
+  }
+
+  onPatenteBlur(): void {
+    if (this.sinPatente() || !this.patenteInput().trim()) return;
+    const clean = normalizePlateSearch(this.patenteInput());
+    this.patenteInput.set(formatStandardPlate(clean));
+    if (clean.length < 5 || clean === this.lastSearchedPlate) return;
+
+    this.lastSearchedPlate = clean;
     this.patenteSearching.set(true);
     this.ficheroService.getVehicleByPlate(clean).subscribe({
       next: (res) => {
         this.patenteSearching.set(false);
-        if (res?.vehiculo) {
-          const v = res.vehiculo;
+        const v = res?.vehiculo ?? (res?.id ? res : null);
+        if (v) {
           this.existingVehicleId.set(v.id);
-          this.marca = v.marca;
-          this.modelo = v.modelo;
-          this.anio = v.anio;
-          this.selectedTipo.set(v.tipoVehiculo);
-          if (v.titulares?.[0]?.cliente) {
-            const c = v.titulares[0].cliente;
-            this.existingClientId.set(c.id);
-            this.clienteNombre = c.nombre;
-            this.clienteTelefono = c.telefono;
+          this.marca = v.marca || this.marca;
+          this.modelo = v.modelo || this.modelo;
+          this.anio = v.anio || this.anio;
+          if (v.tipo || v.tipoVehiculo) this.selectedTipo.set(v.tipo || v.tipoVehiculo);
+          const titular = v.titularActual || v.titulares?.[0]?.cliente;
+          if (titular) {
+            this.existingClientId.set(titular.id);
+            this.clienteNombre = titular.nombre || this.clienteNombre;
+            this.clienteTelefono = titular.telefono || this.clienteTelefono;
           }
         }
       },
@@ -579,30 +817,74 @@ export class NewOrderModalComponent {
     });
   }
 
-  async onFileSelected(event: Event) {
-    const input = event.target as HTMLInputElement;
-    if (!input.files || input.files.length === 0) return;
-    const file = input.files[0];
-    try {
-      const compressed = await this.compressor.compressImage(file);
-      this.evidenceBlob.set(compressed.blob);
-    } catch {
-      // Fallback a archivo original si no se puede comprimir
-      this.evidenceBlob.set(file);
+  isStep1Valid(): boolean {
+    const hasPlate = this.sinPatente() || this.patenteInput().trim().length >= 3;
+    const hasVehicle = this.marca.trim().length > 0 && this.modelo.trim().length > 0;
+    const hasClient = this.clienteNombre.trim().length > 0 && this.clienteTelefono.trim().length >= 6;
+    return hasPlate && hasVehicle && hasClient;
+  }
+
+  goToStep(step: 1 | 2 | 3): void {
+    if (step > 1 && !this.isStep1Valid()) {
+      this.step1Error.set('Completá patente, marca, modelo, nombre y WhatsApp para continuar.');
+      return;
+    }
+    this.currentStep.set(step);
+  }
+
+  nextStep(): void {
+    if (!this.isStep1Valid()) {
+      this.step1Error.set('Completá patente (o marcá "Sin patente"), marca, modelo, nombre y WhatsApp.');
+      return;
+    }
+    this.step1Error.set('');
+    this.currentStep.set(2);
+  }
+
+  async onFilesSelected(event: Event): Promise<void> {
+    const inputEl = event.target as HTMLInputElement;
+    const files = Array.from(inputEl.files || []);
+    inputEl.value = '';
+    if (files.length === 0) return;
+
+    const remaining = Math.max(0, 6 - this.photos().length);
+    for (const file of files.slice(0, remaining)) {
+      let blob: Blob = file;
+      try {
+        const compressed = await this.compressor.compressImage(file);
+        blob = compressed.blob;
+      } catch {
+        blob = file;
+      }
+
+      const entry: PhotoEntry = {
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        blob,
+        previewUrl: URL.createObjectURL(blob),
+        sizeKb: Math.max(1, Math.round(blob.size / 1024)),
+        descripcion: 'Ingreso al taller',
+      };
+      this.photos.update((list) => [...list, entry]);
     }
   }
 
-  addMotivo() {
+  removePhoto(id: string): void {
+    const target = this.photos().find((p) => p.id === id);
+    if (target) URL.revokeObjectURL(target.previewUrl);
+    this.photos.update((list) => list.filter((p) => p.id !== id));
+  }
+
+  addMotivo(presetTitulo: string): void {
     this.motivos.update((list) => [
       ...list,
       {
-        titulo: 'Nuevo Trabajo / Motivo',
+        titulo: presetTitulo || '',
         diagnostico: '',
         items: [
           {
             tipo: 'MANO_DE_OBRA',
-            descripcion: 'Revisión y mano de obra',
-            precioUnitario: 25000,
+            descripcion: presetTitulo ? `Trabajo de ${presetTitulo.toLowerCase()}` : '',
+            precioUnitario: null,
             cantidad: 1,
           },
         ],
@@ -610,118 +892,164 @@ export class NewOrderModalComponent {
     ]);
   }
 
-  removeMotivo(index: number) {
+  removeMotivo(index: number): void {
     this.motivos.update((list) => list.filter((_, i) => i !== index));
   }
 
-  addItem(motivoIndex: number) {
-    this.motivos.update((list) => {
-      const copy = [...list];
-      copy[motivoIndex].items.push({
-        tipo: 'REPUESTO',
-        descripcion: '',
-        precioUnitario: 0,
-        cantidad: 1,
-      });
-      return copy;
-    });
+  addItem(motivoIndex: number): void {
+    this.motivos.update((list) =>
+      list.map((m, i) =>
+        i === motivoIndex
+          ? {
+              ...m,
+              items: [
+                ...m.items,
+                { tipo: 'REPUESTO', descripcion: '', precioUnitario: null, cantidad: 1 },
+              ],
+            }
+          : m
+      )
+    );
   }
 
-  removeItem(motivoIndex: number, itemIndex: number) {
-    this.motivos.update((list) => {
-      const copy = [...list];
-      copy[motivoIndex].items = copy[motivoIndex].items.filter((_, i) => i !== itemIndex);
-      return copy;
-    });
+  removeItem(motivoIndex: number, itemIndex: number): void {
+    this.motivos.update((list) =>
+      list.map((m, i) =>
+        i === motivoIndex ? { ...m, items: m.items.filter((_, j) => j !== itemIndex) } : m
+      )
+    );
   }
 
-  isFormValid(): boolean {
-    const hasPlateOrSinPatente = this.sinPatente() || this.patenteInput.trim().length >= 3;
-    const hasVehicleInfo = this.marca.trim().length > 0 && this.modelo.trim().length > 0;
-    const hasClientInfo = this.clienteNombre.trim().length > 0 && this.clienteTelefono.trim().length >= 6;
-    return hasPlateOrSinPatente && hasVehicleInfo && hasClientInfo;
+  onBudgetChange(): void {
+    this.motivos.update((list) => list.map((m) => ({ ...m, items: m.items.map((it) => ({ ...it })) })));
   }
 
-  async onSubmitOrder() {
-    if (!this.isFormValid()) return;
+  async onSubmitOrder(): Promise<void> {
+    if (!this.isStep1Valid()) return;
     this.isSubmitting.set(true);
+    this.submitError.set('');
+    this.photoWarning.set('');
 
     try {
-      // 1. Obtener o crear vehículo
-      let vehiculoId = this.existingVehicleId();
-      if (!vehiculoId) {
-        const vPayload = {
-          patente: this.sinPatente() ? undefined : normalizePlateSearch(this.patenteInput),
-          sinPatenteEnTramite: this.sinPatente(),
-          tipoVehiculo: this.selectedTipo(),
-          marca: this.marca,
-          modelo: this.modelo,
-          anio: this.anio || new Date().getFullYear(),
-        };
-        const vRes = await firstValueFrom(this.ficheroService.createVehicle(vPayload));
-        vehiculoId = vRes.id;
-      }
-
-      // 2. Obtener o crear cliente
+      this.submitStatus.set('Registrando cliente y auto...');
+      // 1. Resolver cliente primero para poder vincularlo al crear el vehículo
       let clienteId = this.existingClientId();
+      const createdNewClient = !clienteId;
       if (!clienteId) {
-        const cPayload = {
-          nombre: this.clienteNombre,
-          telefono: this.clienteTelefono,
-        };
-        const cRes = await firstValueFrom(this.ficheroService.createClient(cPayload));
+        const cRes = await firstValueFrom(
+          this.ficheroService.createClient({
+            nombre: this.clienteNombre.trim(),
+            telefono: this.clienteTelefono.trim(),
+          })
+        );
         clienteId = cRes.id;
       }
 
-      // 3. Crear Orden
-      const orderPayload = {
-        vehiculoId,
-        clienteId,
-        kilometrajeIngreso: this.kilometraje || 0,
-        nivelCombustible: this.selectedNivel(),
-        observacionesRecepcion: this.observaciones || undefined,
-        motivos: this.motivos().map((m) => ({
-          titulo: m.titulo,
-          diagnostico: m.diagnostico || undefined,
-          items: m.items.map((it) => ({
-            tipo: it.tipo,
-            descripcion: it.descripcion,
-            precioUnitario: Number(it.precioUnitario),
-            cantidad: Number(it.cantidad),
-            descuentoPorcentaje: 0,
-            impuestoPorcentaje: 0,
-          })),
-        })),
-      };
-
-      const orderRes = await firstValueFrom(this.ordersService.createOrder(orderPayload));
-
-      // 4. Subir foto de evidencia si se tomó
-      const photo = this.evidenceBlob();
-      if (photo && orderRes?.id) {
+      // 2. Resolver vehículo con los nombres exactos de CreateVehicleDto (`tipo`, `anio` entero, `clienteId`)
+      let vehiculoId = this.existingVehicleId();
+      if (!vehiculoId) {
+        const anioInt = Math.min(2050, Math.max(1950, Math.trunc(Number(this.anio) || new Date().getFullYear())));
+        const kmInt = Math.max(0, Math.trunc(Number(this.kilometraje) || 0));
+        const vRes = await firstValueFrom(
+          this.ficheroService.createVehicle({
+            patente: this.sinPatente() ? undefined : normalizePlateSearch(this.patenteInput()),
+            sinPatenteEnTramite: this.sinPatente(),
+            tipo: this.selectedTipo(),
+            marca: this.marca.trim(),
+            modelo: this.modelo.trim(),
+            anio: anioInt,
+            kilometrajeActual: kmInt,
+            clienteId: clienteId || undefined,
+          })
+        );
+        vehiculoId = vRes.id;
+      } else if (clienteId && createdNewClient) {
         try {
           await firstValueFrom(
-            this.mediaService.uploadEvidence(orderRes.id, photo, 'recepcion_ingreso.webp', 'INGRESO', 'Foto de estado inicial al ingresar al taller')
+            this.ficheroService.assignTitular({
+              vehiculoId,
+              clienteId,
+            })
           );
         } catch {
-          // No bloquea la orden si la subida de foto falla
+          // No bloquea la orden si ya existía el vínculo
         }
       }
 
+      this.submitStatus.set('Guardando orden...');
+      const motivosValidos = this.motivos()
+        .map((m) => ({
+          titulo: m.titulo.trim(),
+          diagnostico: m.diagnostico.trim() || undefined,
+          items: m.items
+            .filter((it) => it.descripcion.trim().length > 0)
+            .map((it) => ({
+              tipo: it.tipo,
+              descripcion: it.descripcion.trim(),
+              precioUnitario: Math.max(0, Number(it.precioUnitario) || 0),
+              cantidad: Math.max(1, Number(it.cantidad) || 1),
+              descuentoPorcentaje: 0,
+              impuestoPorcentaje: 0,
+            })),
+        }))
+        .filter((m) => m.titulo.length > 0 && m.items.length > 0);
+
+      const orderRes = await firstValueFrom(
+        this.ordersService.createOrder({
+          vehiculoId,
+          clienteId,
+          kilometrajeIngreso: Number(this.kilometraje) || 0,
+          nivelCombustible: this.selectedNivel(),
+          observacionesRecepcion: this.observaciones.trim() || undefined,
+          motivos: motivosValidos,
+        })
+      );
+
+      // Subida secuencial de fotos de ingreso
+      const photoQueue = this.photos();
+      let savedPhotos = 0;
+      let failedPhotos = 0;
+      for (let i = 0; i < photoQueue.length; i++) {
+        this.submitStatus.set(`Subiendo foto ${i + 1} de ${photoQueue.length}...`);
+        const entry = photoQueue[i];
+        try {
+          await firstValueFrom(
+            this.mediaService.uploadEvidence(
+              orderRes.id,
+              entry.blob,
+              `ingreso_${i + 1}.webp`,
+              'INGRESO',
+              entry.descripcion.trim() || 'Foto de ingreso al taller'
+            )
+          );
+          savedPhotos++;
+        } catch {
+          failedPhotos++;
+        }
+      }
+
+      this.uploadedPhotoCount.set(savedPhotos);
+      if (failedPhotos > 0) {
+        this.photoWarning.set(
+          `La orden se guardó, pero ${failedPhotos} foto(s) no se pudieron subir. Podés sumarlas desde el panel.`
+        );
+      }
+
       this.createdOrder.set(orderRes);
-      this.isSubmitting.set(false);
     } catch {
+      this.submitError.set('No se pudo guardar el ingreso. Revisá los datos e intentá de nuevo.');
+    } finally {
       this.isSubmitting.set(false);
-      alert('Ocurrió un error al registrar la orden. Por favor revisa los campos.');
+      this.submitStatus.set('');
     }
   }
 
-  onCompleteSuccess() {
+  onCompleteSuccess(): void {
     this.orderCreated.emit(this.createdOrder());
     this.close.emit();
   }
 
-  onClose() {
+  onClose(): void {
     this.close.emit();
   }
 }

@@ -10,6 +10,7 @@ import { ThemeService } from '../../core/services/theme.service';
 import { BrandLogoComponent } from '../common/brand-logo.component';
 import { NewOrderModalComponent } from './new-order-modal.component';
 import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
+import { OrderPhotosModalComponent } from './order-photos-modal.component';
 
 export type AdminTab = 'ordenes' | 'fichero' | 'metricas';
 export type OrderFilter = 'todos' | 'pendientes' | 'aprobados';
@@ -17,6 +18,8 @@ export type OrderFilter = 'todos' | 'pendientes' | 'aprobados';
 /** Datos mínimos de una orden que usa el panel para armar el mensaje de WhatsApp. */
 interface OrderShareData {
   hashToken?: string | null;
+  estado?: string | null;
+  motivos?: unknown[] | null;
   cliente?: { nombre?: string | null; telefono?: string | null } | null;
   vehiculo?: { marca?: string | null; modelo?: string | null; patente?: string | null } | null;
 }
@@ -24,7 +27,15 @@ interface OrderShareData {
 @Component({
   selector: 'app-admin-shell',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, BrandLogoComponent, NewOrderModalComponent, OrderPdfModalComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink,
+    BrandLogoComponent,
+    NewOrderModalComponent,
+    OrderPdfModalComponent,
+    OrderPhotosModalComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     `
@@ -173,15 +184,40 @@ interface OrderShareData {
 
                     <div class="flex items-end justify-between gap-2">
                       <div>
-                        <span class="block text-xs text-muted">{{ isOrderApproved(ord) ? 'Aprobado' : 'Presupuesto' }}</span>
-                        <span class="text-xl font-bold text-primary">
-                          $ {{ (isOrderApproved(ord) ? ord.totalAprobado : ord.totalCotizado) | number:'1.0-0' }}
+                        <span class="block text-xs text-muted">
+                          {{ isOrderApproved(ord) ? 'Aprobado' : (hasMotivos(ord) ? 'Presupuesto' : 'Ingreso registrado') }}
                         </span>
+                        @if (hasMotivos(ord) || isOrderApproved(ord)) {
+                          <span class="text-xl font-bold text-primary">
+                            $ {{ (isOrderApproved(ord) ? ord.totalAprobado : ord.totalCotizado) | number:'1.0-0' }}
+                          </span>
+                        } @else {
+                          <span class="text-sm font-semibold text-secondary">Sin presupuesto todavía</span>
+                        }
                       </div>
                       @if (isOrderPartiallyApproved(ord)) {
                         <span class="text-xs text-muted text-right">de $ {{ ord.totalCotizado | number:'1.0-0' }}</span>
                       }
                     </div>
+
+                    <!-- Miniaturas rápidas de fotos si existen -->
+                    @if (ord.evidencias?.length) {
+                      <button
+                        type="button"
+                        (click)="openPhotos(ord)"
+                        class="flex items-center gap-2 p-2 rounded-xl bg-elevated hover:bg-canvas border border-border-subtle transition-colors text-left cursor-pointer"
+                      >
+                        <div class="flex -space-x-2 shrink-0">
+                          @for (ev of ord.evidencias.slice(0, 3); track ev.id) {
+                            <img [src]="ev.url" alt="" class="h-9 w-9 rounded-lg object-cover border-2 border-card bg-canvas" />
+                          }
+                        </div>
+                        <span class="text-xs font-semibold text-secondary flex-1 truncate">
+                          {{ ord.evidencias.length }} {{ ord.evidencias.length === 1 ? 'foto guardada' : 'fotos guardadas' }}
+                        </span>
+                        <span class="text-xs font-bold text-volt shrink-0">Ver / sumar</span>
+                      </button>
+                    }
 
                     <a
                       [href]="whatsappUrl(ord)"
@@ -193,22 +229,30 @@ interface OrderShareData {
                       <span>Enviar por WhatsApp</span>
                     </a>
 
-                    <div class="grid grid-cols-2 gap-2">
+                    <div class="grid grid-cols-3 gap-2">
+                      <button
+                        type="button"
+                        (click)="openPhotos(ord)"
+                        class="h-11 rounded-xl bg-elevated hover:bg-canvas border border-border-subtle text-xs sm:text-sm font-semibold text-primary flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <i class="bx bx-camera text-base sm:text-lg text-volt"></i>
+                        <span>Fotos ({{ ord.evidencias?.length || 0 }})</span>
+                      </button>
                       <button
                         type="button"
                         (click)="openPdf(ord)"
-                        class="h-11 rounded-xl bg-elevated hover:bg-canvas border border-border-subtle text-sm font-semibold text-primary flex items-center justify-center gap-1.5 transition-colors"
+                        class="h-11 rounded-xl bg-elevated hover:bg-canvas border border-border-subtle text-xs sm:text-sm font-semibold text-primary flex items-center justify-center gap-1 transition-colors cursor-pointer"
                       >
-                        <i class="bx bx-file text-lg"></i>
-                        <span>Ver PDF</span>
+                        <i class="bx bx-file text-base sm:text-lg"></i>
+                        <span>PDF</span>
                       </button>
                       <a
                         [routerLink]="'/orden/' + ord.hashToken"
                         target="_blank"
-                        class="h-11 rounded-xl bg-elevated hover:bg-canvas border border-border-subtle text-sm font-semibold text-primary flex items-center justify-center gap-1.5 transition-colors"
+                        class="h-11 rounded-xl bg-elevated hover:bg-canvas border border-border-subtle text-xs sm:text-sm font-semibold text-primary flex items-center justify-center gap-1 transition-colors"
                       >
-                        <i class="bx bx-link-external text-lg"></i>
-                        <span>Abrir orden</span>
+                        <i class="bx bx-link-external text-base sm:text-lg"></i>
+                        <span>Abrir</span>
                       </a>
                     </div>
                   </article>
@@ -288,9 +332,9 @@ interface OrderShareData {
                   <div class="min-w-0">
                     <span class="text-xs text-muted block">Dueño actual</span>
                     <p class="text-base font-semibold text-primary truncate">
-                      {{ vDetail.titulares?.[0]?.cliente?.nombre || 'Sin dueño cargado' }}
+                      {{ vDetail.titularActual?.nombre || vDetail.titulares?.[0]?.cliente?.nombre || 'Sin dueño cargado' }}
                     </p>
-                    <p class="text-sm text-secondary font-mono">{{ vDetail.titulares?.[0]?.cliente?.telefono || '-' }}</p>
+                    <p class="text-sm text-secondary font-mono">{{ vDetail.titularActual?.telefono || vDetail.titulares?.[0]?.cliente?.telefono || '-' }}</p>
                   </div>
                   <button
                     type="button"
@@ -309,10 +353,13 @@ interface OrderShareData {
                       <div class="p-3 bg-card flex items-center justify-between gap-3">
                         <div class="min-w-0">
                           <p class="text-sm font-semibold text-primary">
-                            {{ ord.createdAt | date:'dd/MM/yyyy' }}
+                            {{ (ord.fechaIngreso || ord.createdAt) | date:'dd/MM/yyyy' }}
+                            @if (ord.codigoOrden) { · <span class="font-mono text-xs">{{ ord.codigoOrden }}</span> }
                             @if (ord.kilometrajeIngreso) { · {{ ord.kilometrajeIngreso | number }} km }
                           </p>
-                          <p class="text-sm text-secondary">$ {{ ord.totalAprobado | number:'1.0-0' }}</p>
+                          <p class="text-sm text-secondary">
+                            $ {{ (ord.totalAprobado > 0 ? ord.totalAprobado : ord.totalCotizado) | number:'1.0-0' }}
+                          </p>
                         </div>
                         <a
                           [routerLink]="'/orden/' + ord.hashToken"
@@ -340,8 +387,8 @@ interface OrderShareData {
                   <div class="flex items-center gap-3 min-w-0">
                     <span class="plate-badge text-xs shrink-0">{{ veh.patente || 'SIN PATENTE' }}</span>
                     <div class="min-w-0">
-                      <p class="text-sm font-semibold text-primary truncate">{{ veh.marca }} {{ veh.modelo }}</p>
-                      <p class="text-xs text-muted truncate">{{ veh.titulares?.[0]?.cliente?.nombre || 'Sin dueño cargado' }}</p>
+                      <p class="text-sm font-semibold text-primary truncate">{{ veh.marcaModelo || (veh.marca + ' ' + veh.modelo) }}</p>
+                      <p class="text-xs text-muted truncate">{{ veh.titularActual?.nombre || veh.titulares?.[0]?.cliente?.nombre || 'Sin dueño cargado' }}</p>
                     </div>
                   </div>
                   <i class="bx bx-chevron-right text-2xl text-muted shrink-0"></i>
@@ -450,6 +497,14 @@ interface OrderShareData {
         <app-order-pdf-modal
           [order]="selectedOrder()!"
           (close)="showPdfModal.set(false)"
+        />
+      }
+
+      @if (showPhotosModal() && selectedOrder()) {
+        <app-order-photos-modal
+          [order]="selectedOrder()!"
+          (close)="showPhotosModal.set(false)"
+          (photosUpdated)="onPhotosUpdated()"
         />
       }
 
@@ -564,6 +619,7 @@ export class AdminShellComponent implements OnInit {
   // Modales
   showNewOrderModal = signal<boolean>(false);
   showPdfModal = signal<boolean>(false);
+  showPhotosModal = signal<boolean>(false);
 
   // Fichero
   ficheroSearchInput = '';
@@ -591,7 +647,15 @@ export class AdminShellComponent implements OnInit {
 
   loadOrders() {
     this.ordersService.getOrders().subscribe({
-      next: (orders) => this.ordersList.set(orders || []),
+      next: (orders) => {
+        const list = orders || [];
+        this.ordersList.set(list);
+        const current = this.selectedOrder();
+        if (current) {
+          const fresh = list.find((o) => o.id === current.id);
+          if (fresh) this.selectedOrder.set(fresh);
+        }
+      },
       error: () => {},
     });
   }
@@ -629,15 +693,29 @@ export class AdminShellComponent implements OnInit {
     this.showPdfModal.set(true);
   }
 
+  openPhotos(order: unknown) {
+    this.selectedOrder.set(order);
+    this.showPhotosModal.set(true);
+  }
+
+  onPhotosUpdated() {
+    this.loadOrders();
+  }
+
+  hasMotivos(ord: any): boolean {
+    return Array.isArray(ord?.motivos) && ord.motivos.length > 0;
+  }
+
   /** Arma el link de WhatsApp con el mensaje y el link público del presupuesto. */
   whatsappUrl(order: OrderShareData): string {
     const link = `${window.location.origin}/orden/${order?.hashToken ?? ''}`;
     const nombre = order?.cliente?.nombre?.trim();
     const auto = [order?.vehiculo?.marca, order?.vehiculo?.modelo].filter(Boolean).join(' ');
     const patente = order?.vehiculo?.patente ? ` (${order.vehiculo.patente})` : '';
-    const text =
-      `Hola${nombre ? ' ' + nombre : ''}! Te mando el presupuesto de tu ${auto || 'vehículo'}${patente}. ` +
-      `Podés verlo y aprobarlo desde acá: ${link}`;
+    const hasBudget = Array.isArray(order?.motivos) && order.motivos.length > 0;
+    const text = hasBudget
+      ? `Hola${nombre ? ' ' + nombre : ''}! Te mando el presupuesto de tu ${auto || 'vehículo'}${patente}. Podés verlo y aprobarlo desde acá: ${link}`
+      : `Hola${nombre ? ' ' + nombre : ''}! Registramos el ingreso de tu ${auto || 'vehículo'}${patente} en Mecánica Gordillo. Podés seguir el estado acá: ${link}`;
 
     const digits = (order?.cliente?.telefono ?? '').replace(/\D/g, '').replace(/^0+/, '');
     const phone = digits ? (digits.startsWith('54') ? digits : `549${digits}`) : '';
@@ -654,7 +732,7 @@ export class AdminShellComponent implements OnInit {
   onSelectVehicleFicha(patente: string) {
     if (!patente) return;
     this.ficheroService.getVehicleByPlate(patente).subscribe({
-      next: (res) => this.selectedVehicleDetail.set(res?.vehiculo || null),
+      next: (res) => this.selectedVehicleDetail.set(res?.vehiculo ?? (res?.id ? res : null)),
       error: () => {},
     });
   }
@@ -675,7 +753,6 @@ export class AdminShellComponent implements OnInit {
         this.ficheroService.assignTitular({
           vehiculoId: v.id,
           clienteId: newClient.id,
-          esTitularActual: true,
         })
       );
 
@@ -707,6 +784,7 @@ export class AdminShellComponent implements OnInit {
   getOrderListBadge(ord: any): string {
     if (this.isOrderFullyApproved(ord)) return 'Aprobado';
     if (this.isOrderPartiallyApproved(ord)) return 'Aprobado parcial';
+    if (!this.hasMotivos(ord)) return 'En taller';
     return 'Esperando firma';
   }
 }
