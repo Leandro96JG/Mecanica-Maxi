@@ -15,6 +15,7 @@ describe('OrdersService - confirmPublicOrder', () => {
     prisma = {
       vehiculo: {
         findUnique: jest.fn(),
+        findFirst: jest.fn(),
         update: jest.fn(),
       },
       cliente: {
@@ -36,6 +37,13 @@ describe('OrdersService - confirmPublicOrder', () => {
       },
       firmaCliente: {
         create: jest.fn(),
+        findMany: jest.fn(),
+      },
+      pagoOrden: {
+        findMany: jest.fn().mockResolvedValue([]),
+        create: jest.fn(),
+        findFirst: jest.fn(),
+        delete: jest.fn(),
       },
       $transaction: jest.fn((cb) => cb(prisma)),
     };
@@ -346,5 +354,127 @@ describe('OrdersService - confirmPublicOrder', () => {
     expect(stats.resumen.montoCotizadoTotal).toBe(50000);
     expect(stats.resumen.montoAprobadoTotal).toBe(0);
     expect(stats.desglosePorEstado.CANCELADO).toBe(1);
+  });
+
+  describe('trackPublicByPatente (Zero-Trust)', () => {
+    it('debe rechazar patentes inválidas o demasiado cortas con BadRequestException', async () => {
+      await expect(service.trackPublicByPatente('AB')).rejects.toThrow(BadRequestException);
+    });
+
+    it('debe devolver { found: false } si la patente no existe o no tiene órdenes', async () => {
+      prisma.vehiculo.findFirst.mockResolvedValue(null);
+      const res = await service.trackPublicByPatente('AA 123 BB');
+      expect(res).toEqual({ found: false });
+    });
+
+    it('debe priorizar la orden activa y NO exponer PII, precios ni hashToken', async () => {
+      prisma.vehiculo.findFirst.mockResolvedValue({
+        patente: 'AA 123 BB',
+        marca: 'Toyota',
+        modelo: 'Hilux',
+        anio: 2022,
+        tipo: 'CAMIONETA',
+        ordenes: [
+          {
+            codigoOrden: '#202611270002',
+            estado: EstadoOrden.EN_REPARACION,
+            fechaIngreso: new Date('2026-11-27T10:00:00Z'),
+            fechaEstimadaEntrega: new Date('2026-11-28T18:00:00Z'),
+            fechaEntregaReal: null,
+            updatedAt: new Date('2026-11-27T14:00:00Z'),
+            // Simulamos que aunque hubiera campos extra, la salida no debe filtrarlos
+            hashToken: 'secreto-no-exponer',
+            totalCotizado: 250000,
+          },
+          {
+            codigoOrden: '#202610010001',
+            estado: EstadoOrden.ENTREGADO,
+            fechaIngreso: new Date('2026-10-01T10:00:00Z'),
+            fechaEstimadaEntrega: null,
+            fechaEntregaReal: new Date('2026-10-02T17:00:00Z'),
+            updatedAt: new Date('2026-10-02T17:00:00Z'),
+          },
+        ],
+      });
+
+      const res = await service.trackPublicByPatente('aa123bb');
+
+      expect(res.found).toBe(true);
+      expect(res.vehiculo?.patente).toBe('AA 123 BB');
+      expect(res.vehiculo?.marcaModelo).toBe('Toyota Hilux');
+      expect(res.orden?.codigoOrden).toBe('#202611270002');
+      expect(res.orden?.pasoActual).toBe(4);
+      expect(res.orden?.requiereAprobacionCliente).toBe(false);
+
+      const serialized = JSON.stringify(res);
+      expect(serialized).not.toContain('secreto-no-exponer');
+      expect(serialized).not.toContain('hashToken');
+      expect(serialized).not.toContain('totalCotizado');
+      expect(serialized).not.toContain('totalAprobado');
+      expect(serialized).not.toContain('cliente');
+      expect(serialized).not.toContain('firma');
+    });
+
+    it('debe marcar requiereAprobacionCliente = true cuando el estado es COTIZADO', async () => {
+      prisma.vehiculo.findFirst.mockResolvedValue({
+        patente: 'ABC 123',
+        marca: 'Ford',
+        modelo: 'Focus',
+        anio: 2018,
+        tipo: 'AUTO',
+        ordenes: [
+          {
+            codigoOrden: '#202611270005',
+            estado: EstadoOrden.COTIZADO,
+            fechaIngreso: new Date('2026-11-27T09:00:00Z'),
+            fechaEstimadaEntrega: null,
+            fechaEntregaReal: null,
+            updatedAt: new Date('2026-11-27T11:00:00Z'),
+          },
+        ],
+      });
+
+      const res = await service.trackPublicByPatente('ABC 123');
+      expect(res.found).toBe(true);
+      expect(res.orden?.pasoActual).toBe(2);
+      expect(res.orden?.requiereAprobacionCliente).toBe(true);
+    });
+  });
+
+  describe('Fase 4 y 5: Pagos, Estadísticas Extendidas y CSV seguro', () => {
+    it('debe rechazar agregar un pago a una orden CANCELADO', async () => {
+      prisma.ordenServicio.findUnique.mockResolvedValue({
+        id: 'ord-cancel',
+        estado: EstadoOrden.CANCELADO,
+      });
+
+      await expect(
+        service.addOrderPayment('ord-cancel', {
+          monto: 10000,
+          metodo: 'EFECTIVO' as any,
+          esSena: false,
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('debe neutralizar fórmulas peligrosas al exportar CSV mensual (anti CSV-injection)', async () => {
+      prisma.ordenServicio.findMany.mockResolvedValue([
+        {
+          codigoOrden: '#202611270001',
+          fechaIngreso: new Date('2026-11-27T10:00:00Z'),
+          vehiculo: { patente: 'AA 123 BB', marca: 'Toyota', modelo: 'Corolla', tipo: 'AUTO' },
+          cliente: { nombre: '=CMD("calc")' },
+          estado: EstadoOrden.APROBADO,
+          totalCotizado: 100000,
+          totalAprobado: 100000,
+          pagos: [{ monto: 30000 }],
+          fechaEntregaReal: null,
+        },
+      ]);
+
+      const csv = await service.exportMonthlyCsv(2026, 11);
+      expect(csv).toContain(`"'=CMD(""calc"")"`);
+      expect(csv).toContain(',30000,');
+    });
   });
 });

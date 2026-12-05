@@ -1,16 +1,32 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, Request, Ip, Headers } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, Request, Ip, Headers, Res } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { ConfirmQuoteDto } from './dto/confirm-quote.dto';
-import { UpdateOrderBudgetDto, UpdateOrderDetailsDto, UpdateOrderStatusDto } from './dto/update-order.dto';
+import {
+  CreateOrderPaymentDto,
+  UpdateOrderBudgetDto,
+  UpdateOrderDetailsDto,
+  UpdateOrderStatusDto,
+} from './dto/update-order.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
 import { Public } from '../auth/decorators/public.decorator';
-import { EstadoOrden } from '@prisma/client';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { IpRateLimiter } from '../common/utils/ip-rate-limiter';
+import { EstadoOrden, RolUsuario } from '@prisma/client';
 
 @ApiTags('Órdenes de Servicio y Presupuestos')
 @Controller('orders')
 export class OrdersController {
+  private readonly trackRateLimiter = new IpRateLimiter(
+    20,
+    15 * 60 * 1000,
+    5000,
+    'Demasiadas consultas por patente. Esperá unos minutos e intentá de nuevo.',
+  );
+
   constructor(private readonly ordersService: OrdersService) {}
 
   // -------------------------------------------------------------
@@ -30,16 +46,40 @@ export class OrdersController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @Get()
-  @ApiOperation({ summary: 'Listar órdenes del taller con filtro por estado' })
+  @ApiOperation({ summary: 'Listar órdenes del taller con filtro por estado o paginación' })
   @ApiQuery({ name: 'estado', enum: EstadoOrden, required: false })
-  async listOrders(@Query('estado') estado?: EstadoOrden) {
+  async listOrders(
+    @Query('estado') estado?: EstadoOrden,
+    @Query('q') q?: string,
+    @Query('usuarioId') usuarioId?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('paged') paged?: string,
+  ) {
+    if (paged === 'true' || paged === '1' || q || usuarioId || page || limit) {
+      return this.ordersService.listOrdersPaged({
+        estado,
+        q,
+        usuarioId,
+        page: page ? parseInt(page, 10) : 1,
+        limit: limit ? parseInt(limit, 10) : 40,
+      });
+    }
     return this.ordersService.listOrders(estado);
   }
 
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
+  @Get('activity/recent')
+  @ApiOperation({ summary: 'Feed de firmas recientes de clientes para notificaciones en vivo' })
+  async getRecentActivity(@Query('since') since?: string) {
+    return this.ordersService.getRecentActivity(since);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @Get('stats/monthly')
-  @ApiOperation({ summary: 'Métricas mensuales de Maxi: vehículos ingresados, estados y cotizado vs aprobado' })
+  @ApiOperation({ summary: 'Métricas mensuales de Maxi: vehículos ingresados, estados, tendencia y cobros' })
   @ApiQuery({ name: 'year', required: false, example: 2026 })
   @ApiQuery({ name: 'month', required: false, example: 11 })
   async getMonthlyStats(
@@ -50,6 +90,27 @@ export class OrdersController {
     const y = year ? parseInt(year, 10) : now.getFullYear();
     const m = month ? parseInt(month, 10) : now.getMonth() + 1;
     return this.ordersService.getMonthlyStats(y, m);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Get('stats/export-csv')
+  @ApiOperation({ summary: 'Exportar resumen mensual en CSV' })
+  async exportMonthlyCsv(
+    @Res() res: Response,
+    @Query('year') year?: string,
+    @Query('month') month?: string,
+  ) {
+    const now = new Date();
+    const y = year ? parseInt(year, 10) : now.getFullYear();
+    const m = month ? parseInt(month, 10) : now.getMonth() + 1;
+    const csv = await this.ordersService.exportMonthlyCsv(y, m);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="mecanica-gordillo-${y}-${String(m).padStart(2, '0')}.csv"`,
+    );
+    res.send('\uFEFF' + csv);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -78,23 +139,54 @@ export class OrdersController {
 
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @Patch(':id')
-  @ApiOperation({ summary: 'Editar datos de recepción (kilometraje, combustible, observaciones) de una orden' })
-  async updateOrderDetails(@Param('id') id: string, @Body() dto: UpdateOrderDetailsDto) {
-    return this.ordersService.updateOrderDetails(id, dto);
+  @Post(':id/payments')
+  @ApiOperation({ summary: 'Registrar cobro o seña en una orden' })
+  async addOrderPayment(
+    @Param('id') id: string,
+    @Body() dto: CreateOrderPaymentDto,
+    @Request() req: any,
+  ) {
+    return this.ordersService.addOrderPayment(id, dto, req.user?.id);
   }
 
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
+  @Delete(':id/payments/:paymentId')
+  @ApiOperation({ summary: 'Eliminar cobro registrado en una orden' })
+  async deleteOrderPayment(@Param('id') id: string, @Param('paymentId') paymentId: string) {
+    return this.ordersService.deleteOrderPayment(id, paymentId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Patch(':id')
+  @ApiOperation({ summary: 'Editar datos de recepción (kilometraje, combustible, observaciones, fecha estimada, mecánico)' })
+  async updateOrderDetails(@Param('id') id: string, @Body() dto: UpdateOrderDetailsDto) {
+    return this.ordersService.updateOrderDetails(id, dto);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolUsuario.ADMIN)
+  @ApiBearerAuth()
   @Delete(':id')
-  @ApiOperation({ summary: 'Eliminar una orden no firmada (duplicada o de prueba)' })
+  @ApiOperation({ summary: 'Eliminar una orden no firmada (solo ADMIN)' })
   async deleteOrder(@Param('id') id: string) {
     return this.ordersService.deleteOrder(id);
   }
 
   // -------------------------------------------------------------
-  // RUTAS PÚBLICAS PARA EL CLIENTE (Vía WhatsApp - Sin Login)
+  // RUTAS PÚBLICAS PARA EL CLIENTE (Vía WhatsApp / Patente - Sin Login)
   // -------------------------------------------------------------
+
+  @Public()
+  @Get('public/track')
+  @ApiOperation({ summary: 'Seguimiento público del estado del vehículo por patente (sin PII ni montos)' })
+  @ApiQuery({ name: 'patente', required: true, example: 'AA 123 BB' })
+  @ApiResponse({ status: 200, description: 'Estado público del vehículo sin exponer datos personales ni precios' })
+  async trackPublicByPatente(@Query('patente') patente: string, @Ip() ip: string) {
+    this.trackRateLimiter.consume(ip || 'unknown');
+    return this.ordersService.trackPublicByPatente(patente);
+  }
 
   @Public()
   @Get('public/:hashToken')

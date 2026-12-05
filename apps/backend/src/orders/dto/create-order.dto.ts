@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsArray, ValidateNested, IsNumber, IsEnum, Min, Max, IsOptional } from 'class-validator';
+import { IsString, IsNotEmpty, IsArray, ValidateNested, IsNumber, IsEnum, Min, Max, IsOptional, IsDateString } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TipoItem, EstadoMotivo } from '@prisma/client';
@@ -85,6 +85,16 @@ export class CreateOrderDto {
   @IsString()
   @IsOptional()
   observacionesRecepcion?: string;
+
+  @ApiPropertyOptional({ example: '2026-12-01T18:00:00.000Z', description: 'Fecha estimada de entrega' })
+  @IsDateString()
+  @IsOptional()
+  fechaEstimadaEntrega?: string;
+
+  @ApiPropertyOptional({ description: 'ID del mecánico asignado (opcional)' })
+  @IsString()
+  @IsOptional()
+  usuarioId?: string;
 
   @ApiPropertyOptional({ type: [CreateMotivoDto] })
   @IsArray()

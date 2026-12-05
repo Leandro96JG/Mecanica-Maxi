@@ -8,6 +8,9 @@ async function bootstrap() {
   const logger = new Logger('Bootstrap');
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
 
+  // Confiar en el proxy inverso (Render / Railway / Vercel) para que @Ip() lea la IP real del cliente
+  app.set('trust proxy', 1);
+
   // Límite de payload acorde a firmas digitales en pantallas de alta densidad
   app.useBodyParser('json', { limit: '5mb' });
   app.useBodyParser('urlencoded', { extended: true, limit: '5mb' });
@@ -32,7 +35,10 @@ async function bootstrap() {
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean);
-  const allowedOrigins = Array.from(new Set([...rawOrigins, 'http://localhost:4200']));
+  const allowedOrigins =
+    process.env.NODE_ENV === 'production'
+      ? Array.from(new Set(rawOrigins))
+      : Array.from(new Set([...rawOrigins, 'http://localhost:4200']));
 
   app.enableCors({
     origin: allowedOrigins,
@@ -54,7 +60,7 @@ async function bootstrap() {
   }
 
   const port = process.env.PORT || 3000;
-  await app.listen(port);
-  logger.log(`🚀 Servidor backend corriendo en: http://localhost:${port}/api`);
+  await app.listen(port, '0.0.0.0');
+  logger.log(`🚀 Servidor backend corriendo en: http://0.0.0.0:${port}/api`);
 }
 bootstrap();

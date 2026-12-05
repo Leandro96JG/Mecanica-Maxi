@@ -4,9 +4,79 @@ import { PrismaService } from '../prisma/prisma.service';
 import { MediaService } from '../media/media.service';
 import { CreateOrderDto, CreateMotivoDto } from './dto/create-order.dto';
 import { ConfirmQuoteDto, ClientDecisionEnum } from './dto/confirm-quote.dto';
-import { UpdateOrderBudgetDto, UpdateOrderDetailsDto, UpdateOrderStatusDto } from './dto/update-order.dto';
+import {
+  CreateOrderPaymentDto,
+  UpdateOrderBudgetDto,
+  UpdateOrderDetailsDto,
+  UpdateOrderStatusDto,
+} from './dto/update-order.dto';
 import { calculateItemFinancials, calculateDualTotals } from './utils/quote-calculator';
-import { EstadoOrden, EstadoMotivo, Prisma } from '@prisma/client';
+import { normalizePlateCandidates, normalizePlateSearch } from '../fichero/utils/plate-normalizer';
+import { EstadoOrden, EstadoMotivo, Prisma, TipoItem } from '@prisma/client';
+
+export interface PublicVehicleTrackResponse {
+  found: boolean;
+  vehiculo?: {
+    patente: string;
+    marcaModelo: string;
+    anio: number;
+    tipo: string;
+  };
+  orden?: {
+    codigoOrden: string;
+    estado: EstadoOrden;
+    pasoActual: 1 | 2 | 3 | 4 | 5;
+    etiquetaEstado: string;
+    mensajeCliente: string;
+    fechaIngreso: Date;
+    fechaEstimadaEntrega: Date | null;
+    fechaEntregaReal: Date | null;
+    ultimaActualizacion: Date;
+    requiereAprobacionCliente: boolean;
+  };
+}
+
+const PUBLIC_TRACK_STATUS_MAP: Record<
+  EstadoOrden,
+  { pasoActual: 1 | 2 | 3 | 4 | 5; etiquetaEstado: string; mensajeCliente: string }
+> = {
+  EN_TALLER: {
+    pasoActual: 1,
+    etiquetaEstado: 'En revisión técnica',
+    mensajeCliente: 'Recibimos tu vehículo en el taller y estamos realizando la revisión técnica.',
+  },
+  COTIZADO: {
+    pasoActual: 2,
+    etiquetaEstado: 'Presupuesto listo para aprobar',
+    mensajeCliente:
+      'Tu presupuesto ya está listo. Revisá el enlace que te enviamos por WhatsApp para aprobar los trabajos.',
+  },
+  APROBADO: {
+    pasoActual: 3,
+    etiquetaEstado: 'Presupuesto aprobado',
+    mensajeCliente: 'Confirmaste los trabajos. Tu vehículo ingresa a reparación en boxes.',
+  },
+  EN_REPARACION: {
+    pasoActual: 4,
+    etiquetaEstado: 'En reparación',
+    mensajeCliente: 'Nuestro equipo está trabajando actualmente en tu vehículo.',
+  },
+  LISTO: {
+    pasoActual: 5,
+    etiquetaEstado: 'Listo para retirar',
+    mensajeCliente: '¡Tu vehículo está terminado! Podés coordinar el retiro con el taller por WhatsApp.',
+  },
+  ENTREGADO: {
+    pasoActual: 5,
+    etiquetaEstado: 'Entregado',
+    mensajeCliente: 'Esta orden ya fue finalizada y entregada.',
+  },
+  CANCELADO: {
+    pasoActual: 1,
+    etiquetaEstado: 'Orden cancelada',
+    mensajeCliente: 'Esta orden fue cancelada. Si tenés dudas, escribinos por WhatsApp.',
+  },
+};
 
 const APPROVED_POST_STATES = new Set<EstadoOrden>([
   EstadoOrden.APROBADO,
@@ -32,6 +102,9 @@ const DELETABLE_STATES = new Set<EstadoOrden>([
 const ORDER_CARD_INCLUDE = {
   vehiculo: true,
   cliente: true,
+  mecanico: {
+    select: { id: true, nombre: true, rol: true },
+  },
   motivos: {
     orderBy: { ordenVisual: 'asc' as const },
     include: { items: true },
@@ -40,6 +113,9 @@ const ORDER_CARD_INCLUDE = {
     orderBy: { createdAt: 'asc' as const },
   },
   firma: true,
+  pagos: {
+    orderBy: { fechaPago: 'desc' as const },
+  },
 };
 
 @Injectable()
@@ -135,10 +211,11 @@ export class OrdersService {
           codigoOrden,
           vehiculoId: dto.vehiculoId,
           clienteId: dto.clienteId,
-          usuarioId: usuarioId || null,
+          usuarioId: dto.usuarioId || usuarioId || null,
           estado: estadoInicial,
           kilometrajeIngreso: dto.kilometrajeIngreso,
           nivelCombustible: dto.nivelCombustible || '1/2',
+          fechaEstimadaEntrega: dto.fechaEstimadaEntrega ? new Date(dto.fechaEstimadaEntrega) : null,
           observacionesRecepcion: dto.observacionesRecepcion || null,
           totalCotizado,
           totalAprobado,
@@ -193,6 +270,78 @@ export class OrdersService {
   }
 
   /**
+   * Seguimiento público por patente (Zero-Trust: sin PII, sin precios, sin hashToken).
+   */
+  async trackPublicByPatente(patenteRaw: string): Promise<PublicVehicleTrackResponse> {
+    const clean = normalizePlateSearch(patenteRaw || '');
+    if (clean.length < 5) {
+      throw new BadRequestException('Ingresá una patente válida (ej. AA 123 BB o ABC 123).');
+    }
+
+    const candidates = normalizePlateCandidates(patenteRaw);
+    const vehiculo = await this.prisma.vehiculo.findFirst({
+      where: {
+        OR: candidates.map((candidate) => ({
+          patente: { equals: candidate, mode: 'insensitive' },
+        })),
+      },
+      select: {
+        patente: true,
+        marca: true,
+        modelo: true,
+        anio: true,
+        tipo: true,
+        ordenes: {
+          orderBy: { fechaIngreso: 'desc' },
+          take: 5,
+          select: {
+            codigoOrden: true,
+            estado: true,
+            fechaIngreso: true,
+            fechaEstimadaEntrega: true,
+            fechaEntregaReal: true,
+            updatedAt: true,
+          },
+        },
+      },
+    });
+
+    if (!vehiculo || vehiculo.ordenes.length === 0) {
+      return { found: false };
+    }
+
+    // Priorizar la orden activa más reciente sobre entregadas o canceladas
+    const ordenActiva =
+      vehiculo.ordenes.find(
+        (o) => o.estado !== EstadoOrden.ENTREGADO && o.estado !== EstadoOrden.CANCELADO,
+      ) ?? vehiculo.ordenes[0];
+
+    const statusMeta = PUBLIC_TRACK_STATUS_MAP[ordenActiva.estado];
+
+    return {
+      found: true,
+      vehiculo: {
+        patente: vehiculo.patente,
+        marcaModelo: `${vehiculo.marca} ${vehiculo.modelo}`.trim(),
+        anio: vehiculo.anio,
+        tipo: vehiculo.tipo,
+      },
+      orden: {
+        codigoOrden: ordenActiva.codigoOrden,
+        estado: ordenActiva.estado,
+        pasoActual: statusMeta.pasoActual,
+        etiquetaEstado: statusMeta.etiquetaEstado,
+        mensajeCliente: statusMeta.mensajeCliente,
+        fechaIngreso: ordenActiva.fechaIngreso,
+        fechaEstimadaEntrega: ordenActiva.fechaEstimadaEntrega,
+        fechaEntregaReal: ordenActiva.fechaEntregaReal,
+        ultimaActualizacion: ordenActiva.updatedAt,
+        requiereAprobacionCliente: ordenActiva.estado === EstadoOrden.COTIZADO,
+      },
+    };
+  }
+
+  /**
    * Vista pública de la orden para el cliente por WhatsApp (/orden/:hashToken).
    */
   async getPublicOrder(hashToken: string) {
@@ -221,14 +370,18 @@ export class OrdersService {
         nombre: process.env.TALLER_NOMBRE || 'Mecánica Gordillo',
         eslogan: 'Servicios & Mantenimiento Automotriz',
         localidad: process.env.TALLER_CIUDAD || 'La Rioja, Argentina',
-        telefonoWhatsApp: process.env.TALLER_WHATSAPP || '+5493804556677',
-        direccion: process.env.TALLER_DIRECCION || '',
+        telefonoWhatsApp: process.env.TALLER_WHATSAPP || '+5493804201750',
+        direccion:
+          process.env.TALLER_DIRECCION ||
+          'Barrio Argentino, entre calle Cdad de San Rafael y Pcia de Formosa, La Rioja, Argentina',
       },
       orden: {
         id: orden.id,
         codigoOrden: orden.codigoOrden,
         hashToken: orden.hashToken,
         fechaIngreso: orden.fechaIngreso,
+        fechaEstimadaEntrega: orden.fechaEstimadaEntrega,
+        fechaEntregaReal: orden.fechaEntregaReal,
         estado: orden.estado,
         kilometraje: orden.kilometrajeIngreso,
         nivelCombustible: orden.nivelCombustible,
@@ -389,7 +542,7 @@ export class OrdersService {
   }
 
   /**
-   * Métricas y control mensual para el dashboard de Maxi.
+   * Métricas y control mensual para el dashboard de Maxi (incluye comparativa MoM, tendencia 6 meses y cobros).
    */
   async getMonthlyStats(year: number, month: number) {
     if (month < 1 || month > 12) {
@@ -398,6 +551,13 @@ export class OrdersService {
 
     const startDate = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0));
     const endDate = new Date(Date.UTC(month === 12 ? year + 1 : year, month === 12 ? 0 : month, 1, 0, 0, 0));
+
+    const prevMonth = month === 1 ? 12 : month - 1;
+    const prevYear = month === 1 ? year - 1 : year;
+    const prevStartDate = new Date(Date.UTC(prevYear, prevMonth - 1, 1, 0, 0, 0));
+
+    // Ventana de 6 meses para tendencia (incluye el mes consultado y los 5 anteriores)
+    const trendStart = new Date(Date.UTC(year, month - 6, 1, 0, 0, 0));
 
     const ordenesDelMes = await this.prisma.ordenServicio.findMany({
       where: {
@@ -408,18 +568,48 @@ export class OrdersService {
       },
       include: {
         vehiculo: true,
+        motivos: {
+          include: { items: true },
+        },
       },
     });
 
-    // Cálculos de métricas (excluye órdenes canceladas de los conteos y montos)
+    const [ordenesPrevMes, ordenes6Meses, pagosDelMes] = await Promise.all([
+      this.prisma.ordenServicio.findMany({
+        where: {
+          fechaIngreso: { gte: prevStartDate, lt: startDate },
+          estado: { not: EstadoOrden.CANCELADO },
+        },
+        select: { totalAprobado: true },
+      }),
+      this.prisma.ordenServicio.findMany({
+        where: {
+          fechaIngreso: { gte: trendStart, lt: endDate },
+          estado: { not: EstadoOrden.CANCELADO },
+        },
+        select: { fechaIngreso: true, totalAprobado: true },
+      }),
+      this.prisma.pagoOrden
+        ? this.prisma.pagoOrden.findMany({
+            where: { fechaPago: { gte: startDate, lt: endDate } },
+            select: { monto: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
     const ordenesValidas = ordenesDelMes.filter((o) => o.estado !== EstadoOrden.CANCELADO);
     const totalVehiculosIngresados = ordenesValidas.length;
 
-    const WIP_ESTADOS = new Set<EstadoOrden>([EstadoOrden.EN_TALLER, EstadoOrden.COTIZADO, EstadoOrden.APROBADO, EstadoOrden.EN_REPARACION, EstadoOrden.LISTO]);
+    const WIP_ESTADOS = new Set<EstadoOrden>([
+      EstadoOrden.EN_TALLER,
+      EstadoOrden.COTIZADO,
+      EstadoOrden.APROBADO,
+      EstadoOrden.EN_REPARACION,
+      EstadoOrden.LISTO,
+    ]);
     const vehiculosEnTallerActivos = ordenesValidas.filter((o) => WIP_ESTADOS.has(o.estado)).length;
     const vehiculosEntregados = ordenesValidas.filter((o) => o.estado === EstadoOrden.ENTREGADO).length;
 
-    // Desglose por tipo de vehículo
     const desgloseVehiculos = {
       AUTO: 0,
       MOTO: 0,
@@ -427,7 +617,6 @@ export class OrdersService {
       UTILITARIO: 0,
     };
 
-    // Desglose por estado de orden
     const desgloseEstados = {
       EN_TALLER: 0,
       COTIZADO: 0,
@@ -440,6 +629,11 @@ export class OrdersService {
 
     let montoCotizadoMes = 0;
     let montoAprobadoMes = 0;
+    let manoDeObraAprobada = 0;
+    let repuestosAprobados = 0;
+    let ordenesAprobadasCount = 0;
+    let sumaEstadiaHoras = 0;
+    let entregadasConFechaCount = 0;
 
     for (const orden of ordenesDelMes) {
       desgloseEstados[orden.estado] = (desgloseEstados[orden.estado] || 0) + 1;
@@ -447,7 +641,74 @@ export class OrdersService {
 
       desgloseVehiculos[orden.vehiculo.tipo] = (desgloseVehiculos[orden.vehiculo.tipo] || 0) + 1;
       montoCotizadoMes += Number(orden.totalCotizado);
-      montoAprobadoMes += Number(orden.totalAprobado);
+      const apr = Number(orden.totalAprobado);
+      montoAprobadoMes += apr;
+      if (apr > 0 || APPROVED_POST_STATES.has(orden.estado)) {
+        ordenesAprobadasCount += 1;
+      }
+
+      if (orden.estado === EstadoOrden.ENTREGADO && orden.fechaEntregaReal && orden.fechaIngreso) {
+        const diffMs = new Date(orden.fechaEntregaReal).getTime() - new Date(orden.fechaIngreso).getTime();
+        if (diffMs >= 0) {
+          sumaEstadiaHoras += diffMs / (1000 * 60 * 60);
+          entregadasConFechaCount += 1;
+        }
+      }
+
+      for (const m of orden.motivos || []) {
+        if (m.estado !== EstadoMotivo.APROBADO) continue;
+        for (const it of m.items || []) {
+          if (it.tipo === TipoItem.MANO_DE_OBRA) {
+            manoDeObraAprobada += Number(it.subtotal);
+          } else {
+            repuestosAprobados += Number(it.subtotal);
+          }
+        }
+      }
+    }
+
+    const totalCobradoMes = (pagosDelMes || []).reduce((acc, p) => acc + Number(p.monto), 0);
+    const ticketPromedioAprobado =
+      ordenesAprobadasCount > 0 ? Math.round((montoAprobadoMes / ordenesAprobadasCount) * 100) / 100 : 0;
+    const tasaAprobacionPorcentaje =
+      montoCotizadoMes > 0 ? Math.round((montoAprobadoMes / montoCotizadoMes) * 100) : 0;
+    const tiempoPromedioEstadiaHoras =
+      entregadasConFechaCount > 0 ? Math.round((sumaEstadiaHoras / entregadasConFechaCount) * 10) / 10 : 0;
+
+    // Comparativa mes anterior
+    const prevIngresados = (ordenesPrevMes || []).length;
+    const prevAprobado = (ordenesPrevMes || []).reduce((acc, o) => acc + Number(o.totalAprobado), 0);
+    const totalIngresadosDeltaPct =
+      prevIngresados > 0
+        ? Math.round(((totalVehiculosIngresados - prevIngresados) / prevIngresados) * 100)
+        : null;
+    const montoAprobadoDeltaPct =
+      prevAprobado > 0 ? Math.round(((montoAprobadoMes - prevAprobado) / prevAprobado) * 100) : null;
+
+    // Tendencia últimos 6 meses
+    const monthLabels = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    const buckets = new Map<string, { anio: number; mes: number; label: string; ingresados: number; montoAprobado: number }>();
+    for (let offset = 5; offset >= 0; offset--) {
+      const d = new Date(Date.UTC(year, month - 1 - offset, 1));
+      const y = d.getUTCFullYear();
+      const m = d.getUTCMonth() + 1;
+      const key = `${y}-${m}`;
+      buckets.set(key, {
+        anio: y,
+        mes: m,
+        label: `${monthLabels[m - 1]} ${String(y).slice(-2)}`,
+        ingresados: 0,
+        montoAprobado: 0,
+      });
+    }
+    for (const o of ordenes6Meses || []) {
+      const d = new Date(o.fechaIngreso);
+      const key = `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}`;
+      const bucket = buckets.get(key);
+      if (bucket) {
+        bucket.ingresados += 1;
+        bucket.montoAprobado += Number(o.totalAprobado);
+      }
     }
 
     return {
@@ -463,10 +724,86 @@ export class OrdersService {
         entregados: vehiculosEntregados,
         montoCotizadoTotal: Math.round(montoCotizadoMes * 100) / 100,
         montoAprobadoTotal: Math.round(montoAprobadoMes * 100) / 100,
+        totalCobradoMes: Math.round(totalCobradoMes * 100) / 100,
+        ticketPromedioAprobado,
+        tasaAprobacionPorcentaje,
+        tiempoPromedioEstadiaHoras,
       },
       desglosePorVehiculo: desgloseVehiculos,
       desglosePorEstado: desgloseEstados,
+      desglosePorTipoItem: {
+        manoDeObraAprobada: Math.round(manoDeObraAprobada * 100) / 100,
+        repuestosAprobados: Math.round(repuestosAprobados * 100) / 100,
+      },
+      comparativaMesAnterior: {
+        totalIngresadosDeltaPct,
+        montoAprobadoDeltaPct,
+      },
+      tendencia6Meses: Array.from(buckets.values()).map((b) => ({
+        ...b,
+        montoAprobado: Math.round(b.montoAprobado * 100) / 100,
+      })),
     };
+  }
+
+  /**
+   * Exporta las órdenes de un mes a CSV sanitizado contra CSV-injection.
+   */
+  async exportMonthlyCsv(year: number, month: number): Promise<string> {
+    if (month < 1 || month > 12) {
+      throw new BadRequestException('El mes debe estar comprendido entre 1 y 12');
+    }
+    const startDate = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0));
+    const endDate = new Date(Date.UTC(month === 12 ? year + 1 : year, month === 12 ? 0 : month, 1, 0, 0, 0));
+
+    const orders = await this.prisma.ordenServicio.findMany({
+      where: { fechaIngreso: { gte: startDate, lt: endDate } },
+      orderBy: { fechaIngreso: 'asc' },
+      include: {
+        vehiculo: true,
+        cliente: true,
+        pagos: true,
+      },
+    });
+
+    const escapeCsv = (val: unknown): string => {
+      const str = String(val ?? '');
+      const neutralized = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+      return `"${neutralized.replace(/"/g, '""')}"`;
+    };
+
+    const header = [
+      'Codigo',
+      'FechaIngreso',
+      'Patente',
+      'Vehiculo',
+      'Tipo',
+      'Cliente',
+      'Estado',
+      'TotalCotizado',
+      'TotalAprobado',
+      'TotalCobrado',
+      'FechaEntregaReal',
+    ].join(',');
+
+    const rows = orders.map((o) => {
+      const cobrado = (o.pagos || []).reduce((acc, p) => acc + Number(p.monto), 0);
+      return [
+        escapeCsv(o.codigoOrden),
+        escapeCsv(o.fechaIngreso.toISOString().slice(0, 10)),
+        escapeCsv(o.vehiculo?.patente),
+        escapeCsv(`${o.vehiculo?.marca || ''} ${o.vehiculo?.modelo || ''}`.trim()),
+        escapeCsv(o.vehiculo?.tipo),
+        escapeCsv(o.cliente?.nombre),
+        escapeCsv(o.estado),
+        Number(o.totalCotizado),
+        Number(o.totalAprobado),
+        cobrado,
+        escapeCsv(o.fechaEntregaReal ? o.fechaEntregaReal.toISOString().slice(0, 10) : ''),
+      ].join(',');
+    });
+
+    return [header, ...rows].join('\n');
   }
 
   /**
@@ -479,14 +816,19 @@ export class OrdersService {
         vehiculo: true,
         cliente: true,
         mecanico: {
-          select: { id: true, nombre: true, email: true },
+          select: { id: true, nombre: true, email: true, rol: true },
         },
         motivos: {
           orderBy: { ordenVisual: 'asc' },
           include: { items: true },
         },
-        evidencias: true,
+        evidencias: {
+          orderBy: { createdAt: 'asc' },
+        },
         firma: true,
+        pagos: {
+          orderBy: { fechaPago: 'desc' },
+        },
       },
     });
 
@@ -495,15 +837,142 @@ export class OrdersService {
   }
 
   /**
-   * Lista órdenes de servicio activas para el panel del taller.
+   * Lista órdenes de servicio para el panel del taller (modo simple o paginado con búsqueda).
    */
   async listOrders(estado?: EstadoOrden) {
     return this.prisma.ordenServicio.findMany({
       where: estado ? { estado } : undefined,
       orderBy: { fechaIngreso: 'desc' },
       include: ORDER_CARD_INCLUDE,
-      take: 50,
+      take: 100,
     });
+  }
+
+  async listOrdersPaged(params: {
+    estado?: EstadoOrden;
+    q?: string;
+    usuarioId?: string;
+    page?: number;
+    limit?: number;
+  }) {
+    const page = Math.max(1, params.page || 1);
+    const limit = Math.min(100, Math.max(1, params.limit || 40));
+    const skip = (page - 1) * limit;
+    const cleanQ = params.q?.trim();
+    const plateQ = cleanQ ? normalizePlateSearch(cleanQ) : '';
+
+    const where: Prisma.OrdenServicioWhereInput = {
+      ...(params.estado ? { estado: params.estado } : {}),
+      ...(params.usuarioId ? { usuarioId: params.usuarioId } : {}),
+      ...(cleanQ
+        ? {
+            OR: [
+              { codigoOrden: { contains: cleanQ, mode: 'insensitive' } },
+              { vehiculo: { patente: { contains: cleanQ, mode: 'insensitive' } } },
+              ...(plateQ
+                ? [{ vehiculo: { patente: { contains: plateQ, mode: 'insensitive' as const } } }]
+                : []),
+              { vehiculo: { marca: { contains: cleanQ, mode: 'insensitive' } } },
+              { vehiculo: { modelo: { contains: cleanQ, mode: 'insensitive' } } },
+              { cliente: { nombre: { contains: cleanQ, mode: 'insensitive' } } },
+            ],
+          }
+        : {}),
+    };
+
+    const [items, total] = await Promise.all([
+      this.prisma.ordenServicio.findMany({
+        where,
+        orderBy: { fechaIngreso: 'desc' },
+        include: ORDER_CARD_INCLUDE,
+        skip,
+        take: limit,
+      }),
+      this.prisma.ordenServicio.count({ where }),
+    ]);
+
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    };
+  }
+
+  /**
+   * Feed ligero de firmas recientes para notificaciones en vivo del dashboard.
+   */
+  async getRecentActivity(since?: string) {
+    const sinceDate = since ? new Date(since) : new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const validDate = Number.isNaN(sinceDate.getTime())
+      ? new Date(Date.now() - 24 * 60 * 60 * 1000)
+      : sinceDate;
+
+    const firmas = await this.prisma.firmaCliente.findMany({
+      where: { fechaHora: { gte: validDate } },
+      orderBy: { fechaHora: 'desc' },
+      take: 15,
+      include: {
+        orden: {
+          select: {
+            id: true,
+            codigoOrden: true,
+            totalAprobado: true,
+            vehiculo: { select: { patente: true, marca: true, modelo: true } },
+            cliente: { select: { nombre: true } },
+          },
+        },
+      },
+    });
+
+    return firmas.map((f) => ({
+      id: f.id,
+      ordenId: f.ordenId,
+      fechaHora: f.fechaHora,
+      codigoOrden: f.orden.codigoOrden,
+      patente: f.orden.vehiculo.patente,
+      vehiculo: `${f.orden.vehiculo.marca} ${f.orden.vehiculo.modelo}`.trim(),
+      clienteNombre: f.orden.cliente.nombre,
+      totalAprobado: Number(f.orden.totalAprobado),
+    }));
+  }
+
+  /**
+   * Registra un cobro o seña asociado a una orden de servicio.
+   */
+  async addOrderPayment(orderId: string, dto: CreateOrderPaymentDto, userId?: string) {
+    const orden = await this.prisma.ordenServicio.findUnique({ where: { id: orderId } });
+    if (!orden) throw new NotFoundException('Orden no encontrada');
+    if (orden.estado === EstadoOrden.CANCELADO) {
+      throw new ConflictException('No se pueden registrar pagos en una orden cancelada');
+    }
+
+    await this.prisma.pagoOrden.create({
+      data: {
+        ordenId: orderId,
+        monto: dto.monto,
+        metodo: dto.metodo,
+        esSena: Boolean(dto.esSena),
+        nota: dto.nota?.trim() || null,
+        registradoPorId: userId || null,
+      },
+    });
+
+    return this.getOrderById(orderId);
+  }
+
+  /**
+   * Elimina un cobro/seña registrado por error.
+   */
+  async deleteOrderPayment(orderId: string, paymentId: string) {
+    const payment = await this.prisma.pagoOrden.findFirst({
+      where: { id: paymentId, ordenId: orderId },
+    });
+    if (!payment) throw new NotFoundException('Pago no encontrado en esta orden');
+
+    await this.prisma.pagoOrden.delete({ where: { id: paymentId } });
+    return this.getOrderById(orderId);
   }
 
   /**
@@ -609,6 +1078,14 @@ export class OrdersService {
           }),
           ...(dto.observacionesRecepcion !== undefined && {
             observacionesRecepcion: dto.observacionesRecepcion.trim() || null,
+          }),
+          ...(dto.fechaEstimadaEntrega !== undefined && {
+            fechaEstimadaEntrega: dto.fechaEstimadaEntrega
+              ? new Date(dto.fechaEstimadaEntrega)
+              : null,
+          }),
+          ...(dto.usuarioId !== undefined && {
+            usuarioId: dto.usuarioId || null,
           }),
         },
         include: ORDER_CARD_INCLUDE,

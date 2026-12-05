@@ -8,6 +8,9 @@ import { AuthModule } from './auth/auth.module';
 import { FicheroModule } from './fichero/fichero.module';
 import { OrdersModule } from './orders/orders.module';
 import { MediaModule } from './media/media.module';
+import { CatalogoModule } from './catalogo/catalogo.module';
+import { TurnosModule } from './turnos/turnos.module';
+import { UsersModule } from './users/users.module';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 
 @Module({
@@ -21,6 +24,9 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
     FicheroModule,
     OrdersModule,
     MediaModule,
+    CatalogoModule,
+    TurnosModule,
+    UsersModule,
   ],
   controllers: [AppController],
   providers: [

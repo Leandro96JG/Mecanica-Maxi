@@ -1,7 +1,7 @@
-import { IsArray, IsEnum, IsInt, IsOptional, IsString, Min, ValidateNested } from 'class-validator';
+import { IsArray, IsBoolean, IsDateString, IsEnum, IsInt, IsNumber, IsOptional, IsString, Min, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { EstadoOrden } from '@prisma/client';
+import { EstadoOrden, MetodoPago } from '@prisma/client';
 import { CreateMotivoDto } from './create-order.dto';
 
 export class UpdateOrderBudgetDto {
@@ -34,4 +34,35 @@ export class UpdateOrderDetailsDto {
   @IsString()
   @IsOptional()
   observacionesRecepcion?: string;
+
+  @ApiPropertyOptional({ example: '2026-12-01T18:00:00.000Z', nullable: true })
+  @IsDateString()
+  @IsOptional()
+  fechaEstimadaEntrega?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsString()
+  @IsOptional()
+  usuarioId?: string | null;
+}
+
+export class CreateOrderPaymentDto {
+  @ApiProperty({ example: 50000 })
+  @IsNumber()
+  @Min(1)
+  monto: number;
+
+  @ApiProperty({ enum: MetodoPago, example: MetodoPago.TRANSFERENCIA })
+  @IsEnum(MetodoPago)
+  metodo: MetodoPago;
+
+  @ApiPropertyOptional({ default: false })
+  @IsBoolean()
+  @IsOptional()
+  esSena?: boolean = false;
+
+  @ApiPropertyOptional({ example: 'Seña para compra de repuestos' })
+  @IsString()
+  @IsOptional()
+  nota?: string;
 }

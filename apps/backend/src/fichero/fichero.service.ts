@@ -13,11 +13,57 @@ export class FicheroService {
 
   /**
    * Buscador unificado e instantáneo para el mostrador de Maxi.
-   * Busca simultáneamente por patente normalizada, nombre o teléfono del cliente.
+   * Si el término está vacío, devuelve los últimos 20 vehículos y clientes actualizados.
    */
   async buscar(termino: string) {
     if (!termino || termino.trim().length === 0) {
-      return { vehiculos: [], clientes: [] };
+      const [recentVehiculos, recentClientes] = await Promise.all([
+        this.prisma.vehiculo.findMany({
+          include: {
+            titulares: {
+              where: { esActual: true },
+              include: { cliente: true },
+              take: 1,
+            },
+            _count: {
+              select: { ordenes: true },
+            },
+          },
+          orderBy: { updatedAt: 'desc' },
+          take: 20,
+        }),
+        this.prisma.cliente.findMany({
+          include: {
+            vehiculosHistoricos: {
+              where: { esActual: true },
+              include: { vehiculo: true },
+            },
+          },
+          orderBy: { updatedAt: 'desc' },
+          take: 20,
+        }),
+      ]);
+
+      return {
+        vehiculos: recentVehiculos.map((v) => ({
+          id: v.id,
+          patente: v.patente,
+          marcaModelo: `${v.marca} ${v.modelo}`,
+          anio: v.anio,
+          tipo: v.tipo,
+          kilometrajeActual: v.kilometrajeActual,
+          titularActual: v.titulares[0]?.cliente ?? null,
+          cantidadOrdenes: v._count.ordenes,
+        })),
+        clientes: recentClientes.map((c) => ({
+          id: c.id,
+          nombre: c.nombre,
+          telefono: c.telefono,
+          email: c.email,
+          localidad: c.localidad,
+          vehiculosActivos: c.vehiculosHistoricos.map((vh) => vh.vehiculo.patente),
+        })),
+      };
     }
 
     const limpio = termino.trim();

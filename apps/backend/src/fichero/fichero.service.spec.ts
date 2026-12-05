@@ -11,11 +11,13 @@ describe('FicheroService - CRUD clientes y vehículos', () => {
     prisma = {
       cliente: {
         findUnique: jest.fn(),
+        findMany: jest.fn(),
         update: jest.fn(),
       },
       vehiculo: {
         findUnique: jest.fn(),
         findFirst: jest.fn(),
+        findMany: jest.fn(),
         update: jest.fn(),
       },
     };
@@ -86,5 +88,37 @@ describe('FicheroService - CRUD clientes y vehículos', () => {
     expect(updated.patente).toBe('AF 999 ZZ');
     expect(updated.sinPatenteEnTramite).toBe(false);
     expect(updated.marca).toBe('Renault');
+  });
+
+  it('debe devolver vehículos y clientes recientes cuando buscar() recibe término vacío', async () => {
+    prisma.vehiculo.findMany.mockResolvedValue([
+      {
+        id: 'veh-1',
+        patente: 'AA 123 BB',
+        marca: 'Toyota',
+        modelo: 'Corolla',
+        anio: 2021,
+        tipo: 'AUTO',
+        kilometrajeActual: 45000,
+        titulares: [{ cliente: { id: 'cli-1', nombre: 'Roberto', telefono: '3804111222' } }],
+        _count: { ordenes: 2 },
+      },
+    ]);
+    prisma.cliente.findMany.mockResolvedValue([
+      {
+        id: 'cli-1',
+        nombre: 'Roberto',
+        telefono: '3804111222',
+        email: null,
+        localidad: 'La Rioja',
+        vehiculosHistoricos: [{ vehiculo: { patente: 'AA 123 BB' } }],
+      },
+    ]);
+
+    const res = await service.buscar('');
+    expect(res.vehiculos).toHaveLength(1);
+    expect(res.vehiculos[0].patente).toBe('AA 123 BB');
+    expect(res.clientes).toHaveLength(1);
+    expect(res.clientes[0].vehiculosActivos).toEqual(['AA 123 BB']);
   });
 });

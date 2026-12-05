@@ -55,6 +55,22 @@ enum TipoEvidencia {
   ENTREGA            // Auto terminado listo para entrega
 }
 
+enum MetodoPago {
+  EFECTIVO
+  TRANSFERENCIA
+  TARJETA_DEBITO
+  TARJETA_CREDITO
+  MERCADO_PAGO
+  OTRO
+}
+
+enum EstadoTurno {
+  PENDIENTE
+  CONFIRMADO
+  INGRESADO
+  CANCELADO
+}
+
 // -------------------------------------------------------------
 // MODELOS DE AUTENTICACIÓN Y USUARIOS
 // -------------------------------------------------------------
@@ -179,6 +195,7 @@ model OrdenServicio {
   motivos    MotivoIngreso[]
   evidencias EvidenciaFoto[]
   firma      FirmaCliente?
+  pagos      PagoOrden[]
 
   @@index([codigoOrden])
   @@index([hashToken])
@@ -263,4 +280,59 @@ model FirmaCliente {
   orden OrdenServicio @relation(fields: [ordenId], references: [id], onDelete: Cascade)
 
   @@map("firmas_clientes")
+}
+
+// -------------------------------------------------------------
+// FASE 5: COBROS / SEÑAS, TURNOS Y CATÁLOGO DE SERVICIOS
+// -------------------------------------------------------------
+
+model PagoOrden {
+  id              String     @id @default(uuid())
+  ordenId         String
+  monto           Decimal    @db.Decimal(12, 2)
+  metodo          MetodoPago @default(EFECTIVO)
+  esSena          Boolean    @default(false)
+  nota            String?
+  fechaPago       DateTime   @default(now())
+  registradoPorId String?
+  createdAt       DateTime   @default(now())
+
+  orden OrdenServicio @relation(fields: [ordenId], references: [id], onDelete: Cascade)
+
+  @@index([ordenId])
+  @@index([fechaPago])
+  @@map("pagos_orden")
+}
+
+model Turno {
+  id              String      @id @default(uuid())
+  patente         String?
+  marcaModelo     String?
+  clienteNombre   String
+  clienteTelefono String
+  motivoConsulta  String      @db.Text
+  fechaTurno      DateTime
+  franjaHoraria   String      @default("MAÑANA")
+  estado          EstadoTurno @default(PENDIENTE)
+  notas           String?     @db.Text
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([fechaTurno])
+  @@index([estado])
+  @@map("turnos")
+}
+
+model CatalogoServicio {
+  id          String   @id @default(uuid())
+  titulo      String
+  tipo        TipoItem @default(MANO_DE_OBRA)
+  descripcion String
+  precioBase  Decimal  @default(0) @db.Decimal(12, 2)
+  activo      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([activo])
+  @@map("catalogo_servicios")
 }

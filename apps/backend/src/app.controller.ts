@@ -11,4 +11,14 @@ export class AppController {
   getHello(): string {
     return this.appService.getHello();
   }
+
+  @Public()
+  @Get('health')
+  getHealth() {
+    return {
+      status: 'ok',
+      service: 'mecanica-gordillo-api',
+      timestamp: new Date().toISOString(),
+    };
+  }
 }

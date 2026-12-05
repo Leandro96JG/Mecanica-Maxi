@@ -40,6 +40,19 @@ export function formatStandardPlate(rawPlate: string): string {
 }
 
 /**
+ * Devuelve variantes únicas de búsqueda para una patente argentina
+ * (canónica con espacios, sin espacios y texto ingresado limpio en mayúsculas).
+ */
+export function normalizePlateCandidates(rawPlate: string): string[] {
+  if (!rawPlate || !rawPlate.trim()) return [];
+  const rawUpper = rawPlate.trim().toUpperCase();
+  const clean = normalizePlateSearch(rawPlate);
+  const standard = formatStandardPlate(rawPlate);
+
+  return Array.from(new Set([standard, clean, rawUpper].filter((v) => v.length > 0)));
+}
+
+/**
  * Genera un identificador único seguro para vehículos en trámite o sin patente visible,
  * previniendo colisiones con la restricción @unique de PostgreSQL.
  */
