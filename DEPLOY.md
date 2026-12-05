@@ -1,0 +1,39 @@
+# Guía de Despliegue — Mecánica Gordillo (`Mecanica-Maxi`)
+
+## Opción 1: Demo gratuita para el cliente (\$0/mes)
+Stack: **Neon.tech (PostgreSQL)** + **Render Free (Backend)** + **Vercel (Frontend PWA)**.
+
+1. **Base de datos en Neon.tech (Gratis, sin vencimiento a 30 días):**
+   - Creá un proyecto PostgreSQL en Neon y copiá el `DATABASE_URL` (con `?sslmode=require`).
+2. **Backend en Render.com:**
+   - Nuevo **Web Service** conectado al repositorio GitHub (o Blueprint usando `render.yaml`).
+   - **Runtime:** Docker (`Dockerfile Path: apps/backend/Dockerfile`, `Docker Context: .`).
+   - **Health Check Path:** `/api/health`.
+   - Cargar las variables de `apps/backend/.env.example` (`DATABASE_URL`, `JWT_SECRET`, `CLOUDINARY_*`, `FRONTEND_URL`).
+   - Al arrancar el contenedor ejecuta automáticamente `npx prisma migrate deploy && node dist/src/main`.
+   - Para cargar el usuario administrador inicial por única vez desde tu PC apuntando a Neon:
+     ```powershell
+     $env:DATABASE_URL="postgresql://..."
+     pnpm --filter backend prisma:seed
+     ```
+3. **Frontend PWA en Vercel:**
+   - Importar el repositorio con **Root Directory:** `apps/frontend`.
+   - En `apps/frontend/vercel.json`, reemplazar `REEMPLAZAR-CON-TU-BACKEND.onrender.com` por la URL real de Render.
+   - Deploy: Vercel detecta `vercel.json`, compila con `pnpm run build` y sirve `dist/frontend/browser` con proxy `/api/*` al backend (mismo dominio, sin problemas de CORS).
+   - Actualizar `FRONTEND_URL` en Render con la URL final `https://....vercel.app`.
+
+---
+
+## Opción 2: Producción sin cold starts (~\$5/mes)
+Stack: **Railway Hobby (Backend + PostgreSQL)** + **Vercel (Frontend PWA)**.
+
+1. En **Railway**, crear un proyecto con servicio **PostgreSQL** + servicio desde GitHub usando `apps/backend/Dockerfile` (`Root Directory: .`).
+2. Vincular `DATABASE_URL` al Postgres de Railway y completar las variables de `apps/backend/.env.example`.
+3. Actualizar `apps/frontend/vercel.json` con la URL pública de Railway y redesplegar en Vercel.
+
+---
+
+## Verificación PWA post-deploy
+1. Abrir la URL `https://...vercel.app/admin` desde Chrome Android o Safari iOS.
+2. En **Chrome Android**: aparece el botón **Instalar App** en la barra superior de `/admin` (o desde menú Chrome → *Instalar aplicación*).
+3. En **Safari iOS**: Compartir → *Agregar a pantalla de inicio* (toma `apple-touch-icon-180x180.png` y título `Mecánica Gordillo`).

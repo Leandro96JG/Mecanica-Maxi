@@ -1,0 +1,16 @@
+node_modules
+.git
+.gitignore
+dist
+coverage
+uploads
+.env
+.env.*
+!.env.example
+apps/backend/dist
+apps/backend/coverage
+apps/backend/uploads
+apps/backend/.env
+apps/frontend/dist
+apps/frontend/.angular
+*.log

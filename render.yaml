@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: mecanica-gordillo-api
+    runtime: docker
+    dockerfilePath: ./apps/backend/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3000"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: FRONTEND_URL
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: TALLER_NOMBRE
+        value: Mecánica Gordillo
+      - key: TALLER_CIUDAD
+        value: La Rioja, Argentina
+      - key: TALLER_WHATSAPP
+        value: "+5493804201750"
+      - key: TALLER_DIRECCION
+        value: Barrio Argentino, entre calle Cdad de San Rafael y Pcia de Formosa, La Rioja, Argentina
