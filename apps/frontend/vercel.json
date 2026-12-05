@@ -7,7 +7,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://REEMPLAZAR-CON-TU-BACKEND.onrender.com/api/:path*"
+      "destination": "https://backend-production-4831d158.up.railway.app/api/:path*"
     },
     {
       "source": "/((?!api(?:/|$)|icons/|images/|ngsw-worker\\.js$|ngsw\\.json$|manifest\\.webmanifest$|icon\\.svg$|robots\\.txt$|sitemap\\.xml$|.*\\..*).*)",
