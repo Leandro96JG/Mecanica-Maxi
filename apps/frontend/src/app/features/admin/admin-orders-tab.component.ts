@@ -1,0 +1,778 @@
+import { Component, ChangeDetectionStrategy, computed, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { AuthService } from '../../core/services/auth.service';
+import { OrdersService } from '../../core/services/orders.service';
+import { EstadoOrden } from '../../core/models/order.model';
+import { OrderCard } from '../../core/models/workshop.models';
+import { AdminWorkspaceService } from './admin-workspace.service';
+import { SkeletonCardComponent } from '../common/skeleton-card.component';
+
+export type OrderFilter = 'activos' | 'pendientes' | 'aprobados' | 'entregados' | 'cancelados' | 'todos';
+
+@Component({
+  selector: 'app-admin-orders-tab',
+  standalone: true,
+  imports: [CommonModule, FormsModule, RouterLink, SkeletonCardComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:click)': 'onDocumentClick($event)' },
+  template: `
+    <section class="fade-up space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h1 class="text-xl sm:text-2xl font-bold text-primary">Autos en el taller</h1>
+          <p class="text-sm text-muted">
+            {{ ws.ordersList().length }} cargadas
+            @if (ws.totalOrdersCount() > ws.ordersList().length) {
+              de {{ ws.totalOrdersCount() }} en total
+            }
+          </p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            (click)="ws.loadOrders(1, false)"
+            [disabled]="ws.isLoadingOrders()"
+            aria-label="Actualizar lista"
+            title="Actualizar lista"
+            class="h-11 w-11 rounded-xl bg-card hover:bg-elevated border border-border-subtle flex items-center justify-center text-secondary hover:text-primary transition-colors cursor-pointer"
+          >
+            <i class="bx bx-refresh text-xl" [class.bx-spin]="ws.isLoadingOrders()"></i>
+          </button>
+          <button
+            type="button"
+            (click)="ws.openNewOrderModal()"
+            class="hidden lg:flex h-12 px-6 rounded-xl bg-volt hover:bg-volt-hover text-white text-base font-bold items-center gap-2 shadow-volt-glow active:scale-95 transition-all cursor-pointer"
+          >
+            <i class="bx bx-plus text-2xl"></i>
+            <span>Nuevo ingreso</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Bento Strip de KPIs Rápidos Clickeables -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <button
+          type="button"
+          (click)="orderFilter.set('pendientes')"
+          class="rounded-2xl bg-card border border-border-subtle hover:border-amber-500/40 p-3 text-left transition-colors cursor-pointer"
+        >
+          <span class="block text-[11px] font-tech uppercase tracking-wider text-muted">Sin presupuesto</span>
+          <span class="mt-1 block font-mono text-2xl font-bold text-amber-500">{{ cockpitCounts().sinPresupuesto }}</span>
+        </button>
+        <button
+          type="button"
+          (click)="orderFilter.set('pendientes')"
+          class="rounded-2xl bg-card border border-border-subtle hover:border-volt/40 p-3 text-left transition-colors cursor-pointer"
+        >
+          <span class="block text-[11px] font-tech uppercase tracking-wider text-muted">Esperando firma</span>
+          <span class="mt-1 block font-mono text-2xl font-bold text-volt">{{ cockpitCounts().esperandoFirma }}</span>
+        </button>
+        <button
+          type="button"
+          (click)="orderFilter.set('aprobados')"
+          class="rounded-2xl bg-card border border-border-subtle hover:border-sky-500/40 p-3 text-left transition-colors cursor-pointer"
+        >
+          <span class="block text-[11px] font-tech uppercase tracking-wider text-muted">En reparación</span>
+          <span class="mt-1 block font-mono text-2xl font-bold text-sky-400">{{ cockpitCounts().enReparacion }}</span>
+        </button>
+        <button
+          type="button"
+          (click)="orderFilter.set('aprobados')"
+          class="rounded-2xl bg-card border border-border-subtle hover:border-emerald-500/40 p-3 text-left transition-colors cursor-pointer"
+        >
+          <span class="block text-[11px] font-tech uppercase tracking-wider text-muted">Listos retirar</span>
+          <span class="mt-1 block font-mono text-2xl font-bold text-emerald-500">{{ cockpitCounts().listos }}</span>
+        </button>
+      </div>
+
+      <!-- Buscador + Filtro por mecánico -->
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <div class="relative flex-1">
+          <i class="bx bx-search text-lg text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input
+            type="text"
+            [ngModel]="orderSearchInput()"
+            (ngModelChange)="orderSearchInput.set($event)"
+            placeholder="Buscar patente, cliente, código o modelo..."
+            class="w-full h-11 pl-10 pr-10 rounded-xl bg-card border border-border-subtle text-sm text-primary placeholder:text-muted focus:outline-none focus:border-volt"
+          />
+          @if (orderSearchInput()) {
+            <button
+              type="button"
+              (click)="orderSearchInput.set('')"
+              aria-label="Limpiar búsqueda"
+              class="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-lg text-muted hover:text-primary flex items-center justify-center cursor-pointer"
+            >
+              <i class="bx bx-x text-xl"></i>
+            </button>
+          }
+        </div>
+
+        @if (ws.mechanics().length > 0) {
+          <select
+            [ngModel]="selectedMechanicId()"
+            (ngModelChange)="selectedMechanicId.set($event)"
+            aria-label="Filtrar por mecánico"
+            class="h-11 px-3 rounded-xl bg-card border border-border-subtle text-sm text-primary focus:outline-none focus:border-volt sm:w-52"
+          >
+            <option value="">Todos los mecánicos</option>
+            @for (m of ws.mechanics(); track m.id) {
+              <option [value]="m.id">{{ m.nombre }}</option>
+            }
+          </select>
+        }
+      </div>
+
+      <!-- Filtros -->
+      <div class="flex gap-2 overflow-x-auto pb-1 max-w-full">
+        @for (f of filters; track f.id) {
+          <button
+            type="button"
+            (click)="orderFilter.set(f.id)"
+            class="h-10 px-4 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap border transition-colors duration-200 cursor-pointer"
+            [class.bg-volt]="orderFilter() === f.id"
+            [class.text-white]="orderFilter() === f.id"
+            [class.border-volt]="orderFilter() === f.id"
+            [class.bg-card]="orderFilter() !== f.id"
+            [class.text-secondary]="orderFilter() !== f.id"
+            [class.border-border-subtle]="orderFilter() !== f.id"
+          >
+            {{ f.label }} ({{ filterCounts()[f.id] }})
+          </button>
+        }
+      </div>
+
+      @if (ws.ordersError()) {
+        <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 flex items-center justify-between gap-3 text-sm text-rose-400">
+          <span>{{ ws.ordersError() }}</span>
+          <button
+            type="button"
+            (click)="ws.loadOrders(1, false)"
+            class="px-4 py-2 rounded-xl bg-rose-500 text-white text-xs font-bold cursor-pointer"
+          >
+            Reintentar
+          </button>
+        </div>
+      }
+
+      <!-- Lista de autos -->
+      @if (ws.isLoadingOrders() && ws.ordersList().length === 0) {
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <app-skeleton-card variant="order-card" [count]="4" />
+        </div>
+      } @else if (filteredOrders().length > 0) {
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          @for (ord of filteredOrders(); track ord.id) {
+            <article
+              class="fade-up relative rounded-2xl bg-card border border-border-subtle p-4 flex flex-col gap-3 hover:border-volt/40 transition-colors"
+              [class.z-30]="openMenuOrderId() === ord.id"
+            >
+              <div class="flex items-start justify-between gap-2 relative order-menu-zone">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="plate-badge text-xs shrink-0">{{ ord.vehiculo?.patente || 'SIN PATENTE' }}</span>
+                  @if (agingWarning(ord); as warn) {
+                    <span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-bold whitespace-nowrap">
+                      {{ warn }}
+                    </span>
+                  }
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span
+                    class="px-3 py-1 rounded-full text-xs font-bold border whitespace-nowrap"
+                    [class]="getStatusBadgeClass(ord)"
+                  >
+                    {{ getOrderListBadge(ord) }}
+                  </span>
+                  <button
+                    type="button"
+                    (click)="toggleOrderMenu(ord.id)"
+                    aria-label="Más opciones"
+                    title="Más opciones"
+                    class="h-8 w-8 rounded-lg bg-elevated hover:bg-canvas border border-border-subtle flex items-center justify-center text-secondary hover:text-primary transition-colors cursor-pointer"
+                  >
+                    <i class="bx bx-dots-vertical-rounded text-lg"></i>
+                  </button>
+                </div>
+
+                @if (openMenuOrderId() === ord.id) {
+                  <div class="absolute right-0 top-10 z-20 w-56 rounded-2xl bg-surface border border-border-subtle shadow-2xl p-1.5 space-y-1">
+                    <button
+                      type="button"
+                      (click)="openMenuOrderId.set(null); ws.openDetailDrawer(ord)"
+                      class="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-primary hover:bg-elevated flex items-center gap-2 cursor-pointer"
+                    >
+                      <i class="bx bx-wallet text-base text-emerald-500"></i>
+                      <span>Detalle y Cobros / Señas</span>
+                    </button>
+                    <button
+                      type="button"
+                      (click)="openEditDetailsFromOrder(ord)"
+                      class="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-primary hover:bg-elevated flex items-center gap-2 cursor-pointer"
+                    >
+                      <i class="bx bx-edit-alt text-base text-volt"></i>
+                      <span>Editar WhatsApp / auto</span>
+                    </button>
+                    <button
+                      type="button"
+                      (click)="copyOrderLink(ord)"
+                      class="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-primary hover:bg-elevated flex items-center gap-2 cursor-pointer"
+                    >
+                      <i class="bx bx-copy text-base text-volt"></i>
+                      <span>Copiar link</span>
+                    </button>
+                    @if (ws.previousStatusOf(ord); as prev) {
+                      <button
+                        type="button"
+                        (click)="revertOrderStatus(ord, prev.status)"
+                        class="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-primary hover:bg-elevated flex items-center gap-2 cursor-pointer"
+                      >
+                        <i class="bx bx-undo text-base text-amber-500"></i>
+                        <span>Volver a {{ prev.label }}</span>
+                      </button>
+                    }
+                    @if (canCancelOrder(ord)) {
+                      <button
+                        type="button"
+                        (click)="requestOrderRemoval(ord, 'cancel')"
+                        class="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-amber-500 hover:bg-amber-500/10 flex items-center gap-2 cursor-pointer"
+                      >
+                        <i class="bx bx-block text-base"></i>
+                        <span>Cancelar orden</span>
+                      </button>
+                    }
+                    @if (canDeleteOrder(ord)) {
+                      <button
+                        type="button"
+                        (click)="requestOrderRemoval(ord, 'delete')"
+                        class="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-rose-500 hover:bg-rose-500/10 flex items-center gap-2 cursor-pointer"
+                      >
+                        <i class="bx bx-trash text-base"></i>
+                        <span>Eliminar orden</span>
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+
+              <div class="min-w-0 flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <h2 class="text-lg font-bold text-primary truncate">
+                    {{ ord.vehiculo?.marca }} {{ ord.vehiculo?.modelo }}
+                  </h2>
+                  <p class="text-sm text-secondary truncate">
+                    <i class="bx bx-user align-middle"></i>
+                    {{ ord.cliente?.nombre || 'Cliente sin nombre' }}
+                    @if (ord.mecanico?.nombre) {
+                      <span class="text-xs text-muted"> · Mec: {{ ord.mecanico?.nombre }}</span>
+                    }
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  (click)="ws.openDetailDrawer(ord)"
+                  class="px-2.5 py-1 rounded-lg bg-elevated hover:bg-canvas border border-border-subtle text-[11px] font-bold text-primary shrink-0 cursor-pointer"
+                >
+                  Detalle
+                </button>
+              </div>
+
+              <div class="flex items-end justify-between gap-2">
+                <div>
+                  <span class="block text-xs text-muted">
+                    {{ ws.isOrderApproved(ord) ? 'Aprobado' : (ws.hasMotivos(ord) ? 'Presupuesto' : 'Ingreso registrado') }}
+                  </span>
+                  @if (ws.hasMotivos(ord) || ws.isOrderApproved(ord)) {
+                    <span class="text-xl font-bold text-primary font-mono">
+                      $ {{ (ws.isOrderApproved(ord) ? ord.totalAprobado : ord.totalCotizado) | number:'1.0-0' }}
+                    </span>
+                  } @else {
+                    <span class="text-sm font-semibold text-secondary">Sin presupuesto todavía</span>
+                  }
+                </div>
+                <div class="text-right text-xs">
+                  @if (ws.getTotalCobrado(ord) > 0) {
+                    <span class="block text-emerald-500 font-mono font-bold">
+                      Cobrado $ {{ ws.getTotalCobrado(ord) | number:'1.0-0' }}
+                    </span>
+                  }
+                  @if (ws.isOrderPartiallyApproved(ord)) {
+                    <span class="text-muted">de $ {{ ord.totalCotizado | number:'1.0-0' }}</span>
+                  }
+                </div>
+              </div>
+
+              @if (ord.evidencias?.length) {
+                <button
+                  type="button"
+                  (click)="ws.openPhotos(ord)"
+                  class="flex items-center gap-2 p-2 rounded-xl bg-elevated hover:bg-canvas border border-border-subtle transition-colors text-left cursor-pointer"
+                >
+                  <div class="flex -space-x-2 shrink-0">
+                    @for (ev of (ord.evidencias || []).slice(0, 3); track ev.id) {
+                      <img [src]="ev.url" alt="" class="h-9 w-9 rounded-lg object-cover border-2 border-card bg-canvas" />
+                    }
+                  </div>
+                  <span class="text-xs font-semibold text-secondary flex-1 truncate">
+                    {{ ord.evidencias!.length }} {{ ord.evidencias!.length === 1 ? 'foto guardada' : 'fotos guardadas' }}
+                  </span>
+                  <span class="text-xs font-bold text-volt shrink-0">Ver / sumar</span>
+                </button>
+              }
+
+              <!-- Acción principal según estado del auto -->
+              @if (!ws.isOrderApproved(ord) && ord.estado !== 'CANCELADO' && !ws.hasMotivos(ord)) {
+                <button
+                  type="button"
+                  (click)="ws.openBudget(ord)"
+                  class="h-12 rounded-xl bg-volt hover:bg-volt-hover text-white text-base font-bold flex items-center justify-center gap-2 shadow-volt-glow active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  <i class="bx bx-receipt text-xl"></i>
+                  <span>Cargar presupuesto</span>
+                </button>
+              } @else if (ord.estado === 'APROBADO') {
+                <button
+                  type="button"
+                  [disabled]="statusUpdatingId() === ord.id"
+                  (click)="changeOrderStatus(ord, 'EN_REPARACION')"
+                  class="h-12 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-base font-bold flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-60 transition-all cursor-pointer"
+                >
+                  <i class="bx bx-wrench text-xl"></i>
+                  <span>{{ statusUpdatingId() === ord.id ? 'Actualizando...' : 'Pasar a reparación' }}</span>
+                </button>
+              } @else if (ord.estado === 'EN_REPARACION') {
+                <button
+                  type="button"
+                  [disabled]="statusUpdatingId() === ord.id"
+                  (click)="changeOrderStatus(ord, 'LISTO')"
+                  class="h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-base font-bold flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-60 transition-all cursor-pointer"
+                >
+                  <i class="bx bx-check-double text-2xl"></i>
+                  <span>{{ statusUpdatingId() === ord.id ? 'Actualizando...' : 'Marcar listo para retirar' }}</span>
+                </button>
+              } @else if (ord.estado === 'LISTO') {
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <a
+                    [href]="whatsappUrl(ord)"
+                    target="_blank"
+                    rel="noopener"
+                    class="h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
+                  >
+                    <i class="bx bxl-whatsapp text-2xl"></i>
+                    <span>Avisar auto listo</span>
+                  </a>
+                  <button
+                    type="button"
+                    [disabled]="statusUpdatingId() === ord.id"
+                    (click)="changeOrderStatus(ord, 'ENTREGADO')"
+                    class="h-12 rounded-xl bg-elevated hover:bg-canvas border border-border-subtle text-primary text-sm font-bold flex items-center justify-center gap-1.5 disabled:opacity-60 transition-all cursor-pointer"
+                  >
+                    <i class="bx bx-car text-xl text-emerald-500"></i>
+                    <span>{{ statusUpdatingId() === ord.id ? '...' : 'Marcar entregado' }}</span>
+                  </button>
+                </div>
+              } @else if (ord.estado !== 'ENTREGADO' && ord.estado !== 'CANCELADO') {
+                <a
+                  [href]="whatsappUrl(ord)"
+                  target="_blank"
+                  rel="noopener"
+                  class="h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-base font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
+                >
+                  <i class="bx bxl-whatsapp text-2xl"></i>
+                  <span>Enviar por WhatsApp</span>
+                </a>
+              }
+
+              <div class="grid gap-2" [class.grid-cols-4]="canEditBudget(ord)" [class.grid-cols-3]="!canEditBudget(ord)">
+                <button
+                  type="button"
+                  (click)="ws.openPhotos(ord)"
+                  class="h-11 rounded-xl bg-elevated hover:bg-canvas border border-border-subtle text-xs sm:text-sm font-semibold text-primary flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                >
+                  <i class="bx bx-camera text-base sm:text-lg text-volt"></i>
+                  <span>Fotos ({{ ord.evidencias?.length || 0 }})</span>
+                </button>
+                @if (canEditBudget(ord)) {
+                  <button
+                    type="button"
+                    (click)="ws.openBudget(ord)"
+                    class="h-11 rounded-xl bg-elevated hover:bg-canvas border border-border-subtle text-xs sm:text-sm font-semibold text-primary flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                  >
+                    <i class="bx bx-edit text-base sm:text-lg text-volt"></i>
+                    <span>Editar</span>
+                  </button>
+                }
+                <button
+                  type="button"
+                  (click)="ws.openPdf(ord)"
+                  class="h-11 rounded-xl bg-elevated hover:bg-canvas border border-border-subtle text-xs sm:text-sm font-semibold text-primary flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                >
+                  <i class="bx bx-file text-base sm:text-lg"></i>
+                  <span>PDF</span>
+                </button>
+                <a
+                  [routerLink]="'/orden/' + ord.hashToken"
+                  target="_blank"
+                  class="h-11 rounded-xl bg-elevated hover:bg-canvas border border-border-subtle text-xs sm:text-sm font-semibold text-primary flex items-center justify-center gap-1 transition-colors"
+                >
+                  <i class="bx bx-link-external text-base sm:text-lg"></i>
+                  <span>Abrir</span>
+                </a>
+              </div>
+            </article>
+          }
+        </div>
+
+        @if (ws.currentPage() < ws.totalPages()) {
+          <div class="pt-2 flex justify-center">
+            <button
+              type="button"
+              [disabled]="ws.isLoadingOrders()"
+              (click)="ws.loadOrders(ws.currentPage() + 1, true)"
+              class="h-11 px-6 rounded-full bg-card hover:bg-elevated border border-border-subtle text-xs font-tech font-bold uppercase tracking-wider text-primary cursor-pointer"
+            >
+              {{ ws.isLoadingOrders() ? 'Cargando...' : 'Cargar más órdenes' }}
+            </button>
+          </div>
+        }
+      } @else {
+        <div class="fade-up rounded-2xl bg-card border border-dashed border-border-subtle p-8 text-center flex flex-col items-center gap-3">
+          <div class="h-14 w-14 rounded-2xl bg-elevated flex items-center justify-center text-volt">
+            <i class="bx bx-car text-3xl"></i>
+          </div>
+          @if (ws.ordersList().length === 0) {
+            <p class="text-base font-semibold text-primary">Todavía no hay autos en el taller</p>
+            <p class="text-sm text-muted">Cargá el primero con el botón de abajo.</p>
+          } @else {
+            <p class="text-base font-semibold text-primary">No hay autos con este filtro</p>
+            <button
+              type="button"
+              (click)="orderFilter.set('todos'); orderSearchInput.set(''); selectedMechanicId.set('')"
+              class="text-xs font-bold text-volt hover:underline cursor-pointer"
+            >
+              Ver todas las órdenes
+            </button>
+          }
+          <button
+            type="button"
+            (click)="ws.openNewOrderModal()"
+            class="mt-1 h-12 px-6 rounded-xl bg-volt hover:bg-volt-hover text-white text-base font-bold flex items-center gap-2 shadow-volt-glow active:scale-95 transition-all cursor-pointer"
+          >
+            <i class="bx bx-plus text-2xl"></i>
+            <span>Nuevo ingreso</span>
+          </button>
+        </div>
+      }
+
+      @if (confirmOrderAction(); as act) {
+        <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div class="fade-up w-full max-w-sm bg-surface rounded-2xl p-5 shadow-2xl border border-border-subtle space-y-4">
+            <h3 class="text-lg font-bold text-primary">
+              {{ act.mode === 'delete' ? '¿Eliminar esta orden?' : '¿Cancelar esta orden?' }}
+            </h3>
+            <p class="text-sm text-secondary">
+              {{ act.order.vehiculo?.patente || 'SIN PATENTE' }} · {{ act.order.vehiculo?.marca }} {{ act.order.vehiculo?.modelo }}.
+              {{ act.mode === 'delete'
+                ? 'Se borrará del taller y de los números del mes.'
+                : 'Pasará a Canceladas conservando la firma y el historial.' }}
+            </p>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                (click)="confirmOrderAction.set(null)"
+                [disabled]="isRemovingOrder()"
+                class="h-12 rounded-xl border border-border-subtle text-sm font-semibold text-secondary hover:text-primary bg-canvas cursor-pointer"
+              >
+                Volver
+              </button>
+              <button
+                type="button"
+                (click)="executeOrderRemoval()"
+                [disabled]="isRemovingOrder()"
+                class="h-12 rounded-xl text-white text-sm font-bold disabled:opacity-50 cursor-pointer"
+                [class.bg-rose-600]="act.mode === 'delete'"
+                [class.hover:bg-rose-700]="act.mode === 'delete'"
+                [class.bg-amber-600]="act.mode === 'cancel'"
+                [class.hover:bg-amber-700]="act.mode === 'cancel'"
+              >
+                {{ isRemovingOrder() ? '...' : (act.mode === 'delete' ? 'Sí, eliminar' : 'Sí, cancelar') }}
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+    </section>
+  `,
+})
+export class AdminOrdersTabComponent {
+  readonly ws = inject(AdminWorkspaceService);
+  private readonly ordersService = inject(OrdersService);
+  private readonly authService = inject(AuthService);
+
+  readonly filters: ReadonlyArray<{ id: OrderFilter; label: string }> = [
+    { id: 'activos', label: 'Activos' },
+    { id: 'pendientes', label: 'Esperando firma' },
+    { id: 'aprobados', label: 'Aprobados' },
+    { id: 'entregados', label: 'Entregados' },
+    { id: 'cancelados', label: 'Cancelados' },
+    { id: 'todos', label: 'Todos' },
+  ];
+
+  readonly orderFilter = signal<OrderFilter>('activos');
+  readonly orderSearchInput = signal<string>('');
+  readonly selectedMechanicId = signal<string>('');
+  readonly statusUpdatingId = signal<string | null>(null);
+  readonly openMenuOrderId = signal<string | null>(null);
+  readonly confirmOrderAction = signal<{ order: OrderCard; mode: 'delete' | 'cancel' } | null>(null);
+  readonly isRemovingOrder = signal<boolean>(false);
+
+  private isClosedOrder(ord: OrderCard): boolean {
+    return ord.estado === 'ENTREGADO' || ord.estado === 'CANCELADO';
+  }
+
+  readonly cockpitCounts = computed(() => {
+    const activos = this.ws.ordersList().filter((o) => !this.isClosedOrder(o));
+    return {
+      sinPresupuesto: activos.filter((o) => !this.ws.isOrderApproved(o) && !this.ws.hasMotivos(o)).length,
+      esperandoFirma: activos.filter((o) => !this.ws.isOrderApproved(o) && this.ws.hasMotivos(o)).length,
+      enReparacion: activos.filter((o) => o.estado === 'EN_REPARACION').length,
+      listos: activos.filter((o) => o.estado === 'LISTO').length,
+    };
+  });
+
+  readonly filterCounts = computed<Record<OrderFilter, number>>(() => {
+    const list = this.ws.ordersList();
+    const activosList = list.filter((o) => !this.isClosedOrder(o));
+    const aprobados = activosList.filter((o) => this.ws.isOrderApproved(o)).length;
+    const entregados = list.filter((o) => o.estado === 'ENTREGADO').length;
+    const cancelados = list.filter((o) => o.estado === 'CANCELADO').length;
+    return {
+      activos: activosList.length,
+      pendientes: activosList.length - aprobados,
+      aprobados,
+      entregados,
+      cancelados,
+      todos: list.length,
+    };
+  });
+
+  readonly filteredOrders = computed(() => {
+    const list = this.ws.ordersList();
+    const q = this.orderSearchInput().trim().toLowerCase().replace(/\s+/g, '');
+    const mechId = this.selectedMechanicId();
+
+    const byTab = (() => {
+      switch (this.orderFilter()) {
+        case 'pendientes':
+          return list.filter((o) => !this.isClosedOrder(o) && !this.ws.isOrderApproved(o));
+        case 'aprobados':
+          return list.filter((o) => !this.isClosedOrder(o) && this.ws.isOrderApproved(o));
+        case 'entregados':
+          return list.filter((o) => o.estado === 'ENTREGADO');
+        case 'cancelados':
+          return list.filter((o) => o.estado === 'CANCELADO');
+        case 'todos':
+          return list;
+        case 'activos':
+        default:
+          return list.filter((o) => !this.isClosedOrder(o));
+      }
+    })();
+
+    const byMech = mechId ? byTab.filter((o) => o.usuarioId === mechId) : byTab;
+
+    if (!q) return byMech;
+    return byMech.filter((o) => {
+      const hay = [
+        o.vehiculo?.patente,
+        o.vehiculo?.marca,
+        o.vehiculo?.modelo,
+        o.cliente?.nombre,
+        o.codigoOrden,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .replace(/\s+/g, '');
+      return hay.includes(q);
+    });
+  });
+
+  agingWarning(ord: OrderCard): string | null {
+    const refDateStr = ord.updatedAt || ord.fechaIngreso;
+    if (!refDateStr) return null;
+    const hours = (Date.now() - new Date(refDateStr).getTime()) / (1000 * 60 * 60);
+    if (ord.estado === 'COTIZADO' && hours >= 24) {
+      const days = Math.floor(hours / 24);
+      return `${days}d sin firma`;
+    }
+    if (ord.estado === 'LISTO' && hours >= 48) {
+      const days = Math.floor(hours / 24);
+      return `${days}d sin retirar`;
+    }
+    return null;
+  }
+
+  toggleOrderMenu(orderId: string): void {
+    this.openMenuOrderId.update((cur) => (cur === orderId ? null : orderId));
+  }
+
+  onDocumentClick(event: Event): void {
+    if (!this.openMenuOrderId()) return;
+    const target = event.target as HTMLElement | null;
+    if (!target?.closest('.order-menu-zone')) {
+      this.openMenuOrderId.set(null);
+    }
+  }
+
+  openEditDetailsFromOrder(order: OrderCard): void {
+    this.openMenuOrderId.set(null);
+    this.ws.openEditDetails({
+      orderId: order.id,
+      kilometrajeIngreso: order.kilometrajeIngreso,
+      nivelCombustible: order.nivelCombustible,
+      observacionesRecepcion: order.observacionesRecepcion,
+      fechaEstimadaEntrega: order.fechaEstimadaEntrega,
+      usuarioId: order.usuarioId,
+      vehiculo: order.vehiculo || null,
+      cliente: order.cliente || null,
+    });
+  }
+
+  async copyOrderLink(order: OrderCard): Promise<void> {
+    this.openMenuOrderId.set(null);
+    const link = `${window.location.origin}/orden/${order.hashToken}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      this.ws.showToast('¡Link copiado!');
+    } catch {
+      this.ws.showToast('No se pudo copiar el link');
+    }
+  }
+
+  async revertOrderStatus(ord: OrderCard, prevStatus: EstadoOrden): Promise<void> {
+    this.openMenuOrderId.set(null);
+    await this.changeOrderStatus(ord, prevStatus);
+    this.ws.showToast('Estado actualizado');
+  }
+
+  canDeleteOrder(ord: OrderCard): boolean {
+    return (
+      this.authService.isAdmin() &&
+      !ord.firma &&
+      ['EN_TALLER', 'COTIZADO', 'CANCELADO'].includes(ord.estado)
+    );
+  }
+
+  canCancelOrder(ord: OrderCard): boolean {
+    return ord.estado !== 'CANCELADO' && ord.estado !== 'ENTREGADO';
+  }
+
+  requestOrderRemoval(ord: OrderCard, mode: 'delete' | 'cancel'): void {
+    this.openMenuOrderId.set(null);
+    this.confirmOrderAction.set({ order: ord, mode });
+  }
+
+  async executeOrderRemoval(): Promise<void> {
+    const act = this.confirmOrderAction();
+    if (!act) return;
+    this.isRemovingOrder.set(true);
+    try {
+      if (act.mode === 'delete') {
+        await firstValueFrom(this.ordersService.deleteOrder(act.order.id));
+        this.ws.removeOrderFromList(act.order.id);
+        this.ws.showToast('Orden eliminada');
+      } else {
+        const updated = await firstValueFrom(
+          this.ordersService.updateOrderStatus(act.order.id, 'CANCELADO')
+        );
+        this.ws.upsertOrder(updated);
+        this.ws.showToast('Orden cancelada');
+      }
+      void this.ws.loadMonthlyStats();
+      this.confirmOrderAction.set(null);
+    } catch {
+      this.ws.showToast('No se pudo completar la acción');
+    } finally {
+      this.isRemovingOrder.set(false);
+    }
+  }
+
+  async changeOrderStatus(order: OrderCard, nextStatus: EstadoOrden): Promise<void> {
+    this.statusUpdatingId.set(order.id);
+    try {
+      const updated = await firstValueFrom(
+        this.ordersService.updateOrderStatus(order.id, nextStatus)
+      );
+      this.ws.upsertOrder(updated);
+      void this.ws.loadMonthlyStats();
+    } finally {
+      this.statusUpdatingId.set(null);
+    }
+  }
+
+  canEditBudget(ord: OrderCard): boolean {
+    return !this.ws.isOrderApproved(ord) && ord.estado !== 'CANCELADO';
+  }
+
+  whatsappUrl(order: OrderCard): string {
+    const link = `${window.location.origin}/orden/${order.hashToken}`;
+    const nombre = order.cliente?.nombre?.trim();
+    const auto = [order.vehiculo?.marca, order.vehiculo?.modelo].filter(Boolean).join(' ');
+    const patente = order.vehiculo?.patente ? ` (${order.vehiculo.patente})` : '';
+    const hasBudget = this.ws.hasMotivos(order);
+
+    let text: string;
+    if (order.estado === 'LISTO') {
+      text = `Hola${nombre ? ' ' + nombre : ''}! Tu ${auto || 'vehículo'}${patente} ya está listo para retirar en Mecánica Gordillo. Podés ver el detalle acá: ${link}`;
+    } else if (hasBudget) {
+      text = `Hola${nombre ? ' ' + nombre : ''}! Te mando el presupuesto de tu ${auto || 'vehículo'}${patente}. Podés verlo y aprobarlo desde acá: ${link}`;
+    } else {
+      text = `Hola${nombre ? ' ' + nombre : ''}! Registramos el ingreso de tu ${auto || 'vehículo'}${patente} en Mecánica Gordillo. Podés seguir el estado acá: ${link}`;
+    }
+
+    const digits = (order.cliente?.telefono ?? '').replace(/\D/g, '').replace(/^0+/, '');
+    const phone = digits ? (digits.startsWith('54') ? digits : `549${digits}`) : '';
+    return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+  }
+
+  getOrderListBadge(ord: OrderCard): string {
+    switch (ord.estado) {
+      case 'ENTREGADO':
+        return 'Entregado';
+      case 'CANCELADO':
+        return 'Cancelado';
+      case 'LISTO':
+        return 'Listo para retirar';
+      case 'EN_REPARACION':
+        return 'En reparación';
+      case 'APROBADO':
+        return this.ws.isOrderPartiallyApproved(ord) ? 'Aprobado parcial' : 'Aprobado';
+      default:
+        return this.ws.hasMotivos(ord) ? 'Esperando firma' : 'Sin presupuesto';
+    }
+  }
+
+  getStatusBadgeClass(ord: OrderCard): string {
+    switch (ord.estado) {
+      case 'ENTREGADO':
+        return 'bg-zinc-500/15 text-secondary border-border-subtle';
+      case 'CANCELADO':
+        return 'bg-rose-500/15 text-rose-500 border-rose-500/30';
+      case 'LISTO':
+        return 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-emerald-500/40';
+      case 'EN_REPARACION':
+        return 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30';
+      case 'APROBADO':
+        return this.ws.isOrderPartiallyApproved(ord)
+          ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30'
+          : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30';
+      default:
+        return this.ws.hasMotivos(ord)
+          ? 'bg-volt/10 text-volt border-volt/30'
+          : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30';
+    }
+  }
+}

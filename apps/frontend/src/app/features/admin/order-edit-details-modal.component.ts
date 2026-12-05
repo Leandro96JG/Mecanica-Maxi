@@ -12,6 +12,8 @@ import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { FicheroService } from '../../core/services/fichero.service';
 import { OrdersService } from '../../core/services/orders.service';
+import { MechanicOption } from '../../core/models/workshop.models';
+import { EditDetailsTarget } from './admin-workspace.service';
 import { formatStandardPlate, normalizePlateSearch } from '../../core/utils/plate-formatter';
 
 @Component({
@@ -196,6 +198,29 @@ import { formatStandardPlate, normalizePlateSearch } from '../../core/utils/plat
                 </div>
               </div>
 
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-secondary mb-1">Fecha estimada de entrega</label>
+                  <input
+                    type="date"
+                    [(ngModel)]="fechaEstimadaEntrega"
+                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-sm font-mono text-primary focus:outline-none focus:border-volt"
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-secondary mb-1">Mecánico asignado</label>
+                  <select
+                    [(ngModel)]="usuarioId"
+                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-sm text-primary focus:outline-none focus:border-volt"
+                  >
+                    <option value="">Sin asignar</option>
+                    @for (m of mechanics(); track m.id) {
+                      <option [value]="m.id">{{ m.nombre }}</option>
+                    }
+                  </select>
+                </div>
+              </div>
+
               <div>
                 <label class="block text-xs font-semibold text-secondary mb-1">Observaciones</label>
                 <textarea
@@ -248,14 +273,8 @@ export class OrderEditDetailsModalComponent implements OnInit {
   private readonly ficheroService = inject(FicheroService);
   private readonly ordersService = inject(OrdersService);
 
-  target = input.required<{
-    orderId?: string | null;
-    kilometrajeIngreso?: number | null;
-    nivelCombustible?: string | null;
-    observacionesRecepcion?: string | null;
-    vehiculo?: any;
-    cliente?: any;
-  }>();
+  target = input.required<EditDetailsTarget>();
+  mechanics = input<MechanicOption[]>([]);
 
   close = output<void>();
   saved = output<void>();
@@ -279,6 +298,8 @@ export class OrderEditDetailsModalComponent implements OnInit {
   kilometraje: number | null = 0;
   readonly selectedNivel = signal('1/2');
   observaciones = '';
+  fechaEstimadaEntrega = '';
+  usuarioId = '';
 
   readonly isSaving = signal(false);
   readonly errorMsg = signal('');
@@ -310,6 +331,8 @@ export class OrderEditDetailsModalComponent implements OnInit {
       this.kilometraje = t?.kilometrajeIngreso ?? 0;
       this.selectedNivel.set(t?.nivelCombustible || '1/2');
       this.observaciones = t?.observacionesRecepcion || '';
+      this.fechaEstimadaEntrega = t?.fechaEstimadaEntrega ? String(t.fechaEstimadaEntrega).slice(0, 10) : '';
+      this.usuarioId = t?.usuarioId || '';
     }
   }
 
@@ -369,14 +392,19 @@ export class OrderEditDetailsModalComponent implements OnInit {
             kilometrajeIngreso: Math.max(0, Math.trunc(Number(this.kilometraje) || 0)),
             nivelCombustible: this.selectedNivel(),
             observacionesRecepcion: this.observaciones,
+            fechaEstimadaEntrega: this.fechaEstimadaEntrega
+              ? new Date(`${this.fechaEstimadaEntrega}T18:00:00`).toISOString()
+              : null,
+            usuarioId: this.usuarioId || null,
           })
         );
       }
 
       this.saved.emit();
       this.close.emit();
-    } catch (err: any) {
-      this.errorMsg.set(err?.error?.message || 'No se pudieron guardar los cambios.');
+    } catch (err: unknown) {
+      const msg = (err as { error?: { message?: string } })?.error?.message;
+      this.errorMsg.set(msg || 'No se pudieron guardar los cambios.');
     } finally {
       this.isSaving.set(false);
     }

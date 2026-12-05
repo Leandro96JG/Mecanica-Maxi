@@ -1,34 +1,48 @@
-import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit, ElementRef, viewChild } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, inject, signal, computed, OnInit, ElementRef, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { OrdersService } from '../../core/services/orders.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { PublicOrderData, MotivoIngreso } from '../../core/models/order.model';
+import { TALLER_INFO, whatsappLink } from '../../core/config/taller.config';
 import { BrandLogoComponent } from '../common/brand-logo.component';
 import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
+import { OrderStatusTimelineComponent } from '../common/order-status-timeline.component';
+import { SkeletonCardComponent } from '../common/skeleton-card.component';
 
 @Component({
   selector: 'app-public-order-view',
   standalone: true,
-  imports: [CommonModule, RouterLink, BrandLogoComponent, OrderPdfModalComponent],
+  imports: [
+    CommonModule,
+    RouterLink,
+    BrandLogoComponent,
+    OrderPdfModalComponent,
+    OrderStatusTimelineComponent,
+    SkeletonCardComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(window:keydown.escape)': 'closeLightbox()',
+  },
   template: `
     <div class="min-h-screen bg-canvas text-primary selection:bg-volt selection:text-white pb-24">
       <!-- 1. Cabecera Oficial Taller -->
-      <header class="w-full bg-surface/90 border-b border-border-subtle py-4 px-4 sm:px-6 shadow-sm sticky top-0 z-30 backdrop-blur-md transition-colors">
-        <div class="max-w-4xl mx-auto flex items-center justify-between">
-          <div class="flex items-center gap-3">
-            <app-brand-logo [compact]="true" />
-            <span class="hidden sm:inline-block px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 font-mono text-[9px] text-zinc-600 dark:text-zinc-300 font-bold border border-border-subtle">
+      <header class="w-full bg-surface/95 border-b border-border-subtle py-3.5 px-3 sm:px-6 shadow-sm sticky top-0 z-30 backdrop-blur-md transition-colors">
+        <div class="max-w-4xl mx-auto flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <app-brand-logo [compact]="true" [showSubtitle]="false" class="shrink-0" />
+            <span class="hidden sm:inline-block px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 font-mono text-[9px] text-zinc-600 dark:text-zinc-300 font-bold border border-border-subtle whitespace-nowrap">
               PRESUPUESTO INTERACTIVO
             </span>
           </div>
 
-          <div class="flex items-center gap-3">
+          <div class="flex items-center gap-2 shrink-0">
             <!-- Botón Toggle Modo Oscuro / Claro -->
             <button
               type="button"
               (click)="themeService.toggleTheme()"
+              [attr.aria-label]="themeService.isDark() ? 'Cambiar a Modo Claro' : 'Cambiar a Modo Oscuro'"
               [title]="themeService.isDark() ? 'Cambiar a Modo Claro' : 'Cambiar a Modo Oscuro'"
               class="h-9 w-9 rounded-xl bg-canvas hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-border-subtle flex items-center justify-center text-primary transition-colors cursor-pointer"
             >
@@ -41,9 +55,10 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
 
             <a
               routerLink="/"
-              class="text-xs font-tech text-muted hover:text-primary font-bold uppercase tracking-wider transition-colors flex items-center gap-1"
+              class="h-9 px-2.5 sm:px-3 rounded-xl bg-elevated hover:bg-card border border-border-subtle text-[11px] sm:text-xs font-tech text-primary font-bold uppercase tracking-wider transition-colors flex items-center gap-1 whitespace-nowrap"
             >
-              <span>Web Comercial</span>
+              <span class="hidden sm:inline">Web Comercial</span>
+              <span class="sm:hidden">Inicio</span>
               <i class="bx bx-up-arrow-alt rotate-45 text-volt text-sm"></i>
             </a>
           </div>
@@ -52,18 +67,32 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
 
       <main class="max-w-4xl mx-auto px-4 sm:px-6 pt-6">
         @if (isLoading()) {
-          <div class="p-12 text-center text-muted font-sans text-sm">
-            <i class="bx bx-loader-alt bx-spin text-3xl text-volt mb-2"></i>
-            <p class="font-tech text-xs uppercase tracking-wider">Cargando presupuesto del vehículo...</p>
-          </div>
+          <app-skeleton-card variant="public-order" />
         } @else if (errorMessage()) {
-          <div class="p-8 rounded-3xl bg-card border border-rose-500/30 text-center shadow-sm">
-            <i class="bx bx-error-circle text-4xl text-rose-500 mb-2"></i>
-            <h2 class="font-display text-lg font-bold uppercase text-primary">Orden no encontrada</h2>
-            <p class="text-xs text-muted mt-1">{{ errorMessage() }}</p>
-            <a routerLink="/" class="mt-4 inline-block px-5 py-2.5 rounded-full bg-volt text-white text-xs font-tech font-bold uppercase shadow-volt-glow">
-              Ir a la Portada
-            </a>
+          <div class="p-8 rounded-3xl bg-card border border-rose-500/30 text-center shadow-sm space-y-4">
+            <i class="bx bx-error-circle text-4xl text-rose-500"></i>
+            <div>
+              <h2 class="font-display text-lg font-bold uppercase text-primary">Orden no encontrada</h2>
+              <p class="text-xs text-muted mt-1">{{ errorMessage() }}</p>
+            </div>
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+              <a
+                [href]="whatsappLinkLost()"
+                target="_blank"
+                rel="noopener"
+                class="w-full sm:w-auto px-6 py-3 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-tech font-bold uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors"
+              >
+                <i class="bx bxl-whatsapp text-lg"></i>
+                <span>Pedir link a Maxi</span>
+              </a>
+              <a
+                routerLink="/"
+                class="w-full sm:w-auto px-6 py-3 rounded-full bg-elevated hover:bg-surface border border-border-subtle text-primary text-xs font-tech font-bold uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors"
+              >
+                <i class="bx bx-radar text-volt text-base"></i>
+                <span>Seguir por patente</span>
+              </a>
+            </div>
           </div>
         } @else if (orderData(); as data) {
           <!-- 2. Ficha del Vehículo & Titular (Bento Card) -->
@@ -145,24 +174,61 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
                 <p class="font-tech text-sm font-bold text-primary uppercase">{{ data.cliente.nombre }}</p>
               </div>
             </div>
+
+            <!-- Timeline de Progreso -->
+            <div class="mt-5 pt-4 border-t border-border-subtle">
+              <app-order-status-timeline [estado]="data.orden.estado" />
+            </div>
+
+            @if (data.orden.fechaEstimadaEntrega || data.orden.observaciones) {
+              <div class="mt-4 pt-4 border-t border-border-subtle grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                @if (data.orden.fechaEstimadaEntrega) {
+                  <div class="rounded-2xl bg-elevated px-3.5 py-2.5 border border-border-subtle flex items-center gap-2.5">
+                    <i class="bx bx-calendar text-volt text-lg shrink-0"></i>
+                    <div>
+                      <span class="block text-[10px] font-mono uppercase text-muted">Entrega estimada</span>
+                      <span class="font-mono font-bold text-primary">{{ data.orden.fechaEstimadaEntrega | date:'dd/MM/yyyy' }}</span>
+                    </div>
+                  </div>
+                }
+                @if (data.orden.observaciones) {
+                  <div class="rounded-2xl bg-elevated px-3.5 py-2.5 border border-border-subtle">
+                    <span class="block text-[10px] font-mono uppercase text-muted mb-0.5">Observaciones de recepción</span>
+                    <p class="text-secondary leading-relaxed">{{ data.orden.observaciones }}</p>
+                  </div>
+                }
+              </div>
+            }
           </div>
 
           <!-- 3. Galería de Evidencias de Recepción -->
           @if (data.evidencias && data.evidencias.length > 0) {
             <div class="rounded-3xl bg-card p-5 sm:p-6 border border-border-subtle shadow-sm mb-6">
-              <h3 class="font-display text-sm font-bold uppercase tracking-wider text-primary mb-3 flex items-center gap-2">
-                <i class="bx bx-camera text-volt text-lg"></i>
-                <span>Evidencias Fotográficas de Inspección</span>
-              </h3>
-              
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 class="font-display text-sm font-bold uppercase tracking-wider text-primary flex items-center gap-2">
+                  <i class="bx bx-camera text-volt text-lg"></i>
+                  <span>Evidencias Fotográficas de Inspección</span>
+                </h3>
+                <span class="text-[11px] font-mono text-muted">Tocá para ampliar</span>
+              </div>
+
               <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                @for (ev of data.evidencias; track ev.id) {
-                  <div class="rounded-2xl overflow-hidden bg-elevated border border-border-subtle">
-                    <img [src]="ev.url" [alt]="ev.descripcion" class="w-full h-36 object-cover" />
+                @for (ev of data.evidencias; track ev.id; let idx = $index) {
+                  <button
+                    type="button"
+                    (click)="openLightbox(idx)"
+                    class="group text-left rounded-2xl overflow-hidden bg-elevated border border-border-subtle hover:border-volt/50 transition-all cursor-pointer"
+                  >
+                    <div class="relative overflow-hidden">
+                      <img [src]="ev.url" [alt]="ev.descripcion || 'Evidencia del vehículo'" class="w-full h-36 object-cover transition-transform duration-300 group-hover:scale-105" />
+                      <span class="absolute right-2 bottom-2 h-7 w-7 rounded-full bg-black/60 text-white flex items-center justify-center text-sm opacity-90">
+                        <i class="bx bx-zoom-in"></i>
+                      </span>
+                    </div>
                     @if (ev.descripcion) {
                       <p class="p-2 text-[10px] text-muted font-sans line-clamp-1">{{ ev.descripcion }}</p>
                     }
-                  </div>
+                  </button>
                 }
               </div>
             </div>
@@ -217,24 +283,24 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
               @for (motivo of localMotivos(); track motivo.id) {
                 <div class="py-4">
                   <!-- Cabecera del Motivo -->
-                  <div class="flex items-start justify-between gap-4">
-                    <div class="flex items-start gap-3">
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="flex items-start gap-3 min-w-0 flex-1">
                       @if (!data.orden.estaAprobada) {
                         <input
                           type="checkbox"
                           [checked]="motivo.aprobado"
                           (change)="toggleMotivo(motivo.id)"
-                          class="mt-1 h-5 w-5 rounded-lg border-border-subtle text-volt focus:ring-volt accent-volt cursor-pointer"
+                          class="mt-1 h-5 w-5 rounded-lg border-border-subtle text-volt focus:ring-volt accent-volt cursor-pointer shrink-0"
                         />
                       }
-                      <div>
-                        <div class="flex items-center gap-2">
+                      <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
                           <h4 class="font-display text-sm font-bold uppercase tracking-wider text-primary">
                             {{ motivo.titulo }}
                           </h4>
                           @if (data.orden.estaAprobada) {
                             <span
-                              class="px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-wider border"
+                              class="px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-wider border whitespace-nowrap"
                               [class.bg-emerald-500/15]="motivo.aprobado"
                               [class.text-emerald-400]="motivo.aprobado"
                               [class.border-emerald-500/30]="motivo.aprobado"
@@ -252,8 +318,8 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
                       </div>
                     </div>
 
-                    <div class="text-right">
-                      <span class="font-mono text-sm font-bold text-primary">
+                    <div class="text-right shrink-0">
+                      <span class="font-mono text-sm font-bold text-primary whitespace-nowrap">
                         $ {{ motivo.subtotalMotivo | number:'1.0-0' }}
                       </span>
                       <span
@@ -268,28 +334,29 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
 
                   <!-- Ítems del Motivo -->
                   <div class="mt-3" [class.pl-8]="!data.orden.estaAprobada">
-                    <div class="rounded-xl bg-elevated p-3 border border-border-subtle">
+                    <div class="rounded-xl bg-elevated p-3 border border-border-subtle overflow-x-auto">
                       <table class="w-full text-left text-xs font-sans">
                         <thead>
-                          <tr class="text-[10px] font-bold uppercase tracking-wider text-muted border-b border-border-subtle pb-1">
-                            <th class="pb-1.5">Concepto</th>
-                            <th class="pb-1.5 text-center">Cant.</th>
-                            <th class="pb-1.5 text-right">Unitario</th>
-                            <th class="pb-1.5 text-right">Subtotal</th>
+                          <tr class="text-[10px] font-bold uppercase tracking-wider text-muted border-b border-border-subtle">
+                            <th class="pb-1.5 pr-2">Concepto</th>
+                            <th class="pb-1.5 px-2 text-center whitespace-nowrap">Cant.</th>
+                            <th class="hidden sm:table-cell pb-1.5 px-2 text-right whitespace-nowrap">Unitario</th>
+                            <th class="pb-1.5 pl-2 text-right whitespace-nowrap">Subtotal</th>
                           </tr>
                         </thead>
                         <tbody class="divide-y divide-border-subtle/50">
                           @for (item of motivo.items; track item.id) {
                             <tr>
-                              <td class="py-2 text-primary">
+                              <td class="py-2 pr-2 text-primary">
                                 <span class="font-semibold">{{ item.descripcion }}</span>
                                 <span class="text-[10px] text-muted block">
                                   {{ item.tipo === 'REPUESTO' ? 'Repuesto' : 'Mano de obra' }}
+                                  <span class="sm:hidden"> · $ {{ item.precioUnitario | number:'1.0-0' }} c/u</span>
                                 </span>
                               </td>
-                              <td class="py-2 text-center font-mono">{{ item.cantidad }}</td>
-                              <td class="py-2 text-right font-mono">$ {{ item.precioUnitario | number:'1.0-0' }}</td>
-                              <td class="py-2 text-right font-mono font-semibold">$ {{ item.subtotal | number:'1.0-0' }}</td>
+                              <td class="py-2 px-2 text-center font-mono whitespace-nowrap">{{ item.cantidad }}</td>
+                              <td class="hidden sm:table-cell py-2 px-2 text-right font-mono whitespace-nowrap">$ {{ item.precioUnitario | number:'1.0-0' }}</td>
+                              <td class="py-2 pl-2 text-right font-mono font-semibold whitespace-nowrap">$ {{ item.subtotal | number:'1.0-0' }}</td>
                             </tr>
                           }
                         </tbody>
@@ -503,6 +570,61 @@ import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
               (close)="showPdfModal.set(false)"
             />
           }
+
+          @if (lightboxIndex() !== null && activeLightboxPhoto(); as photo) {
+            <div
+              class="fixed inset-0 z-[80] bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4"
+              (click)="closeLightbox()"
+            >
+              <div class="w-full max-w-4xl flex items-center justify-between text-white mb-3" (click)="$event.stopPropagation()">
+                <span class="font-mono text-xs uppercase tracking-wider text-white/80">
+                  Foto {{ lightboxIndex()! + 1 }} de {{ data.evidencias.length }}
+                </span>
+                <button
+                  type="button"
+                  (click)="closeLightbox()"
+                  aria-label="Cerrar imagen"
+                  class="h-10 w-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white text-xl cursor-pointer"
+                >
+                  <i class="bx bx-x"></i>
+                </button>
+              </div>
+
+              <div class="relative max-w-4xl w-full flex items-center justify-center" (click)="$event.stopPropagation()">
+                @if (data.evidencias.length > 1) {
+                  <button
+                    type="button"
+                    (click)="prevPhoto(data.evidencias.length)"
+                    aria-label="Foto anterior"
+                    class="absolute left-2 sm:left-4 h-11 w-11 rounded-full bg-black/60 hover:bg-volt text-white flex items-center justify-center text-2xl transition-colors cursor-pointer"
+                  >
+                    <i class="bx bx-chevron-left"></i>
+                  </button>
+                }
+                <img
+                  [src]="photo.url"
+                  [alt]="photo.descripcion || 'Evidencia del vehículo'"
+                  class="max-h-[76vh] w-auto max-w-full rounded-2xl object-contain shadow-2xl"
+                />
+                @if (data.evidencias.length > 1) {
+                  <button
+                    type="button"
+                    (click)="nextPhoto(data.evidencias.length)"
+                    aria-label="Foto siguiente"
+                    class="absolute right-2 sm:right-4 h-11 w-11 rounded-full bg-black/60 hover:bg-volt text-white flex items-center justify-center text-2xl transition-colors cursor-pointer"
+                  >
+                    <i class="bx bx-chevron-right"></i>
+                  </button>
+                }
+              </div>
+
+              @if (photo.descripcion) {
+                <p class="mt-3 text-sm text-white/85 font-sans text-center max-w-2xl" (click)="$event.stopPropagation()">
+                  {{ photo.descripcion }}
+                </p>
+              }
+            </div>
+          }
         }
       </main>
     </div>
@@ -512,16 +634,26 @@ export class PublicOrderViewComponent implements OnInit {
   readonly themeService = inject(ThemeService);
   private route = inject(ActivatedRoute);
   private ordersService = inject(OrdersService);
+  private destroyRef = inject(DestroyRef);
 
   canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('signatureCanvas');
 
   isLoading = signal(true);
   isConfirming = signal(false);
   showPdfModal = signal(false);
+  lightboxIndex = signal<number | null>(null);
   errorMessage = signal<string | null>(null);
   confirmError = signal<string | null>(null);
   orderData = signal<PublicOrderData | null>(null);
   localMotivos = signal<MotivoIngreso[]>([]);
+  private canvasResizeObserver: ResizeObserver | null = null;
+
+  readonly activeLightboxPhoto = computed(() => {
+    const idx = this.lightboxIndex();
+    const list = this.orderData()?.evidencias ?? [];
+    if (idx === null || idx < 0 || idx >= list.length) return null;
+    return list[idx];
+  });
 
   readonly pdfOrderPayload = computed(() => {
     const data = this.orderData();
@@ -594,30 +726,51 @@ export class PublicOrderViewComponent implements OnInit {
   });
 
   private getTallerPhone(): string {
-    const raw = this.orderData()?.taller?.telefonoWhatsApp || '5493804556677';
-    return raw.replace(/\D/g, '');
+    return this.orderData()?.taller?.telefonoWhatsApp || TALLER_INFO.whatsapp;
+  }
+
+  whatsappLinkLost(): string {
+    return whatsappLink('Hola Maxi, el enlace de mi presupuesto no carga. ¿Me lo podés reenviar?');
+  }
+
+  openLightbox(index: number): void {
+    this.lightboxIndex.set(index);
+  }
+
+  closeLightbox(): void {
+    this.lightboxIndex.set(null);
+  }
+
+  prevPhoto(total: number): void {
+    const current = this.lightboxIndex();
+    if (current === null || total <= 0) return;
+    this.lightboxIndex.set((current - 1 + total) % total);
+  }
+
+  nextPhoto(total: number): void {
+    const current = this.lightboxIndex();
+    if (current === null || total <= 0) return;
+    this.lightboxIndex.set((current + 1) % total);
   }
 
   readonly whatsappConsultUrl = computed(() => {
     const codigo = this.orderData()?.orden.codigoOrden || '';
-    const text = encodeURIComponent(`Hola Maxi, tengo una duda sobre el presupuesto de la orden ${codigo}.`);
-    return `https://wa.me/${this.getTallerPhone()}?text=${text}`;
+    return whatsappLink(`Hola Maxi, tengo una duda sobre el presupuesto de la orden ${codigo}.`, this.getTallerPhone());
   });
 
   readonly whatsappNotificationUrl = computed(() => {
-    const phone = this.getTallerPhone();
     const data = this.orderData();
-    if (!data) return `https://wa.me/${phone}`;
+    if (!data) return whatsappLink('Hola Maxi, consulto por mi orden.', this.getTallerPhone());
     const orden = data.orden;
     const veh = data.vehiculo;
     const codigo = this.formatOrderCode(orden.codigoOrden);
     const esTotal = this.esAprobacionTotal();
     const tipo = esTotal ? 'Aprobación Total' : 'Aprobación Parcial';
     const monto = new Intl.NumberFormat('es-AR').format(orden.totalAprobado || this.calculatedAprobado());
-    const text = encodeURIComponent(
-      `Hola Maxi, acabo de firmar y aprobar el presupuesto de mi ${veh.marcaModelo} ${veh.patente} (Orden ${codigo}) por $${monto} ARS (${tipo}). Ya quedó registrada mi firma digital.`
+    return whatsappLink(
+      `Hola Maxi, acabo de firmar y aprobar el presupuesto de mi ${veh.marcaModelo} ${veh.patente} (Orden ${codigo}) por $${monto} ARS (${tipo}). Ya quedó registrada mi firma digital.`,
+      this.getTallerPhone(),
     );
-    return `https://wa.me/${phone}?text=${text}`;
   });
 
   ngOnInit() {
@@ -659,20 +812,54 @@ export class PublicOrderViewComponent implements OnInit {
     );
   }
 
-  // Métodos de firma táctil en Canvas
+  // Métodos de firma táctil en Canvas (con soporte ResizeObserver)
   private initCanvas() {
     const canvas = this.canvasRef()?.nativeElement;
     if (!canvas) return;
 
+    this.resizeCanvasPreservingStroke(canvas);
+
+    if (typeof ResizeObserver !== 'undefined' && !this.canvasResizeObserver) {
+      this.canvasResizeObserver = new ResizeObserver(() => {
+        const el = this.canvasRef()?.nativeElement;
+        if (el) this.resizeCanvasPreservingStroke(el);
+      });
+      this.canvasResizeObserver.observe(canvas);
+      this.destroyRef.onDestroy(() => {
+        this.canvasResizeObserver?.disconnect();
+      });
+    }
+  }
+
+  private resizeCanvasPreservingStroke(canvas: HTMLCanvasElement): void {
     const rect = canvas.getBoundingClientRect();
-    canvas.width = rect.width * (window.devicePixelRatio || 1);
-    canvas.height = rect.height * (window.devicePixelRatio || 1);
+    if (rect.width === 0 || rect.height === 0) return;
+
+    const dpr = window.devicePixelRatio || 1;
+    const targetW = Math.round(rect.width * dpr);
+    const targetH = Math.round(rect.height * dpr);
+    if (canvas.width === targetW && canvas.height === targetH && this.ctx) return;
+
+    let snapshot: HTMLCanvasElement | null = null;
+    if (this.hasSignature() && canvas.width > 0 && canvas.height > 0) {
+      snapshot = document.createElement('canvas');
+      snapshot.width = canvas.width;
+      snapshot.height = canvas.height;
+      snapshot.getContext('2d')?.drawImage(canvas, 0, 0);
+    }
+
+    canvas.width = targetW;
+    canvas.height = targetH;
     this.ctx = canvas.getContext('2d');
     if (this.ctx) {
-      this.ctx.scale(window.devicePixelRatio || 1, window.devicePixelRatio || 1);
+      this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       this.ctx.lineWidth = 2.5;
       this.ctx.lineCap = 'round';
+      this.ctx.lineJoin = 'round';
       this.ctx.strokeStyle = '#111315';
+      if (snapshot) {
+        this.ctx.drawImage(snapshot, 0, 0, rect.width, rect.height);
+      }
     }
   }
 

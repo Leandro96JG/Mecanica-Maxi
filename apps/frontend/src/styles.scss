@@ -60,6 +60,14 @@ html, body {
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
+/* Centrado vertical limpio para controles <select> nativos en Windows/Android */
+select {
+  line-height: 1.4;
+  padding-top: 0;
+  padding-bottom: 0;
+  vertical-align: middle;
+}
+
 /* ==============================================================
    TEXTURAS Y UTILIDADES AUTOMOTRICES (ZENITH & BENTO COCKPIT)
    ============================================================== */

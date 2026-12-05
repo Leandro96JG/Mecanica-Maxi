@@ -21,6 +21,7 @@ import { InteractiveDotGridComponent } from '../common/interactive-dot-grid.comp
       <button
         type="button"
         (click)="themeService.toggleTheme()"
+        [attr.aria-label]="themeService.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
         [title]="themeService.isDark() ? 'Cambiar a Modo Claro' : 'Cambiar a Modo Oscuro'"
         class="absolute top-5 right-5 h-10 w-10 rounded-xl bg-surface/80 backdrop-blur-md hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-border-subtle flex items-center justify-center text-primary transition-colors cursor-pointer shadow-sm z-20"
       >
@@ -85,7 +86,8 @@ import { InteractiveDotGridComponent } from '../common/interactive-dot-grid.comp
                 <button
                   type="button"
                   (click)="showPassword.set(!showPassword())"
-                  class="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-primary p-1"
+                  [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                  class="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-primary p-1 cursor-pointer"
                 >
                   <i [class]="showPassword() ? 'bx bx-show' : 'bx bx-hide'" class="text-lg"></i>
                 </button>
@@ -108,7 +110,7 @@ import { InteractiveDotGridComponent } from '../common/interactive-dot-grid.comp
             <button
               type="submit"
               [disabled]="loginForm.invalid || isLoading()"
-              class="w-full h-12 mt-2 rounded-xl bg-volt hover:bg-volt-hover text-white font-display text-xs font-bold uppercase tracking-wider transition-all shadow-volt-glow flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              class="w-full h-12 mt-2 rounded-xl bg-volt hover:bg-volt-hover text-white font-display text-xs font-bold uppercase tracking-wider transition-all shadow-volt-glow flex items-center justify-center gap-2 active:scale-95 disabled:bg-zinc-600 dark:disabled:bg-zinc-800 disabled:text-zinc-200 disabled:shadow-none disabled:cursor-not-allowed cursor-pointer"
             >
               <span>{{ isLoading() ? 'INGRESANDO...' : 'INGRESAR AL TALLER' }}</span>
               <i class="bx bx-right-arrow-alt text-lg"></i>

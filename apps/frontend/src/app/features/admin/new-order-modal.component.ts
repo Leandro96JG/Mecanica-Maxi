@@ -2,7 +2,9 @@ import {
   Component,
   ChangeDetectionStrategy,
   DestroyRef,
+  OnInit,
   inject,
+  input,
   signal,
   output,
   computed,
@@ -13,7 +15,10 @@ import { firstValueFrom } from 'rxjs';
 import { FicheroService } from '../../core/services/fichero.service';
 import { OrdersService } from '../../core/services/orders.service';
 import { MediaService } from '../../core/services/media.service';
+import { WorkshopService } from '../../core/services/workshop.service';
 import { ImageCompressorService } from '../../core/services/image-compressor.service';
+import { MechanicOption, OrderCard } from '../../core/models/workshop.models';
+import { NewOrderPrefill } from './admin-workspace.service';
 import { formatStandardPlate, normalizePlateSearch } from '../../core/utils/plate-formatter';
 import {
   BudgetMotivoForm,
@@ -299,6 +304,29 @@ interface PhotoEntry {
                       </button>
                     }
                   </div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-secondary mb-1">Fecha estimada de entrega (opcional)</label>
+                  <input
+                    type="date"
+                    [(ngModel)]="fechaEstimadaEntrega"
+                    class="w-full h-12 px-3 rounded-xl bg-canvas border border-border-subtle text-sm font-mono text-primary focus:outline-none focus:border-volt"
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-secondary mb-1">Mecánico asignado</label>
+                  <select
+                    [(ngModel)]="usuarioId"
+                    class="w-full h-12 px-3 rounded-xl bg-canvas border border-border-subtle text-sm text-primary focus:outline-none focus:border-volt"
+                  >
+                    <option value="">Sin asignar / Automático</option>
+                    @for (m of mechanics(); track m.id) {
+                      <option [value]="m.id">{{ m.nombre }}</option>
+                    }
+                  </select>
                 </div>
               </div>
 
@@ -637,15 +665,19 @@ interface PhotoEntry {
     </div>
   `,
 })
-export class NewOrderModalComponent {
+export class NewOrderModalComponent implements OnInit {
   private readonly ficheroService = inject(FicheroService);
   private readonly ordersService = inject(OrdersService);
   private readonly mediaService = inject(MediaService);
+  private readonly workshopService = inject(WorkshopService);
   private readonly compressor = inject(ImageCompressorService);
   private readonly destroyRef = inject(DestroyRef);
 
+  prefill = input<NewOrderPrefill | null>(null);
+  mechanics = input<MechanicOption[]>([]);
+
   close = output<void>();
-  orderCreated = output<any>();
+  orderCreated = output<OrderCard>();
 
   readonly steps = [
     { num: 1 as const, label: 'Auto y Cliente' },
@@ -684,6 +716,8 @@ export class NewOrderModalComponent {
   readonly nivelesCombustible = ['LLENO', '3/4', '1/2', '1/4', 'RESERVA'];
   readonly selectedNivel = signal<string>('1/2');
   observaciones = '';
+  fechaEstimadaEntrega = '';
+  usuarioId = '';
 
   readonly photoTags = ['Frente', 'Atrás', 'Lateral', 'Tablero', 'Detalle'];
   readonly photos = signal<PhotoEntry[]>([]);
@@ -709,7 +743,24 @@ export class NewOrderModalComponent {
   readonly submitError = signal<string>('');
   readonly photoWarning = signal<string>('');
   readonly uploadedPhotoCount = signal<number>(0);
-  readonly createdOrder = signal<any | null>(null);
+  readonly createdOrder = signal<OrderCard | null>(null);
+
+  ngOnInit(): void {
+    const pre = this.prefill();
+    if (!pre) return;
+    if (pre.clienteNombre) this.clienteNombre = pre.clienteNombre;
+    if (pre.clienteTelefono) this.clienteTelefono = pre.clienteTelefono;
+    if (pre.observaciones) this.observaciones = pre.observaciones;
+    if (pre.marcaModelo) {
+      const parts = pre.marcaModelo.trim().split(/\s+/);
+      this.marca = parts[0] || '';
+      this.modelo = parts.slice(1).join(' ');
+    }
+    if (pre.patente) {
+      this.patenteInput.set(pre.patente);
+      this.onPatenteBlur();
+    }
+  }
 
   readonly whatsappLink = computed(() => {
     const o = this.createdOrder();
@@ -774,13 +825,13 @@ export class NewOrderModalComponent {
     this.ficheroService.getVehicleByPlate(clean).subscribe({
       next: (res) => {
         this.patenteSearching.set(false);
-        const v = res?.vehiculo ?? (res?.id ? res : null);
+        const v = res?.id ? res : null;
         if (v) {
           this.existingVehicleId.set(v.id);
           this.marca = v.marca || this.marca;
           this.modelo = v.modelo || this.modelo;
           this.anio = v.anio || this.anio;
-          if (v.tipo || v.tipoVehiculo) this.selectedTipo.set(v.tipo || v.tipoVehiculo);
+          if (v.tipo) this.selectedTipo.set(v.tipo);
           const titular = v.titularActual || v.titulares?.[0]?.cliente;
           if (titular) {
             this.existingClientId.set(titular.id);
@@ -964,9 +1015,24 @@ export class NewOrderModalComponent {
           kilometrajeIngreso: Number(this.kilometraje) || 0,
           nivelCombustible: this.selectedNivel(),
           observacionesRecepcion: this.observaciones.trim() || undefined,
+          fechaEstimadaEntrega: this.fechaEstimadaEntrega
+            ? new Date(`${this.fechaEstimadaEntrega}T18:00:00`).toISOString()
+            : undefined,
+          usuarioId: this.usuarioId || undefined,
           motivos: motivosValidos,
         })
       );
+
+      const turnoId = this.prefill()?.turnoId;
+      if (turnoId) {
+        try {
+          await firstValueFrom(
+            this.workshopService.updateTurno(turnoId, { estado: 'INGRESADO' })
+          );
+        } catch {
+          // No bloquea la orden
+        }
+      }
 
       // Subida secuencial de fotos de ingreso
       const photoQueue = this.photos();
@@ -1008,7 +1074,8 @@ export class NewOrderModalComponent {
   }
 
   onCompleteSuccess(): void {
-    this.orderCreated.emit(this.createdOrder());
+    const ord = this.createdOrder();
+    if (ord) this.orderCreated.emit(ord);
     this.close.emit();
   }
 

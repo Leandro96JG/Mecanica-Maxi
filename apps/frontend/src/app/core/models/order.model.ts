@@ -44,6 +44,8 @@ export interface PublicOrderData {
     codigoOrden: string;
     hashToken?: string;
     fechaIngreso: string;
+    fechaEstimadaEntrega?: string | null;
+    fechaEntregaReal?: string | null;
     estado: EstadoOrden;
     kilometraje: number;
     nivelCombustible?: string;
@@ -69,4 +71,26 @@ export interface PublicOrderData {
     firmaUrl: string;
     ipOrigen?: string;
   } | null;
+}
+
+export interface PublicVehicleTrackResponse {
+  found: boolean;
+  vehiculo?: {
+    patente: string;
+    marcaModelo: string;
+    anio: number;
+    tipo: TipoVehiculo;
+  };
+  orden?: {
+    codigoOrden: string;
+    estado: EstadoOrden;
+    pasoActual: 1 | 2 | 3 | 4 | 5;
+    etiquetaEstado: string;
+    mensajeCliente: string;
+    fechaIngreso: string;
+    fechaEstimadaEntrega: string | null;
+    fechaEntregaReal: string | null;
+    ultimaActualizacion: string;
+    requiereAprobacionCliente: boolean;
+  };
 }

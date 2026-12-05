@@ -1,0 +1,565 @@
+import { Component, ChangeDetectionStrategy, OnInit, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { FicheroService } from '../../core/services/fichero.service';
+import { WorkshopService } from '../../core/services/workshop.service';
+import {
+  CatalogoServicioItem,
+  ClientSummary,
+  FicheroVehiculoItem,
+  VehicleFichaDetail,
+} from '../../core/models/workshop.models';
+import { TipoItem } from '../../core/models/order.model';
+import { AdminWorkspaceService } from './admin-workspace.service';
+import { SkeletonCardComponent } from '../common/skeleton-card.component';
+
+type FicheroSubTab = 'vehiculos' | 'clientes' | 'catalogo';
+
+@Component({
+  selector: 'app-admin-fichero-tab',
+  standalone: true,
+  imports: [CommonModule, FormsModule, RouterLink, SkeletonCardComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <section class="fade-up space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold text-primary">Fichero & Catálogo</h1>
+          <p class="text-sm text-muted">Vehículos, clientes frecuentes y precios base del taller.</p>
+        </div>
+
+        <div class="inline-flex rounded-full bg-card border border-border-subtle p-1">
+          <button
+            type="button"
+            (click)="subTab.set('vehiculos')"
+            class="px-4 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer"
+            [class.bg-volt]="subTab() === 'vehiculos'"
+            [class.text-white]="subTab() === 'vehiculos'"
+            [class.text-secondary]="subTab() !== 'vehiculos'"
+          >
+            Vehículos
+          </button>
+          <button
+            type="button"
+            (click)="subTab.set('clientes'); loadClients()"
+            class="px-4 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer"
+            [class.bg-volt]="subTab() === 'clientes'"
+            [class.text-white]="subTab() === 'clientes'"
+            [class.text-secondary]="subTab() !== 'clientes'"
+          >
+            Clientes
+          </button>
+          <button
+            type="button"
+            (click)="subTab.set('catalogo'); loadCatalogo()"
+            class="px-4 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer"
+            [class.bg-volt]="subTab() === 'catalogo'"
+            [class.text-white]="subTab() === 'catalogo'"
+            [class.text-secondary]="subTab() !== 'catalogo'"
+          >
+            Catálogo
+          </button>
+        </div>
+      </div>
+
+      <!-- ===================== SUBTAB VEHÍCULOS ===================== -->
+      @if (subTab() === 'vehiculos') {
+        <div class="flex items-center gap-2">
+          <input
+            type="text"
+            [(ngModel)]="ficheroSearchInput"
+            (keyup.enter)="onFicheroSearch()"
+            placeholder="Patente (AA 123 BB o ABC 123), marca o modelo"
+            class="flex-1 min-w-0 h-12 px-4 rounded-xl bg-card border border-border-subtle text-sm font-mono font-bold text-primary uppercase placeholder:normal-case placeholder:font-sans placeholder:font-normal placeholder:text-muted focus:outline-none focus:border-volt"
+          />
+          <button
+            type="button"
+            (click)="onFicheroSearch()"
+            aria-label="Buscar"
+            class="h-12 w-12 shrink-0 rounded-xl bg-volt hover:bg-volt-hover text-white flex items-center justify-center active:scale-95 transition-all cursor-pointer"
+          >
+            <i class="bx bx-search text-2xl"></i>
+          </button>
+        </div>
+
+        @if (ficheroError()) {
+          <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-400 flex items-center justify-between">
+            <span>{{ ficheroError() }}</span>
+            <button type="button" (click)="onFicheroSearch()" class="font-bold underline cursor-pointer">Reintentar</button>
+          </div>
+        }
+
+        @if (selectedVehicleDetail(); as vDetail) {
+          <div class="fade-up rounded-2xl bg-card border border-border-subtle p-4 space-y-4">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0 space-y-1">
+                <span class="plate-badge text-xs">{{ vDetail.patente || 'SIN PATENTE' }}</span>
+                <p class="text-lg font-bold text-primary truncate">
+                  {{ vDetail.marca }} {{ vDetail.modelo }} @if (vDetail.anio) { ({{ vDetail.anio }}) }
+                </p>
+              </div>
+              <button
+                type="button"
+                (click)="selectedVehicleDetail.set(null)"
+                aria-label="Cerrar ficha"
+                class="h-11 w-11 shrink-0 rounded-xl bg-elevated text-secondary hover:text-primary flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <i class="bx bx-x text-2xl"></i>
+              </button>
+            </div>
+
+            <div class="rounded-xl bg-elevated border border-border-subtle p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="min-w-0">
+                <span class="text-xs text-muted block">Dueño actual</span>
+                <p class="text-base font-semibold text-primary truncate">
+                  {{ vDetail.titularActual?.nombre || vDetail.titulares?.[0]?.cliente?.nombre || 'Sin dueño cargado' }}
+                </p>
+                <p class="text-sm text-secondary font-mono">
+                  {{ vDetail.titularActual?.telefono || vDetail.titulares?.[0]?.cliente?.telefono || '-' }}
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  (click)="newOrderForVehicle(vDetail)"
+                  class="h-11 px-4 rounded-xl bg-volt hover:bg-volt-hover text-white text-sm font-bold flex items-center justify-center gap-1.5 shadow-volt-glow cursor-pointer"
+                >
+                  <i class="bx bx-plus text-lg"></i>
+                  <span>Nuevo ingreso</span>
+                </button>
+                <button
+                  type="button"
+                  (click)="openEditDetailsFromFicha(vDetail)"
+                  class="h-11 px-4 rounded-xl bg-card hover:bg-canvas border border-border-subtle text-sm font-semibold text-primary flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <i class="bx bx-edit-alt text-lg text-volt"></i>
+                  <span>Editar datos</span>
+                </button>
+                <button
+                  type="button"
+                  (click)="openTransferModal()"
+                  class="h-11 px-4 rounded-xl bg-card hover:bg-canvas border border-border-subtle text-sm font-semibold text-primary flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <i class="bx bx-transfer-alt text-lg"></i>
+                  <span>Cambiar dueño</span>
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <h3 class="text-sm font-bold text-primary mb-2">Visitas al taller ({{ vDetail.ordenes?.length || 0 }})</h3>
+              <div class="divide-y divide-border-subtle rounded-xl border border-border-subtle overflow-hidden">
+                @for (ord of vDetail.ordenes || []; track ord.id) {
+                  <div class="p-3 bg-card flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <p class="text-sm font-semibold text-primary">
+                        {{ ord.fechaIngreso | date:'dd/MM/yyyy' }}
+                        @if (ord.codigoOrden) { · <span class="font-mono text-xs">{{ ord.codigoOrden }}</span> }
+                        @if (ord.kilometrajeIngreso) { · {{ ord.kilometrajeIngreso | number }} km }
+                      </p>
+                      <p class="text-sm text-secondary font-mono">
+                        $ {{ (ord.totalAprobado > 0 ? ord.totalAprobado : ord.totalCotizado) | number:'1.0-0' }}
+                      </p>
+                    </div>
+                    <a
+                      [routerLink]="'/orden/' + ord.hashToken"
+                      target="_blank"
+                      class="h-11 px-4 shrink-0 rounded-xl bg-elevated hover:bg-canvas border border-border-subtle text-sm font-semibold text-primary flex items-center gap-1 transition-colors"
+                    >
+                      Ver <i class="bx bx-link-external"></i>
+                    </a>
+                  </div>
+                } @empty {
+                  <div class="p-4 text-center text-sm text-muted bg-card">Este auto no tiene visitas anteriores.</div>
+                }
+              </div>
+            </div>
+          </div>
+        }
+
+        @if (isLoadingVehiculos()) {
+          <div class="space-y-2.5">
+            <app-skeleton-card variant="list-row" [count]="4" />
+          </div>
+        } @else {
+          <div class="rounded-2xl bg-card border border-border-subtle divide-y divide-border-subtle">
+            @for (veh of ficheroVehiculosList(); track veh.id) {
+              <button
+                type="button"
+                (click)="onSelectVehicleFicha(veh.patente)"
+                class="w-full min-h-[64px] p-3 flex items-center justify-between gap-3 text-left hover:bg-elevated transition-colors first:rounded-t-2xl last:rounded-b-2xl cursor-pointer"
+              >
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="plate-badge text-xs shrink-0">{{ veh.patente || 'SIN PATENTE' }}</span>
+                  <div class="min-w-0">
+                    <p class="text-sm font-semibold text-primary truncate">{{ veh.marcaModelo }}</p>
+                    <p class="text-xs text-muted truncate">
+                      {{ veh.titularActual?.nombre || 'Sin dueño cargado' }} · {{ veh.cantidadOrdenes }} visita(s)
+                    </p>
+                  </div>
+                </div>
+                <i class="bx bx-chevron-right text-2xl text-muted shrink-0"></i>
+              </button>
+            } @empty {
+              <div class="p-6 text-center text-sm text-muted">No se encontraron vehículos todavía.</div>
+            }
+          </div>
+        }
+      }
+
+      <!-- ===================== SUBTAB CLIENTES ===================== -->
+      @if (subTab() === 'clientes') {
+        <div class="flex items-center gap-2">
+          <input
+            type="text"
+            [(ngModel)]="clientSearchInput"
+            (keyup.enter)="loadClients()"
+            placeholder="Buscar cliente por nombre o WhatsApp..."
+            class="flex-1 h-11 px-4 rounded-xl bg-card border border-border-subtle text-sm text-primary focus:outline-none focus:border-volt"
+          />
+          <button
+            type="button"
+            (click)="loadClients()"
+            class="h-11 px-4 rounded-xl bg-volt text-white text-xs font-bold cursor-pointer"
+          >
+            Buscar
+          </button>
+        </div>
+
+        <div class="rounded-2xl bg-card border border-border-subtle divide-y divide-border-subtle">
+          @for (cli of clientsList(); track cli.id) {
+            <div class="p-3.5 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-sm font-bold text-primary truncate">{{ cli.nombre }}</p>
+                <p class="text-xs font-mono text-secondary">{{ cli.telefono }}</p>
+                @if (cli.localidad) {
+                  <p class="text-[11px] text-muted">{{ cli.localidad }}</p>
+                }
+              </div>
+              <button
+                type="button"
+                (click)="editClient(cli)"
+                class="h-9 px-3.5 rounded-xl bg-elevated hover:bg-canvas border border-border-subtle text-xs font-semibold text-primary cursor-pointer"
+              >
+                Editar
+              </button>
+            </div>
+          } @empty {
+            <div class="p-6 text-center text-sm text-muted">No hay clientes registrados.</div>
+          }
+        </div>
+      }
+
+      <!-- ===================== SUBTAB CATÁLOGO (FASE 5) ===================== -->
+      @if (subTab() === 'catalogo') {
+        <div class="rounded-2xl bg-card border border-border-subtle p-4 space-y-3">
+          <h3 class="text-sm font-bold text-primary">Agregar trabajo o repuesto frecuente</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <input
+              type="text"
+              [(ngModel)]="catTitulo"
+              placeholder="Categoría (ej: Frenos)"
+              class="sm:col-span-3 h-10 px-3 rounded-xl bg-canvas border border-border-subtle text-xs text-primary focus:outline-none focus:border-volt"
+            />
+            <select
+              [(ngModel)]="catTipo"
+              class="sm:col-span-2 h-10 px-2.5 rounded-xl bg-canvas border border-border-subtle text-xs font-semibold text-primary focus:outline-none focus:border-volt"
+            >
+              <option value="MANO_DE_OBRA">Mano de obra</option>
+              <option value="REPUESTO">Repuesto</option>
+            </select>
+            <input
+              type="text"
+              [(ngModel)]="catDescripcion"
+              placeholder="Descripción del ítem"
+              class="sm:col-span-4 h-10 px-3 rounded-xl bg-canvas border border-border-subtle text-xs text-primary focus:outline-none focus:border-volt"
+            />
+            <input
+              type="number"
+              [(ngModel)]="catPrecio"
+              placeholder="Precio $"
+              class="sm:col-span-2 h-10 px-3 rounded-xl bg-canvas border border-border-subtle text-xs font-mono text-primary focus:outline-none focus:border-volt"
+            />
+            <button
+              type="button"
+              [disabled]="!catTitulo.trim() || !catDescripcion.trim()"
+              (click)="addCatalogoItem()"
+              class="sm:col-span-1 h-10 rounded-xl bg-volt hover:bg-volt-hover text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+            >
+              +
+            </button>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-card border border-border-subtle divide-y divide-border-subtle">
+          @for (item of catalogoList(); track item.id) {
+            <div class="p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded bg-elevated border border-border-subtle text-[10px] font-mono font-bold">
+                    {{ item.titulo }}
+                  </span>
+                  <span class="text-[10px] text-muted">
+                    {{ item.tipo === 'REPUESTO' ? 'Repuesto' : 'Mano de obra' }}
+                  </span>
+                </div>
+                <p class="text-sm font-semibold text-primary mt-1">{{ item.descripcion }}</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-sm font-bold text-volt">$ {{ Number(item.precioBase) | number:'1.0-0' }}</span>
+                <button
+                  type="button"
+                  (click)="deleteCatalogoItem(item.id)"
+                  aria-label="Eliminar del catálogo"
+                  class="h-9 w-9 rounded-lg text-muted hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer"
+                >
+                  <i class="bx bx-trash text-lg"></i>
+                </button>
+              </div>
+            </div>
+          } @empty {
+            <div class="p-6 text-center text-sm text-muted">Todavía no cargaste trabajos frecuentes al catálogo.</div>
+          }
+        </div>
+      }
+
+      <!-- Modal Cambiar Dueño (permite elegir existente o crear nuevo) -->
+      @if (showTransferOwnerModal()) {
+        <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div class="fade-up w-full max-w-md bg-surface rounded-2xl p-5 shadow-2xl border border-border-subtle space-y-4">
+            <h3 class="text-lg font-bold text-primary">Cambiar dueño</h3>
+            <p class="text-sm text-secondary">
+              Elegí un cliente existente o cargá uno nuevo para {{ selectedVehicleDetail()?.patente }}.
+            </p>
+
+            @if (clientsList().length > 0) {
+              <div>
+                <label class="block text-xs font-semibold text-secondary mb-1">Seleccionar cliente existente (opcional)</label>
+                <select
+                  [(ngModel)]="selectedExistingClientId"
+                  class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-sm text-primary focus:outline-none focus:border-volt"
+                >
+                  <option value="">-- Crear cliente nuevo --</option>
+                  @for (c of clientsList(); track c.id) {
+                    <option [value]="c.id">{{ c.nombre }} ({{ c.telefono }})</option>
+                  }
+                </select>
+              </div>
+            }
+
+            @if (!selectedExistingClientId) {
+              <div class="space-y-3">
+                <label class="block">
+                  <span class="block text-sm font-semibold text-secondary mb-1">Nombre</span>
+                  <input
+                    type="text"
+                    [(ngModel)]="transferNewOwnerName"
+                    placeholder="Ej: Marcelo Gómez"
+                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-sm text-primary focus:outline-none focus:border-volt"
+                  />
+                </label>
+                <label class="block">
+                  <span class="block text-sm font-semibold text-secondary mb-1">WhatsApp / Teléfono</span>
+                  <input
+                    type="tel"
+                    inputmode="tel"
+                    [(ngModel)]="transferNewOwnerPhone"
+                    placeholder="Ej: 3804123456"
+                    class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-sm font-mono text-primary focus:outline-none focus:border-volt"
+                  />
+                </label>
+              </div>
+            }
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                (click)="showTransferOwnerModal.set(false)"
+                class="h-11 rounded-xl border border-border-subtle text-sm font-semibold text-secondary hover:text-primary bg-canvas cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                (click)="confirmTransferOwner()"
+                [disabled]="!selectedExistingClientId && (!transferNewOwnerName || !transferNewOwnerPhone)"
+                class="h-11 rounded-xl bg-volt hover:bg-volt-hover text-white text-sm font-bold disabled:opacity-50 cursor-pointer"
+              >
+                Confirmar
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+    </section>
+  `,
+})
+export class AdminFicheroTabComponent implements OnInit {
+  private readonly ficheroService = inject(FicheroService);
+  private readonly workshopService = inject(WorkshopService);
+  readonly ws = inject(AdminWorkspaceService);
+  protected readonly Number = Number;
+
+  readonly subTab = signal<FicheroSubTab>('vehiculos');
+
+  ficheroSearchInput = '';
+  readonly ficheroVehiculosList = signal<FicheroVehiculoItem[]>([]);
+  readonly selectedVehicleDetail = signal<VehicleFichaDetail | null>(null);
+  readonly isLoadingVehiculos = signal(false);
+  readonly ficheroError = signal('');
+
+  clientSearchInput = '';
+  readonly clientsList = signal<ClientSummary[]>([]);
+
+  readonly showTransferOwnerModal = signal(false);
+  selectedExistingClientId = '';
+  transferNewOwnerName = '';
+  transferNewOwnerPhone = '';
+
+  readonly catalogoList = signal<CatalogoServicioItem[]>([]);
+  catTitulo = '';
+  catTipo: TipoItem = 'MANO_DE_OBRA';
+  catDescripcion = '';
+  catPrecio: number | null = 0;
+
+  ngOnInit(): void {
+    this.onFicheroSearch();
+  }
+
+  onFicheroSearch(): void {
+    this.isLoadingVehiculos.set(true);
+    this.ficheroError.set('');
+    this.ficheroService.buscar(this.ficheroSearchInput).subscribe({
+      next: (res) => {
+        this.ficheroVehiculosList.set(res.vehiculos || []);
+        this.isLoadingVehiculos.set(false);
+      },
+      error: () => {
+        this.ficheroError.set('No se pudo consultar el fichero.');
+        this.isLoadingVehiculos.set(false);
+      },
+    });
+  }
+
+  onSelectVehicleFicha(patente: string): void {
+    if (!patente) return;
+    this.ficheroService.getVehicleByPlate(patente).subscribe({
+      next: (res) => this.selectedVehicleDetail.set(res),
+      error: () => this.ws.showToast('No se pudo abrir la ficha del vehículo'),
+    });
+  }
+
+  openEditDetailsFromFicha(vDetail: VehicleFichaDetail): void {
+    const titular = vDetail.titularActual || vDetail.titulares?.[0]?.cliente || null;
+    this.ws.openEditDetails({
+      orderId: null,
+      vehiculo: vDetail,
+      cliente: titular,
+    });
+  }
+
+  newOrderForVehicle(vDetail: VehicleFichaDetail): void {
+    const titular = vDetail.titularActual || vDetail.titulares?.[0]?.cliente || null;
+    this.ws.openNewOrderModal({
+      patente: vDetail.patente,
+      marcaModelo: `${vDetail.marca} ${vDetail.modelo}`.trim(),
+      clienteNombre: titular?.nombre,
+      clienteTelefono: titular?.telefono,
+    });
+  }
+
+  openTransferModal(): void {
+    this.selectedExistingClientId = '';
+    this.transferNewOwnerName = '';
+    this.transferNewOwnerPhone = '';
+    this.loadClients();
+    this.showTransferOwnerModal.set(true);
+  }
+
+  async confirmTransferOwner(): Promise<void> {
+    const v = this.selectedVehicleDetail();
+    if (!v) return;
+
+    try {
+      let clienteId = this.selectedExistingClientId;
+      if (!clienteId) {
+        if (!this.transferNewOwnerName || !this.transferNewOwnerPhone) return;
+        const newClient = await firstValueFrom(
+          this.ficheroService.createClient({
+            nombre: this.transferNewOwnerName,
+            telefono: this.transferNewOwnerPhone,
+          })
+        );
+        clienteId = newClient.id;
+      }
+
+      await firstValueFrom(
+        this.ficheroService.assignTitular({
+          vehiculoId: v.id,
+          clienteId,
+        })
+      );
+
+      this.showTransferOwnerModal.set(false);
+      this.onSelectVehicleFicha(v.patente);
+      this.onFicheroSearch();
+      this.ws.showToast('Dueño actualizado');
+    } catch {
+      this.ws.showToast('No se pudo cambiar el dueño');
+    }
+  }
+
+  loadClients(): void {
+    this.ficheroService.listClients(this.clientSearchInput.trim() || undefined).subscribe({
+      next: (list) => this.clientsList.set(list || []),
+      error: () => {},
+    });
+  }
+
+  editClient(cli: ClientSummary): void {
+    this.ws.openEditDetails({
+      orderId: null,
+      vehiculo: null,
+      cliente: cli,
+    });
+  }
+
+  loadCatalogo(): void {
+    this.workshopService.listCatalogo().subscribe({
+      next: (list) => this.catalogoList.set(list || []),
+      error: () => {},
+    });
+  }
+
+  async addCatalogoItem(): Promise<void> {
+    if (!this.catTitulo.trim() || !this.catDescripcion.trim()) return;
+    try {
+      const created = await firstValueFrom(
+        this.workshopService.createCatalogoItem({
+          titulo: this.catTitulo.trim(),
+          tipo: this.catTipo,
+          descripcion: this.catDescripcion.trim(),
+          precioBase: Math.max(0, Number(this.catPrecio) || 0),
+        })
+      );
+      this.catalogoList.update((list) => [created, ...list]);
+      this.catDescripcion = '';
+      this.catPrecio = 0;
+      this.ws.showToast('Ítem guardado en catálogo');
+    } catch {
+      this.ws.showToast('No se pudo guardar el ítem');
+    }
+  }
+
+  async deleteCatalogoItem(id: string): Promise<void> {
+    try {
+      await firstValueFrom(this.workshopService.deleteCatalogoItem(id));
+      this.catalogoList.update((list) => list.filter((i) => i.id !== id));
+      this.ws.showToast('Ítem eliminado del catálogo');
+    } catch {
+      this.ws.showToast('No se pudo eliminar');
+    }
+  }
+}

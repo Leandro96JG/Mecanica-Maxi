@@ -36,6 +36,49 @@ export const routes: Routes = [
       ),
     title: 'Panel de Taller · Mecánica Gordillo',
     data: { robots: 'noindex, nofollow' },
+    children: [
+      { path: '', redirectTo: 'taller', pathMatch: 'full' },
+      {
+        path: 'taller',
+        loadComponent: () =>
+          import('./features/admin/admin-orders-tab.component').then(
+            (m) => m.AdminOrdersTabComponent
+          ),
+        title: 'Taller · Mecánica Gordillo',
+      },
+      {
+        path: 'turnos',
+        loadComponent: () =>
+          import('./features/admin/admin-turnos-tab.component').then(
+            (m) => m.AdminTurnosTabComponent
+          ),
+        title: 'Turnos · Mecánica Gordillo',
+      },
+      {
+        path: 'fichero',
+        loadComponent: () =>
+          import('./features/admin/admin-fichero-tab.component').then(
+            (m) => m.AdminFicheroTabComponent
+          ),
+        title: 'Fichero · Mecánica Gordillo',
+      },
+      {
+        path: 'metricas',
+        loadComponent: () =>
+          import('./features/admin/admin-metrics-tab.component').then(
+            (m) => m.AdminMetricsTabComponent
+          ),
+        title: 'Números · Mecánica Gordillo',
+      },
+      {
+        path: 'equipo',
+        loadComponent: () =>
+          import('./features/admin/admin-team-tab.component').then(
+            (m) => m.AdminTeamTabComponent
+          ),
+        title: 'Equipo · Mecánica Gordillo',
+      },
+    ],
   },
   {
     path: '**',
