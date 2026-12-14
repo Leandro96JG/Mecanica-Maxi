@@ -31,7 +31,7 @@ describe('MediaService', () => {
     expect(url.startsWith('data:image/png;base64,')).toBe(true);
   });
 
-  it('debe subir a Cloudinary SIN fetch_format:auto en upload_stream', async () => {
+  it('debe subir a Cloudinary enviando solo folder y resource_type sin parámetros conflictivos', async () => {
     let capturedOptions: Record<string, unknown> | undefined;
 
     jest.spyOn(cloudinary.uploader, 'upload_stream').mockImplementation(((
@@ -52,7 +52,7 @@ describe('MediaService', () => {
 
     const service = new MediaService(
       createConfigService({
-        CLOUDINARY_CLOUD_NAME: ' real-cloud ',
+        CLOUDINARY_CLOUD_NAME: ' "real-cloud" ',
         CLOUDINARY_API_KEY: '9988776655',
         CLOUDINARY_API_SECRET: 'secret-real',
       }),
@@ -62,10 +62,39 @@ describe('MediaService', () => {
     const url = await service.uploadSignatureImage('#202612130001', 'data:image/x-png;base64,iVBORw0KGgo=');
 
     expect(url).toBe('https://res.cloudinary.com/real-cloud/image/upload/v1/firma.png');
-    expect(capturedOptions).toBeDefined();
-    expect(capturedOptions?.['format']).toBe('png');
-    expect(capturedOptions?.['quality']).toBe('auto:good');
-    expect(JSON.stringify(capturedOptions)).not.toContain('fetch_format');
+    expect(capturedOptions).toEqual({
+      folder: 'mecanica-gordillo/ordenes/202612130001/firmas',
+      resource_type: 'image',
+    });
+  });
+
+  it('debe aceptar CLOUDINARY_URL y convertir errores planos HTTP 401 en BadGatewayException con log claro', async () => {
+    jest.spyOn(cloudinary.uploader, 'upload_stream').mockImplementation(((
+      _options: Record<string, unknown>,
+      cb: (err: unknown, res?: unknown) => void,
+    ) => {
+      const stream = new EventEmitter() as EventEmitter & { end: (buf: Buffer) => void };
+      stream.end = () => cb({ http_code: 401, message: 'Invalid Signature', name: 'Error' });
+      return stream as never;
+    }) as never);
+
+    const service = new MediaService(
+      createConfigService({
+        CLOUDINARY_URL: 'cloudinary://9988776655:secret-real@real-cloud',
+      }),
+      prismaMock,
+    );
+
+    const loggerErrorSpy = jest.spyOn(
+      (service as unknown as { logger: { error: (m: string) => void } }).logger,
+      'error',
+    );
+
+    await expect(
+      service.uploadSignatureImage('#202612130001', 'data:image/png;base64,iVBORw0KGgo='),
+    ).rejects.toThrow(BadGatewayException);
+
+    expect(loggerErrorSpy).toHaveBeenCalledWith(expect.stringContaining('[HTTP 401]: Invalid Signature'));
   });
 
   it('debe convertir fallos de Cloudinary en BadGatewayException en lugar de error crudo 500', async () => {

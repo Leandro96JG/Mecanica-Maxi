@@ -27,9 +27,24 @@ export class MediaService {
     private readonly configService: ConfigService,
     private readonly prisma: PrismaService,
   ) {
-    const cloudName = this.configService.get<string>('CLOUDINARY_CLOUD_NAME')?.trim() ?? '';
-    const apiKey = this.configService.get<string>('CLOUDINARY_API_KEY')?.trim() ?? '';
-    const apiSecret = this.configService.get<string>('CLOUDINARY_API_SECRET')?.trim() ?? '';
+    const cleanEnv = (val?: string): string =>
+      (val ?? '').trim().replace(/^['"]|['"]$/g, '').trim();
+
+    let cloudName = cleanEnv(this.configService.get<string>('CLOUDINARY_CLOUD_NAME'));
+    let apiKey = cleanEnv(this.configService.get<string>('CLOUDINARY_API_KEY'));
+    let apiSecret = cleanEnv(this.configService.get<string>('CLOUDINARY_API_SECRET'));
+
+    const cloudinaryUrl = cleanEnv(this.configService.get<string>('CLOUDINARY_URL'));
+    if ((!cloudName || !apiKey || !apiSecret) && cloudinaryUrl.startsWith('cloudinary://')) {
+      try {
+        const parsed = new URL(cloudinaryUrl);
+        cloudName = cloudName || decodeURIComponent(parsed.hostname);
+        apiKey = apiKey || decodeURIComponent(parsed.username);
+        apiSecret = apiSecret || decodeURIComponent(parsed.password);
+      } catch {
+        this.logger.warn('⚠️ CLOUDINARY_URL tiene formato inválido; se ignora.');
+      }
+    }
 
     const hasValidCreds =
       Boolean(cloudName && apiKey && apiSecret) &&
@@ -45,7 +60,7 @@ export class MediaService {
         secure: true,
       });
       this.isCloudinaryConfigured = true;
-      this.logger.log('☁️ Cloudinary SDK configurado exitosamente para subidas reales.');
+      this.logger.log(`☁️ Cloudinary SDK configurado exitosamente para cloud "${cloudName}".`);
     } else {
       this.isCloudinaryConfigured = false;
       this.logger.warn('⚠️ Cloudinary no configurado o en credenciales demo. Se activó el modo Mock Fallback en desarrollo.');
@@ -77,8 +92,27 @@ export class MediaService {
       const fail = (err: unknown) => {
         if (settled) return;
         settled = true;
-        const message = err instanceof Error ? err.message : String(err);
-        this.logger.error(`Error subiendo imagen a Cloudinary (${folder}): ${message}`);
+        const errObj = err as { message?: string; http_code?: number; name?: string } | null;
+        const httpCode = errObj?.http_code;
+        const detail =
+          errObj?.message ||
+          (err instanceof Error ? err.message : (() => {
+            try {
+              return JSON.stringify(err);
+            } catch {
+              return String(err);
+            }
+          })());
+
+        this.logger.error(
+          `Error subiendo imagen a Cloudinary (${folder}) [HTTP ${httpCode ?? 'N/A'}]: ${detail}`,
+        );
+        if (httpCode === 401) {
+          this.logger.error(
+            'Verificar credenciales CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY y CLOUDINARY_API_SECRET en el entorno.',
+          );
+        }
+
         reject(
           new BadGatewayException(
             'No se pudo almacenar la imagen en el servidor multimedia. Intentá nuevamente.',
@@ -90,8 +124,6 @@ export class MediaService {
         {
           folder,
           resource_type: 'image',
-          format,
-          quality: 'auto:good',
         },
         (error, result: UploadApiResponse | undefined) => {
           if (error) return fail(error);
