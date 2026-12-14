@@ -1,8 +1,8 @@
 import {
   Component,
   ChangeDetectionStrategy,
-  OnInit,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -11,24 +11,40 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { A11yModule } from '@angular/cdk/a11y';
 import { firstValueFrom } from 'rxjs';
 import { OrdersService } from '../../core/services/orders.service';
 import { MetodoPago, OrderCard } from '../../core/models/workshop.models';
 import { OrderStatusTimelineComponent } from '../common/order-status-timeline.component';
 import { SkeletonCardComponent } from '../common/skeleton-card.component';
+import { ConfirmDialogComponent } from '../common/confirm-dialog.component';
+import { AdminWorkspaceService } from './admin-workspace.service';
 
 @Component({
   selector: 'app-order-detail-drawer',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, OrderStatusTimelineComponent, SkeletonCardComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink,
+    A11yModule,
+    OrderStatusTimelineComponent,
+    SkeletonCardComponent,
+    ConfirmDialogComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(window:keydown.escape)': 'close.emit()' },
+  host: { '(window:keydown.escape)': 'onEscape()' },
   template: `
     <div
       class="fixed inset-0 z-50 flex justify-end bg-black/75 backdrop-blur-sm"
       (click)="close.emit()"
     >
       <aside
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="drawer-title"
+        cdkTrapFocus
+        [cdkTrapFocusAutoCapture]="true"
         class="relative w-full max-w-xl h-full bg-surface border-l border-border-subtle shadow-2xl flex flex-col overflow-hidden"
         (click)="$event.stopPropagation()"
       >
@@ -37,7 +53,7 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
             <span class="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
               Ficha interna de orden
             </span>
-            <h2 class="font-display text-sm sm:text-base font-bold uppercase tracking-wider truncate">
+            <h2 id="drawer-title" class="font-display text-sm sm:text-base font-bold uppercase tracking-wider truncate">
               {{ detail()?.codigoOrden || 'Cargando...' }} · {{ detail()?.vehiculo?.patente || '' }}
             </h2>
           </div>
@@ -55,7 +71,7 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
           @if (isLoading()) {
             <app-skeleton-card variant="public-order" />
           } @else if (errorMsg()) {
-            <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-400 flex items-center justify-between gap-3">
+            <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-600 dark:text-rose-400 flex items-center justify-between gap-3">
               <span>{{ errorMsg() }}</span>
               <button
                 type="button"
@@ -156,7 +172,7 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
                             {{ p.metodo }}
                           </span>
                           @if (p.esSena) {
-                            <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 text-[10px] font-bold">SEÑA</span>
+                            <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[10px] font-bold">SEÑA</span>
                           }
                         </div>
                         <p class="text-[11px] text-muted mt-0.5 truncate">
@@ -165,12 +181,12 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
                       </div>
                       <button
                         type="button"
-                        (click)="deletePayment(p.id)"
+                        (click)="confirmDeletePaymentId.set(p.id)"
                         [disabled]="paymentBusy()"
                         aria-label="Eliminar pago"
-                        class="h-8 w-8 rounded-lg text-muted hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer"
+                        class="h-10 w-10 rounded-lg text-muted hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer shrink-0"
                       >
-                        <i class="bx bx-trash text-base"></i>
+                        <i class="bx bx-trash text-lg"></i>
                       </button>
                     </div>
                   }
@@ -239,10 +255,10 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
                       class="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase"
                       [class]="
                         m.estado === 'APROBADO'
-                          ? 'bg-emerald-500/15 text-emerald-400'
+                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                           : m.estado === 'RECHAZADO'
-                            ? 'bg-rose-500/15 text-rose-400'
-                            : 'bg-amber-500/15 text-amber-400'
+                            ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                            : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
                       "
                     >
                       {{ m.estado }}
@@ -276,10 +292,22 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
         </div>
       </aside>
     </div>
+
+    @if (confirmDeletePaymentId(); as payId) {
+      <app-confirm-dialog
+        title="¿Eliminar cobro?"
+        message="Esta acción quitará el pago registrado del saldo de la orden."
+        confirmLabel="Sí, eliminar"
+        [busy]="paymentBusy()"
+        (confirmed)="deletePayment(payId)"
+        (cancelled)="confirmDeletePaymentId.set(null)"
+      />
+    }
   `,
 })
-export class OrderDetailDrawerComponent implements OnInit {
+export class OrderDetailDrawerComponent {
   private readonly ordersService = inject(OrdersService);
+  private readonly ws = inject(AdminWorkspaceService);
   protected readonly Number = Number;
 
   orderId = input.required<string>();
@@ -290,6 +318,7 @@ export class OrderDetailDrawerComponent implements OnInit {
   readonly isLoading = signal(true);
   readonly errorMsg = signal('');
   readonly paymentBusy = signal(false);
+  readonly confirmDeletePaymentId = signal<string | null>(null);
 
   newPaymentMonto: number | null = null;
   newPaymentMetodo: MetodoPago = 'EFECTIVO';
@@ -310,15 +339,28 @@ export class OrderDetailDrawerComponent implements OnInit {
 
   readonly saldoPendiente = computed(() => Math.max(0, this.totalObjetivo() - this.totalCobrado()));
 
-  ngOnInit(): void {
-    void this.loadDetail();
+  constructor() {
+    effect(() => {
+      const id = this.orderId();
+      if (id) {
+        void this.loadDetail(id);
+      }
+    });
   }
 
-  async loadDetail(): Promise<void> {
+  onEscape(): void {
+    if (this.confirmDeletePaymentId()) {
+      this.confirmDeletePaymentId.set(null);
+      return;
+    }
+    this.close.emit();
+  }
+
+  async loadDetail(id = this.orderId()): Promise<void> {
     this.isLoading.set(true);
     this.errorMsg.set('');
     try {
-      const ord = await firstValueFrom(this.ordersService.getOrderById(this.orderId()));
+      const ord = await firstValueFrom(this.ordersService.getOrderById(id));
       this.detail.set(ord);
     } catch {
       this.errorMsg.set('No se pudo cargar el detalle de la orden.');
@@ -346,6 +388,8 @@ export class OrderDetailDrawerComponent implements OnInit {
       this.newPaymentMonto = null;
       this.newPaymentEsSena = false;
       this.newPaymentNota = '';
+    } catch {
+      this.ws.showToast('No se pudo registrar el pago');
     } finally {
       this.paymentBusy.set(false);
     }
@@ -362,6 +406,9 @@ export class OrderDetailDrawerComponent implements OnInit {
       );
       this.detail.set(updated);
       this.orderUpdated.emit(updated);
+      this.confirmDeletePaymentId.set(null);
+    } catch {
+      this.ws.showToast('No se pudo eliminar el pago');
     } finally {
       this.paymentBusy.set(false);
     }

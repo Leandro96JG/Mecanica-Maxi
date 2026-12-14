@@ -20,6 +20,7 @@ import { ImageCompressorService } from '../../core/services/image-compressor.ser
 import { MechanicOption, OrderCard } from '../../core/models/workshop.models';
 import { NewOrderPrefill } from './admin-workspace.service';
 import { formatStandardPlate, normalizePlateSearch } from '../../core/utils/plate-formatter';
+import { AppModalShellComponent } from '../common/modal-shell.component';
 import {
   BudgetMotivoForm,
   JOB_PRESETS,
@@ -38,11 +39,10 @@ interface PhotoEntry {
 @Component({
   selector: 'app-new-order-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, AppModalShellComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-sm">
-      <div class="relative w-full max-w-2xl bg-surface rounded-t-3xl sm:rounded-3xl shadow-2xl border border-border-subtle overflow-hidden flex flex-col max-h-[94dvh]">
+    <app-modal-shell titleId="new-order-title" maxWidthClass="max-w-2xl" (closed)="close.emit()">
 
         <!-- Cabecera -->
         <header class="px-4 sm:px-6 py-4 bg-carbon text-white flex items-center justify-between gap-2 border-b border-border-dark shrink-0">
@@ -51,7 +51,7 @@ interface PhotoEntry {
               <i class="bx bx-car"></i>
             </div>
             <div class="min-w-0">
-              <h2 class="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-white truncate">
+              <h2 id="new-order-title" class="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-white truncate">
                 Nuevo ingreso
               </h2>
               @if (!createdOrder()) {
@@ -661,8 +661,7 @@ interface PhotoEntry {
             }
           </footer>
         }
-      </div>
-    </div>
+    </app-modal-shell>
   `,
 })
 export class NewOrderModalComponent implements OnInit {

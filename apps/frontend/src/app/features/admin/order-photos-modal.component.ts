@@ -13,6 +13,8 @@ import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { MediaService, TipoEvidencia } from '../../core/services/media.service';
 import { ImageCompressorService } from '../../core/services/image-compressor.service';
+import { OrderCard } from '../../core/models/workshop.models';
+import { AppModalShellComponent } from '../common/modal-shell.component';
 
 export type TipoEvidenciaOption = TipoEvidencia;
 
@@ -36,11 +38,10 @@ interface PendingUpload {
 @Component({
   selector: 'app-order-photos-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, AppModalShellComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm">
-      <div class="relative w-full max-w-2xl bg-surface rounded-t-3xl sm:rounded-3xl shadow-2xl border border-border-subtle overflow-hidden flex flex-col max-h-[94dvh]">
+    <app-modal-shell titleId="photos-modal-title" maxWidthClass="max-w-2xl" (closed)="close.emit()">
 
         <!-- Header -->
         <header class="px-4 sm:px-6 py-4 bg-carbon text-white flex items-center justify-between gap-2 shrink-0 border-b border-border-dark">
@@ -49,11 +50,11 @@ interface PendingUpload {
               <i class="bx bx-camera"></i>
             </div>
             <div class="min-w-0">
-              <h2 class="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-white truncate">
+              <h2 id="photos-modal-title" class="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-white truncate">
                 Fotos del Auto ({{ photos().length }})
               </h2>
               <p class="font-mono text-xs text-zinc-300 truncate">
-                {{ order()?.vehiculo?.patente || 'SIN PATENTE' }} · {{ order()?.vehiculo?.marca }} {{ order()?.vehiculo?.modelo }}
+                {{ order().vehiculo?.patente || 'SIN PATENTE' }} · {{ order().vehiculo?.marca }} {{ order().vehiculo?.modelo }}
               </p>
             </div>
           </div>
@@ -105,7 +106,7 @@ interface PendingUpload {
               @for (ev of photos(); track ev.id) {
                 <article class="rounded-2xl overflow-hidden bg-card border border-border-subtle flex flex-col">
                   <div class="relative group cursor-pointer" (click)="zoomedPhoto.set(ev)">
-                    <img [src]="ev.url" [alt]="ev.descripcion || 'Foto del auto'" class="w-full h-32 object-cover bg-elevated" />
+                    <img [src]="ev.url" [alt]="ev.descripcion || 'Foto del auto'" loading="lazy" class="w-full h-32 object-cover bg-elevated" />
                     <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/75 text-white text-[10px] font-bold uppercase">
                       {{ stageLabel(ev.tipo) }}
                     </span>
@@ -287,8 +288,7 @@ interface PendingUpload {
             }
           </section>
         </div>
-      </div>
-    </div>
+    </app-modal-shell>
   `,
 })
 export class OrderPhotosModalComponent {
@@ -296,7 +296,7 @@ export class OrderPhotosModalComponent {
   private readonly compressor = inject(ImageCompressorService);
   private readonly destroyRef = inject(DestroyRef);
 
-  order = input.required<any>();
+  order = input.required<OrderCard>();
   close = output<void>();
   photosUpdated = output<void>();
 
@@ -321,7 +321,7 @@ export class OrderPhotosModalComponent {
   readonly errorMsg = signal('');
 
   readonly photos = computed<EvidenciaItem[]>(() => {
-    const base: EvidenciaItem[] = Array.isArray(this.order()?.evidencias) ? this.order().evidencias : [];
+    const base: EvidenciaItem[] = this.order().evidencias ?? [];
     const deleted = this.localDeletedIds();
     const added = this.localAdded();
     const seen = new Set<string>();

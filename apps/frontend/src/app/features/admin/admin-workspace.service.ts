@@ -51,8 +51,8 @@ export class AdminWorkspaceService {
   readonly monthlyStats = signal<MonthlyStatsResponse | null>(null);
   readonly isLoadingMetrics = signal<boolean>(false);
   readonly metricsError = signal<string>('');
-  selectedMetricMonth = new Date().getMonth() + 1;
-  selectedMetricYear = new Date().getFullYear();
+  readonly selectedMetricMonth = signal<number>(new Date().getMonth() + 1);
+  readonly selectedMetricYear = signal<number>(new Date().getFullYear());
 
   // Mecánicos y actividad en vivo
   readonly mechanics = signal<MechanicOption[]>([]);
@@ -74,6 +74,7 @@ export class AdminWorkspaceService {
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private lastKnownSignatureIds = new Set<string>();
   private activityInitialized = false;
+  private lastActivitySince: string | undefined;
 
   readonly approvalRate = computed(() => {
     const stats = this.monthlyStats()?.resumen;
@@ -81,12 +82,21 @@ export class AdminWorkspaceService {
     return Math.round((stats.montoAprobadoTotal / stats.montoCotizadoTotal) * 100);
   });
 
-  async loadOrders(page = 1, append = false): Promise<void> {
+  async loadOrders(
+    page = 1,
+    append = false,
+    filters?: { q?: string; usuarioId?: string }
+  ): Promise<void> {
     this.isLoadingOrders.set(true);
     this.ordersError.set('');
     try {
       const res = await firstValueFrom(
-        this.ordersService.getOrdersPaged({ page, limit: 60 })
+        this.ordersService.getOrdersPaged({
+          page,
+          limit: 60,
+          q: filters?.q,
+          usuarioId: filters?.usuarioId,
+        })
       );
       const items = res.items || [];
       this.totalOrdersCount.set(res.total);
@@ -115,11 +125,11 @@ export class AdminWorkspaceService {
   }
 
   async loadMonthlyStats(
-    year = this.selectedMetricYear,
-    month = this.selectedMetricMonth
+    year = this.selectedMetricYear(),
+    month = this.selectedMetricMonth()
   ): Promise<void> {
-    this.selectedMetricYear = year;
-    this.selectedMetricMonth = month;
+    this.selectedMetricYear.set(year);
+    this.selectedMetricMonth.set(month);
     this.isLoadingMetrics.set(true);
     this.metricsError.set('');
     try {
@@ -143,10 +153,20 @@ export class AdminWorkspaceService {
 
   async pollRecentActivity(): Promise<void> {
     try {
-      const list = await firstValueFrom(this.ordersService.getRecentActivity());
-      this.recentSignatures.set(list);
+      const list = await firstValueFrom(
+        this.ordersService.getRecentActivity(this.lastActivitySince)
+      );
+      if (list.length > 0) {
+        const newestIso = list.reduce(
+          (max, item) => (item.fechaHora > max ? item.fechaHora : max),
+          list[0].fechaHora
+        );
+        this.lastActivitySince = newestIso;
+      }
+
       if (!this.activityInitialized) {
         this.activityInitialized = true;
+        this.recentSignatures.set(list);
         list.forEach((item) => this.lastKnownSignatureIds.add(item.id));
         return;
       }
@@ -154,11 +174,14 @@ export class AdminWorkspaceService {
       const newlySigned = list.filter((item) => !this.lastKnownSignatureIds.has(item.id));
       if (newlySigned.length > 0) {
         newlySigned.forEach((item) => this.lastKnownSignatureIds.add(item.id));
+        this.recentSignatures.update((prev) => {
+          const seen = new Set(newlySigned.map((i) => i.id));
+          return [...newlySigned, ...prev.filter((p) => !seen.has(p.id))].slice(0, 20);
+        });
         this.unreadSignaturesCount.update((c) => c + newlySigned.length);
         const first = newlySigned[0];
         this.showToast(`¡${first.clienteNombre} firmó ${first.patente}!`);
         void this.loadOrders(1, false);
-        void this.loadMonthlyStats();
       }
     } catch {
       // Silencioso en polling en segundo plano

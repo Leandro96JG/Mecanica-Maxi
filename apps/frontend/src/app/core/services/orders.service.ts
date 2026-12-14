@@ -11,6 +11,17 @@ import {
   RecentActivityItem,
 } from '../models/workshop.models';
 
+export interface ConfirmPublicOrderResponse {
+  success: boolean;
+  codigoOrden: string;
+  estado: string;
+  totalAprobado: number;
+  totalCotizado: number;
+  fechaFirma?: string;
+  firmaUrl?: string;
+  requiereRevision?: boolean;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -34,24 +45,8 @@ export class OrdersService {
       motivosAprobadosIds: string[];
       firmaBase64: string;
     }
-  ): Observable<{
-    success: boolean;
-    codigoOrden: string;
-    estado: string;
-    totalAprobado: number;
-    totalCotizado: number;
-    fechaFirma: string;
-    firmaUrl: string;
-  }> {
-    return this.http.post<{
-      success: boolean;
-      codigoOrden: string;
-      estado: string;
-      totalAprobado: number;
-      totalCotizado: number;
-      fechaFirma: string;
-      firmaUrl: string;
-    }>(`${this.apiUrl}/public/${hashToken}/confirm`, data);
+  ): Observable<ConfirmPublicOrderResponse> {
+    return this.http.post<ConfirmPublicOrderResponse>(`${this.apiUrl}/public/${hashToken}/confirm`, data);
   }
 
   getOrders(estado?: EstadoOrden): Observable<OrderCard[]> {

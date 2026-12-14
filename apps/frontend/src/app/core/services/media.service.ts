@@ -10,6 +10,22 @@ export type TipoEvidencia =
   | 'REPUESTO_NUEVO'
   | 'ENTREGA';
 
+export interface UploadedEvidenceResponse {
+  id: string;
+  ordenId: string;
+  url: string;
+  publicId: string;
+  tipo: TipoEvidencia;
+  descripcion?: string | null;
+  pesoBytes?: number;
+  createdAt?: string;
+}
+
+export interface DeleteEvidenceResponse {
+  deleted: boolean;
+  id: string;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -23,7 +39,7 @@ export class MediaService {
     filename: string = 'evidencia.webp',
     tipo: TipoEvidencia = 'INGRESO',
     descripcion?: string,
-  ): Observable<any> {
+  ): Observable<UploadedEvidenceResponse> {
     const formData = new FormData();
     formData.append('file', file, filename);
 
@@ -32,10 +48,10 @@ export class MediaService {
       params = params.set('descripcion', descripcion);
     }
 
-    return this.http.post<any>(`${this.apiUrl}/upload/${ordenId}`, formData, { params });
+    return this.http.post<UploadedEvidenceResponse>(`${this.apiUrl}/upload/${ordenId}`, formData, { params });
   }
 
-  deleteEvidence(evidenciaId: string): Observable<any> {
-    return this.http.delete<any>(`${this.apiUrl}/evidences/${evidenciaId}`);
+  deleteEvidence(evidenciaId: string): Observable<DeleteEvidenceResponse> {
+    return this.http.delete<DeleteEvidenceResponse>(`${this.apiUrl}/evidences/${evidenciaId}`);
   }
 }

@@ -1,7 +1,18 @@
-import { Component, ChangeDetectionStrategy, DestroyRef, inject, signal, computed, OnInit, ElementRef, viewChild } from '@angular/core';
+import {
+  Component,
+  ChangeDetectionStrategy,
+  DestroyRef,
+  inject,
+  signal,
+  computed,
+  effect,
+  OnInit,
+  ElementRef,
+  viewChild,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { OrdersService } from '../../core/services/orders.service';
+import { OrdersService, ConfirmPublicOrderResponse } from '../../core/services/orders.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { PublicOrderData, MotivoIngreso } from '../../core/models/order.model';
 import { TALLER_INFO, whatsappLink } from '../../core/config/taller.config';
@@ -496,14 +507,11 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
 
                 <canvas
                   #signatureCanvas
-                  class="relative z-10 w-full h-full cursor-crosshair"
-                  (mousedown)="startDrawing($event)"
-                  (mousemove)="draw($event)"
-                  (mouseup)="stopDrawing()"
-                  (mouseleave)="stopDrawing()"
-                  (touchstart)="startTouch($event)"
-                  (touchmove)="touchDraw($event)"
-                  (touchend)="stopDrawing()"
+                  class="relative z-10 w-full h-full cursor-crosshair touch-none select-none"
+                  (pointerdown)="onPointerDown($event)"
+                  (pointermove)="onPointerMove($event)"
+                  (pointerup)="onPointerUp($event)"
+                  (pointercancel)="onPointerUp($event)"
                 ></canvas>
 
                 @if (!hasSignature()) {
@@ -556,9 +564,20 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
                 </p>
               }
               @if (confirmError()) {
-                <p class="text-xs text-rose-500 font-semibold font-sans text-center">
-                  {{ confirmError() }}
-                </p>
+                <div class="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-center space-y-2">
+                  <p class="text-xs text-rose-600 dark:text-rose-400 font-semibold font-sans">
+                    {{ confirmError() }}
+                  </p>
+                  @if (confirmNeedsReload()) {
+                    <button
+                      type="button"
+                      (click)="reloadPublicOrder()"
+                      class="px-4 py-1.5 rounded-lg bg-volt hover:bg-volt-hover text-white font-tech text-[11px] font-bold uppercase tracking-wider cursor-pointer"
+                    >
+                      Recargar presupuesto vigente
+                    </button>
+                  }
+                </div>
               }
             </div>
           }
@@ -644,9 +663,25 @@ export class PublicOrderViewComponent implements OnInit {
   lightboxIndex = signal<number | null>(null);
   errorMessage = signal<string | null>(null);
   confirmError = signal<string | null>(null);
+  confirmNeedsReload = signal(false);
   orderData = signal<PublicOrderData | null>(null);
   localMotivos = signal<MotivoIngreso[]>([]);
   private canvasResizeObserver: ResizeObserver | null = null;
+  private activePointerId: number | null = null;
+
+  constructor() {
+    effect(() => {
+      const canvas = this.canvasRef()?.nativeElement;
+      const data = this.orderData();
+      if (canvas && data && !data.orden.estaAprobada) {
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => this.initCanvas());
+        } else {
+          this.initCanvas();
+        }
+      }
+    });
+  }
 
   readonly activeLightboxPhoto = computed(() => {
     const idx = this.lightboxIndex();
@@ -774,6 +809,18 @@ export class PublicOrderViewComponent implements OnInit {
   });
 
   ngOnInit() {
+    this.loadPublicOrder();
+  }
+
+  reloadPublicOrder(): void {
+    this.confirmError.set(null);
+    this.confirmNeedsReload.set(false);
+    this.hasSignature.set(false);
+    this.isLoading.set(true);
+    this.loadPublicOrder();
+  }
+
+  private loadPublicOrder(): void {
     const hashToken = this.route.snapshot.paramMap.get('hashToken');
     if (!hashToken) {
       this.errorMessage.set('Token de orden inválido');
@@ -786,12 +833,9 @@ export class PublicOrderViewComponent implements OnInit {
         this.orderData.set(data);
         this.localMotivos.set(data.motivos);
         this.isLoading.set(false);
-        if (!data.orden.estaAprobada) {
-          setTimeout(() => this.initCanvas(), 100);
-        }
       },
-      error: (err) => {
-        this.errorMessage.set(err.error?.message || 'No se pudo cargar la orden');
+      error: (err: { error?: { message?: string | string[] } }) => {
+        this.errorMessage.set(this.formatErrorMessage(err?.error?.message, 'No se pudo cargar la orden'));
         this.isLoading.set(false);
       },
     });
@@ -863,42 +907,65 @@ export class PublicOrderViewComponent implements OnInit {
     }
   }
 
-  startDrawing(e: MouseEvent) {
+  onPointerDown(e: PointerEvent): void {
     if (this.orderData()?.orden.estaAprobada) return;
-    this.isDrawing = true;
-    this.ctx?.beginPath();
-    this.ctx?.moveTo(e.offsetX, e.offsetY);
-  }
+    const canvas = this.canvasRef()?.nativeElement;
+    if (!canvas) return;
+    if (!this.ctx) {
+      this.initCanvas();
+    }
+    if (!this.ctx) return;
 
-  draw(e: MouseEvent) {
-    if (!this.isDrawing || !this.ctx || this.orderData()?.orden.estaAprobada) return;
-    this.ctx.lineTo(e.offsetX, e.offsetY);
+    this.activePointerId = e.pointerId;
+    if (typeof canvas.setPointerCapture === 'function') {
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignorar si el navegador no soporta captura para este puntero sintético
+      }
+    }
+
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    this.isDrawing = true;
+    this.ctx.beginPath();
+    this.ctx.moveTo(x, y);
+    this.ctx.lineTo(x + 0.01, y + 0.01);
     this.ctx.stroke();
     this.hasSignature.set(true);
   }
 
-  startTouch(e: TouchEvent) {
-    if (this.orderData()?.orden.estaAprobada) return;
-    e.preventDefault();
-    const touch = e.touches[0];
-    const rect = this.canvasRef()!.nativeElement.getBoundingClientRect();
-    this.isDrawing = true;
-    this.ctx?.beginPath();
-    this.ctx?.moveTo(touch.clientX - rect.left, touch.clientY - rect.top);
-  }
-
-  touchDraw(e: TouchEvent) {
+  onPointerMove(e: PointerEvent): void {
     if (!this.isDrawing || !this.ctx || this.orderData()?.orden.estaAprobada) return;
-    e.preventDefault();
-    const touch = e.touches[0];
-    const rect = this.canvasRef()!.nativeElement.getBoundingClientRect();
-    this.ctx.lineTo(touch.clientX - rect.left, touch.clientY - rect.top);
+    if (this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
+    const canvas = this.canvasRef()?.nativeElement;
+    if (!canvas) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    this.ctx.lineTo(x, y);
     this.ctx.stroke();
     this.hasSignature.set(true);
   }
 
-  stopDrawing() {
+  onPointerUp(e: PointerEvent): void {
+    if (this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
+    const canvas = this.canvasRef()?.nativeElement;
+    if (canvas && typeof canvas.releasePointerCapture === 'function') {
+      try {
+        if (canvas.hasPointerCapture?.(e.pointerId)) {
+          canvas.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // Ignorar en entornos sin captura activa
+      }
+    }
     this.isDrawing = false;
+    this.activePointerId = null;
   }
 
   clearSignature() {
@@ -907,6 +974,17 @@ export class PublicOrderViewComponent implements OnInit {
     if (!canvas || !this.ctx) return;
     this.ctx.clearRect(0, 0, canvas.width, canvas.height);
     this.hasSignature.set(false);
+  }
+
+  private formatErrorMessage(raw: string | string[] | undefined, fallback: string): string {
+    if (Array.isArray(raw)) {
+      const joined = raw.filter(Boolean).join(' · ');
+      return joined || fallback;
+    }
+    if (typeof raw === 'string' && raw.trim()) {
+      return raw.trim();
+    }
+    return fallback;
   }
 
   formatOrderCode(code: string | undefined): string {
@@ -918,6 +996,7 @@ export class PublicOrderViewComponent implements OnInit {
     const hashToken = this.route.snapshot.paramMap.get('hashToken');
     if (!hashToken) return;
     this.confirmError.set(null);
+    this.confirmNeedsReload.set(false);
 
     const canvas = this.canvasRef()?.nativeElement;
     const firmaBase64 = canvas ? canvas.toDataURL('image/png') : '';
@@ -945,7 +1024,7 @@ export class PublicOrderViewComponent implements OnInit {
         firmaBase64,
       })
       .subscribe({
-        next: (res: any) => {
+        next: (res: ConfirmPublicOrderResponse) => {
           this.isConfirming.set(false);
           this.confirmError.set(null);
 
@@ -956,16 +1035,18 @@ export class PublicOrderViewComponent implements OnInit {
               ...prev,
               orden: {
                 ...prev.orden,
-                estado: 'APROBADO',
+                estado: (res.estado as PublicOrderData['orden']['estado']) || 'APROBADO',
                 totalAprobado: res.totalAprobado,
                 totalCotizado: res.totalCotizado,
-                estaAprobada: true,
+                estaAprobada: !res.requiereRevision,
               },
-              firma: {
-                fechaHora: res.fechaFirma || new Date().toISOString(),
-                firmaUrl: res.firmaUrl || firmaBase64,
-                ipOrigen: 'Registrada',
-              },
+              firma: res.requiereRevision
+                ? prev.firma
+                : {
+                    fechaHora: res.fechaFirma || new Date().toISOString(),
+                    firmaUrl: res.firmaUrl || firmaBase64,
+                    ipOrigen: 'Registrada',
+                  },
             };
           });
 
@@ -981,9 +1062,37 @@ export class PublicOrderViewComponent implements OnInit {
           // Scroll suave hacia arriba para contemplar el certificado
           window.scrollTo({ top: 0, behavior: 'smooth' });
         },
-        error: (err) => {
+        error: (err: { status?: number; error?: { message?: string | string[] } }) => {
           this.isConfirming.set(false);
-          this.confirmError.set(err.error?.message || 'Error al confirmar presupuesto. Intentá de nuevo.');
+          if (err?.status === 0) {
+            this.confirmError.set('Sin conexión con el servidor. Verificá tu señal e intentá de nuevo.');
+            return;
+          }
+          if (err?.status === 409) {
+            this.confirmNeedsReload.set(true);
+            this.confirmError.set(
+              this.formatErrorMessage(
+                err?.error?.message,
+                'El presupuesto fue actualizado o ya está firmado. Recargá la página.',
+              ),
+            );
+            return;
+          }
+          if ((err?.status ?? 0) >= 500) {
+            this.confirmError.set(
+              this.formatErrorMessage(
+                err?.error?.message,
+                'Ocurrió un problema en el servidor al registrar tu firma. Intentá nuevamente en unos segundos.',
+              ),
+            );
+            return;
+          }
+          this.confirmError.set(
+            this.formatErrorMessage(
+              err?.error?.message,
+              'No pudimos confirmar el presupuesto. Revisá tu firma e intentá de nuevo.',
+            ),
+          );
         },
       });
   }

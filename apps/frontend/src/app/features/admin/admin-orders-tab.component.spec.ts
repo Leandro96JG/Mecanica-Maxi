@@ -82,5 +82,63 @@ describe('AdminOrdersTabComponent', () => {
     comp.selectedMechanicId.set('m1');
     expect(comp.filteredOrders()).toHaveLength(1);
     expect(comp.filteredOrders()[0].id).toBe('o1');
+
+    comp.selectedMechanicId.set('');
+    comp.toggleKpiFilter('esperando_firma');
+    expect(comp.orderFilter()).toBe('esperando_firma');
+    expect(comp.filteredOrders().map((o) => o.id)).toEqual(['o1']);
+
+    comp.toggleKpiFilter('esperando_firma');
+    expect(comp.orderFilter()).toBe('activos');
+    expect(comp.filteredOrders()).toHaveLength(2);
+  });
+
+  it('muestra toast de error si falla changeOrderStatus', async () => {
+    const { throwError } = await import('rxjs');
+    const order: OrderCard = {
+      id: 'o3',
+      codigoOrden: '#202611270003',
+      hashToken: 'h3',
+      vehiculoId: 'v3',
+      clienteId: 'c3',
+      estado: 'APROBADO',
+      kilometrajeIngreso: 10000,
+      fechaIngreso: '2026-11-27T10:00:00Z',
+      totalCotizado: 50000,
+      totalAprobado: 50000,
+      motivos: [],
+      pagos: [],
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [AdminOrdersTabComponent],
+      providers: [
+        provideRouter([]),
+        {
+          provide: OrdersService,
+          useValue: {
+            getOrdersPaged: vi.fn().mockReturnValue(of({ items: [order], total: 1, page: 1, limit: 60, totalPages: 1 })),
+            getMonthlyStats: vi.fn().mockReturnValue(of(null)),
+            getRecentActivity: vi.fn().mockReturnValue(of([])),
+            updateOrderStatus: vi.fn().mockReturnValue(throwError(() => new Error('500'))),
+          },
+        },
+        {
+          provide: AuthService,
+          useValue: {
+            isAdmin: () => false,
+            currentUser: () => ({ id: 'm1', nombre: 'Mec', rol: 'MECANICO' }),
+          },
+        },
+      ],
+    }).compileComponents();
+
+    const ws = TestBed.inject(AdminWorkspaceService);
+    const toastSpy = vi.spyOn(ws, 'showToast');
+    const fixture = TestBed.createComponent(AdminOrdersTabComponent);
+    fixture.detectChanges();
+
+    await fixture.componentInstance.changeOrderStatus(order, 'EN_REPARACION');
+    expect(toastSpy).toHaveBeenCalledWith('No se pudo actualizar el estado de la orden');
   });
 });

@@ -1,6 +1,7 @@
-import { Component, ChangeDetectionStrategy, computed, inject, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { OrdersService } from '../../core/services/orders.service';
 import { AdminWorkspaceService } from './admin-workspace.service';
@@ -16,14 +17,17 @@ import { EstadoOrden, TipoVehiculo } from '../../core/models/order.model';
     <section class="fade-up space-y-5">
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 class="text-xl sm:text-2xl font-bold text-primary">Números del mes</h1>
-          <p class="text-sm text-muted">Rendimiento operativo, facturación aprobada, cobros y tendencia.</p>
+          <span class="font-tech text-[11px] font-bold uppercase tracking-widest text-volt">Control de Gestión</span>
+          <h1 class="font-display text-lg sm:text-2xl font-bold uppercase tracking-wider text-primary">
+            Números del <span class="text-volt">Mes</span>
+          </h1>
+          <p class="text-xs sm:text-sm text-muted">Rendimiento operativo, facturación aprobada, cobros y tendencia.</p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
           <select
-            [(ngModel)]="ws.selectedMetricMonth"
-            (change)="ws.loadMonthlyStats()"
+            [ngModel]="ws.selectedMetricMonth()"
+            (ngModelChange)="onMonthChange($event)"
             aria-label="Mes"
             class="h-11 px-3 rounded-xl bg-card border border-border-subtle text-sm font-semibold text-primary focus:outline-none focus:border-volt"
           >
@@ -32,8 +36,8 @@ import { EstadoOrden, TipoVehiculo } from '../../core/models/order.model';
             }
           </select>
           <select
-            [(ngModel)]="ws.selectedMetricYear"
-            (change)="ws.loadMonthlyStats()"
+            [ngModel]="ws.selectedMetricYear()"
+            (ngModelChange)="onYearChange($event)"
             aria-label="Año"
             class="h-11 px-3 rounded-xl bg-card border border-border-subtle text-sm font-semibold text-primary focus:outline-none focus:border-volt"
           >
@@ -54,7 +58,7 @@ import { EstadoOrden, TipoVehiculo } from '../../core/models/order.model';
       </div>
 
       @if (ws.metricsError()) {
-        <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 flex items-center justify-between text-sm text-rose-400">
+        <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 flex items-center justify-between text-sm text-rose-600 dark:text-rose-400">
           <span>{{ ws.metricsError() }}</span>
           <button type="button" (click)="ws.loadMonthlyStats()" class="px-3 py-1.5 rounded-lg bg-rose-500 text-white text-xs font-bold cursor-pointer">
             Reintentar
@@ -75,7 +79,7 @@ import { EstadoOrden, TipoVehiculo } from '../../core/models/order.model';
               @if (stats.comparativaMesAnterior.totalIngresadosDeltaPct !== null) {
                 <span
                   class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold"
-                  [class]="stats.comparativaMesAnterior.totalIngresadosDeltaPct >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'"
+                  [class]="stats.comparativaMesAnterior.totalIngresadosDeltaPct >= 0 ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'"
                 >
                   {{ stats.comparativaMesAnterior.totalIngresadosDeltaPct >= 0 ? '+' : '' }}{{ stats.comparativaMesAnterior.totalIngresadosDeltaPct }}% MoM
                 </span>
@@ -108,9 +112,38 @@ import { EstadoOrden, TipoVehiculo } from '../../core/models/order.model';
           </div>
         </div>
 
-        <!-- Fila 2: Finanzas + Mano de Obra vs Repuestos -->
+        <!-- Fila 2: Carbon Bento Hero + Finanzas + Mano de Obra vs Repuestos -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div class="rounded-2xl bg-card border border-border-subtle p-5 space-y-1">
+          <div class="rounded-3xl bg-carbon-grid text-white border border-border-dark p-5 flex flex-col justify-between shadow-cockpit-depth">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-tech text-[11px] font-bold uppercase tracking-widest text-zinc-400">Facturación Aprobada</span>
+              @if (stats.comparativaMesAnterior.montoAprobadoDeltaPct !== null) {
+                <span
+                  class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold"
+                  [class]="stats.comparativaMesAnterior.montoAprobadoDeltaPct >= 0 ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'"
+                >
+                  {{ stats.comparativaMesAnterior.montoAprobadoDeltaPct >= 0 ? '+' : '' }}{{ stats.comparativaMesAnterior.montoAprobadoDeltaPct }}% MoM
+                </span>
+              }
+            </div>
+            <div class="my-3">
+              <p class="text-2xl sm:text-3xl font-mono font-bold text-white">
+                $ {{ stats.resumen.montoAprobadoTotal | number:'1.0-0' }}
+              </p>
+              <p class="text-xs text-zinc-400 mt-1">
+                Cobrado en el mes: <strong class="text-emerald-400 font-mono">$ {{ stats.resumen.totalCobradoMes | number:'1.0-0' }}</strong>
+              </p>
+            </div>
+            <div class="flex items-center justify-between text-[11px] font-mono text-zinc-400 pt-2 border-t border-white/10">
+              <span class="flex items-center gap-1.5">
+                <span class="h-2 w-2 rounded-full bg-volt inline-block"></span>
+                Efectividad de cierre
+              </span>
+              <span class="text-volt font-bold">{{ ws.approvalRate() }}%</span>
+            </div>
+          </div>
+
+          <div class="rounded-2xl bg-card border border-border-subtle p-5 space-y-1 flex flex-col justify-center">
             <span class="text-xs text-secondary font-semibold">Total presupuestado</span>
             <p class="text-2xl sm:text-3xl font-mono font-bold text-primary">
               $ {{ stats.resumen.montoCotizadoTotal | number:'1.0-0' }}
@@ -118,29 +151,11 @@ import { EstadoOrden, TipoVehiculo } from '../../core/models/order.model';
             <p class="text-xs text-muted">100% de motivos cotizados del mes</p>
           </div>
 
-          <div class="rounded-2xl bg-card border border-border-subtle p-5 space-y-1">
-            <div class="flex items-center justify-between">
-              <span class="text-xs text-secondary font-semibold">Total aprobado</span>
-              @if (stats.comparativaMesAnterior.montoAprobadoDeltaPct !== null) {
-                <span
-                  class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold"
-                  [class]="stats.comparativaMesAnterior.montoAprobadoDeltaPct >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'"
-                >
-                  {{ stats.comparativaMesAnterior.montoAprobadoDeltaPct >= 0 ? '+' : '' }}{{ stats.comparativaMesAnterior.montoAprobadoDeltaPct }}% MoM
-                </span>
-              }
-            </div>
-            <p class="text-2xl sm:text-3xl font-mono font-bold text-emerald-500">
-              $ {{ stats.resumen.montoAprobadoTotal | number:'1.0-0' }}
-            </p>
-            <p class="text-xs text-muted">Cobrado en el mes: <strong class="text-primary font-mono">$ {{ stats.resumen.totalCobradoMes | number:'1.0-0' }}</strong></p>
-          </div>
-
-          <div class="rounded-2xl bg-card border border-border-subtle p-5 space-y-3">
+          <div class="rounded-2xl bg-card border border-border-subtle p-5 space-y-3 flex flex-col justify-center">
             <span class="text-xs text-secondary font-semibold block">Mano de obra vs. Repuestos (aprobado)</span>
             <div class="flex items-center justify-between text-xs font-mono">
               <span class="text-volt font-bold">M. Obra: $ {{ stats.desglosePorTipoItem.manoDeObraAprobada | number:'1.0-0' }}</span>
-              <span class="text-sky-400 font-bold">Rep.: $ {{ stats.desglosePorTipoItem.repuestosAprobados | number:'1.0-0' }}</span>
+              <span class="text-sky-600 dark:text-sky-400 font-bold">Rep.: $ {{ stats.desglosePorTipoItem.repuestosAprobados | number:'1.0-0' }}</span>
             </div>
             <div class="h-3 w-full rounded-full bg-elevated overflow-hidden flex">
               <div class="h-full bg-volt transition-all duration-500" [style.width.%]="manoObraPct()"></div>
@@ -211,10 +226,26 @@ import { EstadoOrden, TipoVehiculo } from '../../core/models/order.model';
     </section>
   `,
 })
-export class AdminMetricsTabComponent {
+export class AdminMetricsTabComponent implements OnInit {
   readonly ws = inject(AdminWorkspaceService);
   private readonly ordersService = inject(OrdersService);
   readonly isExporting = signal(false);
+
+  ngOnInit(): void {
+    if (!this.ws.monthlyStats()) {
+      void this.ws.loadMonthlyStats();
+    }
+  }
+
+  onMonthChange(month: number): void {
+    this.ws.selectedMetricMonth.set(Number(month));
+    void this.ws.loadMonthlyStats();
+  }
+
+  onYearChange(year: number): void {
+    this.ws.selectedMetricYear.set(Number(year));
+    void this.ws.loadMonthlyStats();
+  }
 
   readonly months: ReadonlyArray<{ value: number; label: string }> = [
     'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -289,12 +320,12 @@ export class AdminMetricsTabComponent {
     this.isExporting.set(true);
     try {
       const blob = await firstValueFrom(
-        this.ordersService.exportMonthlyCsv(this.ws.selectedMetricYear, this.ws.selectedMetricMonth)
+        this.ordersService.exportMonthlyCsv(this.ws.selectedMetricYear(), this.ws.selectedMetricMonth())
       );
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `mecanica-gordillo-${this.ws.selectedMetricYear}-${String(this.ws.selectedMetricMonth).padStart(2, '0')}.csv`;
+      a.download = `mecanica-gordillo-${this.ws.selectedMetricYear()}-${String(this.ws.selectedMetricMonth()).padStart(2, '0')}.csv`;
       a.click();
       URL.revokeObjectURL(url);
       this.ws.showToast('CSV descargado');

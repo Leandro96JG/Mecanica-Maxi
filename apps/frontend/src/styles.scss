@@ -210,6 +210,45 @@ html.dark .glass-pill {
   border: 1px solid rgba(35, 38, 42, 0.85);
 }
 
+/* Animación global compartida de entrada para tabs, tarjetas y modales */
+@keyframes adminFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fade-up {
+  animation: adminFadeUp 0.25s ease-out both;
+}
+
+/* Impresión limpia de comprobante A4 sin ocultar solo dentro de ViewEncapsulation */
+@media print {
+  body.printing-order-pdf * {
+    visibility: hidden;
+  }
+
+  body.printing-order-pdf #printable-order-sheet,
+  body.printing-order-pdf #printable-order-sheet * {
+    visibility: visible;
+  }
+
+  body.printing-order-pdf #printable-order-sheet {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    padding: 20px !important;
+    background: #ffffff !important;
+    color: #111315 !important;
+  }
+}
+
 /* Scrollbar sutil para listas Bento */
 ::-webkit-scrollbar {
   width: 6px;

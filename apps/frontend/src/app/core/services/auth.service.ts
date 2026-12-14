@@ -22,8 +22,24 @@ export class AuthService {
 
   readonly token = this._token.asReadonly();
   readonly currentUser = this._currentUser.asReadonly();
-  readonly isAuthenticated = computed(() => !!this._token());
+  readonly isAuthenticated = computed(() => {
+    const tok = this._token();
+    return Boolean(tok) && !this.isTokenExpired(tok as string);
+  });
   readonly isAdmin = computed(() => this._currentUser()?.rol === 'ADMIN');
+
+  isTokenExpired(token: string): boolean {
+    const parts = token.split('.');
+    if (parts.length !== 3) return false;
+    try {
+      const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+      const payload = JSON.parse(atob(padded)) as { exp?: unknown };
+      return typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now();
+    } catch {
+      return false;
+    }
+  }
 
   login(email: string, password: string): Observable<AuthResponse> {
     return this.http.post<AuthResponse>(`${this.apiUrl}/login`, { email, password }).pipe(
@@ -49,7 +65,14 @@ export class AuthService {
   }
 
   private getStoredToken(): string | null {
-    return localStorage.getItem(this.tokenKey);
+    const token = localStorage.getItem(this.tokenKey);
+    if (!token) return null;
+    if (this.isTokenExpired(token)) {
+      localStorage.removeItem(this.tokenKey);
+      localStorage.removeItem(this.userKey);
+      return null;
+    }
+    return token;
   }
 
   private getStoredUser(): User | null {

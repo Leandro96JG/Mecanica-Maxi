@@ -38,18 +38,12 @@ import { AdminWorkspaceService } from './admin-workspace.service';
     OrderDetailDrawerComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(document:click)': 'onDocumentClick($event)' },
-  styles: [
-    `
-      @keyframes adminFadeUp {
-        from { opacity: 0; transform: translateY(6px); }
-        to { opacity: 1; transform: translateY(0); }
-      }
-      .fade-up { animation: adminFadeUp 0.25s ease-out both; }
-    `,
-  ],
+  host: {
+    '(document:click)': 'onDocumentClick($event)',
+    '(document:keydown.escape)': 'showActivityPanel.set(false)',
+  },
   template: `
-    <div class="min-h-screen bg-canvas text-primary flex flex-col font-sans pb-28 lg:pb-10 overflow-x-hidden">
+    <div class="min-h-screen bg-canvas text-primary flex flex-col font-sans pb-28 lg:pb-10 overflow-x-clip">
 
       <!-- ===================== CABECERA ===================== -->
       <header class="sticky top-0 z-30 w-full bg-surface/95 backdrop-blur border-b border-border-subtle">
@@ -79,14 +73,14 @@ import { AdminWorkspaceService } from './admin-workspace.service';
             >
               Fichero
             </a>
-            <a
-              routerLink="/admin/metricas"
-              routerLinkActive="bg-volt text-white"
-              class="h-9 px-3.5 rounded-full text-xs xl:text-sm font-semibold flex items-center text-secondary hover:text-primary whitespace-nowrap transition-colors"
-            >
-              Números
-            </a>
             @if (authService.isAdmin()) {
+              <a
+                routerLink="/admin/metricas"
+                routerLinkActive="bg-volt text-white"
+                class="h-9 px-3.5 rounded-full text-xs xl:text-sm font-semibold flex items-center text-secondary hover:text-primary whitespace-nowrap transition-colors"
+              >
+                Números
+              </a>
               <a
                 routerLink="/admin/equipo"
                 routerLinkActive="bg-volt text-white"
@@ -110,16 +104,31 @@ import { AdminWorkspaceService } from './admin-workspace.service';
               </button>
             }
 
+            <!-- Acceso móvil directo a Equipo (solo ADMIN) -->
+            @if (authService.isAdmin()) {
+              <a
+                routerLink="/admin/equipo"
+                routerLinkActive="!bg-volt !text-white !border-volt"
+                aria-label="Equipo y Roles"
+                title="Equipo y Roles"
+                class="lg:hidden h-10 w-10 rounded-xl bg-card hover:bg-elevated border border-border-subtle flex items-center justify-center text-primary transition-colors"
+              >
+                <i class="bx bx-group text-xl"></i>
+              </a>
+            }
+
             <!-- Campanita de firmas recientes -->
             <div class="relative activity-bell-zone">
               <button
                 type="button"
                 (click)="toggleActivityPanel()"
+                [attr.aria-expanded]="showActivityPanel()"
+                aria-controls="activity-panel"
                 aria-label="Notificaciones de firmas"
                 title="Firmas recientes"
-                class="relative h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-card hover:bg-elevated border border-border-subtle flex items-center justify-center text-primary transition-colors cursor-pointer"
+                class="relative h-10 w-10 rounded-xl bg-card hover:bg-elevated border border-border-subtle flex items-center justify-center text-primary transition-colors cursor-pointer"
               >
-                <i class="bx bx-bell text-lg sm:text-xl"></i>
+                <i class="bx bx-bell text-xl"></i>
                 @if (ws.unreadSignaturesCount() > 0) {
                   <span class="absolute -top-1 -right-1 h-5 min-w-[20px] px-1 rounded-full bg-volt text-white font-mono text-[10px] font-bold flex items-center justify-center">
                     {{ ws.unreadSignaturesCount() }}
@@ -128,7 +137,10 @@ import { AdminWorkspaceService } from './admin-workspace.service';
               </button>
 
               @if (showActivityPanel()) {
-                <div class="absolute right-0 top-12 z-40 w-72 sm:w-80 rounded-2xl bg-surface border border-border-subtle shadow-2xl p-3 space-y-2">
+                <div
+                  id="activity-panel"
+                  class="absolute right-0 top-12 z-40 w-72 sm:w-80 rounded-2xl bg-surface border border-border-subtle shadow-2xl p-3 space-y-2"
+                >
                   <div class="flex items-center justify-between pb-1 border-b border-border-subtle">
                     <span class="text-xs font-tech font-bold uppercase tracking-wider text-primary">Últimas firmas</span>
                     <span class="text-[10px] font-mono text-muted">24 hs</span>
@@ -160,18 +172,18 @@ import { AdminWorkspaceService } from './admin-workspace.service';
               (click)="themeService.toggleTheme()"
               [attr.aria-label]="themeService.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
               [title]="themeService.isDark() ? 'Modo claro' : 'Modo oscuro'"
-              class="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-card hover:bg-elevated border border-border-subtle flex items-center justify-center text-primary transition-colors cursor-pointer"
+              class="h-10 w-10 rounded-xl bg-card hover:bg-elevated border border-border-subtle flex items-center justify-center text-primary transition-colors cursor-pointer"
             >
-              <i class="bx text-lg sm:text-xl" [class.bx-sun]="themeService.isDark()" [class.bx-moon]="!themeService.isDark()"></i>
+              <i class="bx text-xl" [class.bx-sun]="themeService.isDark()" [class.bx-moon]="!themeService.isDark()"></i>
             </button>
             <button
               type="button"
               (click)="authService.logout()"
               aria-label="Cerrar sesión"
               title="Cerrar sesión"
-              class="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-card hover:bg-elevated border border-border-subtle flex items-center justify-center text-secondary hover:text-primary transition-colors cursor-pointer"
+              class="h-10 w-10 rounded-xl bg-card hover:bg-elevated border border-border-subtle flex items-center justify-center text-secondary hover:text-primary transition-colors cursor-pointer"
             >
-              <i class="bx bx-log-out text-lg sm:text-xl"></i>
+              <i class="bx bx-log-out text-xl"></i>
             </button>
           </div>
         </div>
@@ -222,7 +234,7 @@ import { AdminWorkspaceService } from './admin-workspace.service';
               type="button"
               (click)="ws.openNewOrderModal()"
               aria-label="Nuevo ingreso"
-              class="-mt-7 h-15 w-15 rounded-full bg-volt hover:bg-volt-hover text-white flex flex-col items-center justify-center shadow-volt-glow border-4 border-surface active:scale-90 transition-transform cursor-pointer"
+              class="-mt-7 h-14 w-14 rounded-full bg-volt hover:bg-volt-hover text-white flex flex-col items-center justify-center shadow-volt-glow border-4 border-surface active:scale-90 transition-transform cursor-pointer"
             >
               <i class="bx bx-plus text-3xl leading-none"></i>
             </button>
@@ -237,69 +249,96 @@ import { AdminWorkspaceService } from './admin-workspace.service';
             <span class="text-[10px] font-semibold">Fichero</span>
           </a>
 
-          <a
-            routerLink="/admin/metricas"
-            routerLinkActive="text-volt"
-            class="h-full flex flex-col items-center justify-center gap-0.5 text-muted transition-colors"
-          >
-            <i class="bx bx-bar-chart-alt-2 text-xl"></i>
-            <span class="text-[10px] font-semibold">Números</span>
-          </a>
+          @if (authService.isAdmin()) {
+            <a
+              routerLink="/admin/metricas"
+              routerLinkActive="text-volt"
+              class="h-full flex flex-col items-center justify-center gap-0.5 text-muted transition-colors"
+            >
+              <i class="bx bx-bar-chart-alt-2 text-xl"></i>
+              <span class="text-[10px] font-semibold">Números</span>
+            </a>
+          } @else {
+            <button
+              type="button"
+              (click)="themeService.toggleTheme()"
+              class="h-full flex flex-col items-center justify-center gap-0.5 text-muted transition-colors cursor-pointer"
+            >
+              <i class="bx text-xl" [class.bx-sun]="themeService.isDark()" [class.bx-moon]="!themeService.isDark()"></i>
+              <span class="text-[10px] font-semibold">Tema</span>
+            </button>
+          }
         </div>
       </nav>
 
-      <!-- ===================== MODALES & DRAWER COMPARTIDOS ===================== -->
-      @if (ws.showNewOrderModal()) {
-        <app-new-order-modal
-          [prefill]="ws.newOrderPrefill()"
-          [mechanics]="ws.mechanics()"
-          (close)="ws.showNewOrderModal.set(false)"
-          (orderCreated)="onOrderCreated($event)"
-        />
+      <!-- ===================== MODALES & DRAWER COMPARTIDOS (LAZY DEFER) ===================== -->
+      @defer (when ws.showNewOrderModal()) {
+        @if (ws.showNewOrderModal()) {
+          <app-new-order-modal
+            [prefill]="ws.newOrderPrefill()"
+            [mechanics]="ws.mechanics()"
+            (close)="ws.showNewOrderModal.set(false)"
+            (orderCreated)="onOrderCreated($event)"
+          />
+        }
       }
 
-      @if (ws.showPdfModal() && ws.selectedOrder()) {
-        <app-order-pdf-modal
-          [order]="ws.selectedOrder()!"
-          (close)="ws.showPdfModal.set(false)"
-        />
+      @defer (when ws.showPdfModal() && !!ws.selectedOrder()) {
+        @if (ws.showPdfModal() && ws.selectedOrder(); as ord) {
+          <app-order-pdf-modal
+            [order]="ord"
+            (close)="ws.showPdfModal.set(false)"
+          />
+        }
       }
 
-      @if (ws.showPhotosModal() && ws.selectedOrder()) {
-        <app-order-photos-modal
-          [order]="ws.selectedOrder()!"
-          (close)="ws.showPhotosModal.set(false)"
-          (photosUpdated)="ws.loadOrders(1, false)"
-        />
+      @defer (when ws.showPhotosModal() && !!ws.selectedOrder()) {
+        @if (ws.showPhotosModal() && ws.selectedOrder(); as ord) {
+          <app-order-photos-modal
+            [order]="ord"
+            (close)="ws.showPhotosModal.set(false)"
+            (photosUpdated)="ws.loadOrders(1, false)"
+          />
+        }
       }
 
-      @if (ws.showBudgetModal() && ws.selectedOrder()) {
-        <app-order-budget-modal
-          [order]="ws.selectedOrder()!"
-          (close)="ws.showBudgetModal.set(false)"
-          (budgetUpdated)="onBudgetUpdated($event)"
-        />
+      @defer (when ws.showBudgetModal() && !!ws.selectedOrder()) {
+        @if (ws.showBudgetModal() && ws.selectedOrder(); as ord) {
+          <app-order-budget-modal
+            [order]="ord"
+            (close)="ws.showBudgetModal.set(false)"
+            (budgetUpdated)="onBudgetUpdated($event)"
+          />
+        }
       }
 
-      @if (ws.editDetailsTarget(); as target) {
-        <app-order-edit-details-modal
-          [target]="target"
-          [mechanics]="ws.mechanics()"
-          (close)="ws.editDetailsTarget.set(null)"
-          (saved)="onDetailsSaved()"
-        />
+      @defer (when !!ws.editDetailsTarget()) {
+        @if (ws.editDetailsTarget(); as target) {
+          <app-order-edit-details-modal
+            [target]="target"
+            [mechanics]="ws.mechanics()"
+            (close)="ws.editDetailsTarget.set(null)"
+            (saved)="onDetailsSaved()"
+          />
+        }
       }
 
-      @if (ws.drawerOrderId(); as orderId) {
-        <app-order-detail-drawer
-          [orderId]="orderId"
-          (close)="ws.drawerOrderId.set(null)"
-          (orderUpdated)="onDrawerOrderUpdated($event)"
-        />
+      @defer (when !!ws.drawerOrderId()) {
+        @if (ws.drawerOrderId(); as orderId) {
+          <app-order-detail-drawer
+            [orderId]="orderId"
+            (close)="ws.drawerOrderId.set(null)"
+            (orderUpdated)="onDrawerOrderUpdated($event)"
+          />
+        }
       }
 
       @if (ws.toastMessage()) {
-        <div class="fixed bottom-24 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-carbon text-white text-xs sm:text-sm font-semibold shadow-2xl border border-zinc-700 flex items-center gap-2 whitespace-nowrap">
+        <div
+          role="status"
+          aria-live="polite"
+          class="fixed bottom-24 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-carbon text-white text-xs sm:text-sm font-semibold shadow-2xl border border-zinc-700 flex items-center gap-2 whitespace-nowrap"
+        >
           <i class="bx bx-check-circle text-emerald-400 text-lg"></i>
           <span>{{ ws.toastMessage() }}</span>
         </div>
@@ -318,7 +357,9 @@ export class AdminShellComponent implements OnInit {
 
   ngOnInit(): void {
     void this.ws.loadOrders(1, false);
-    void this.ws.loadMonthlyStats();
+    if (this.authService.isAdmin()) {
+      void this.ws.loadMonthlyStats();
+    }
     void this.ws.loadMechanics();
     void this.ws.pollRecentActivity();
 
@@ -355,24 +396,32 @@ export class AdminShellComponent implements OnInit {
   onOrderCreated(newOrder: OrderCard): void {
     this.ws.upsertOrder(newOrder);
     void this.ws.loadOrders(1, false);
-    void this.ws.loadMonthlyStats();
+    if (this.authService.isAdmin()) {
+      void this.ws.loadMonthlyStats();
+    }
   }
 
   onBudgetUpdated(updated: OrderCard): void {
     this.ws.upsertOrder(updated);
-    void this.ws.loadMonthlyStats();
+    if (this.authService.isAdmin()) {
+      void this.ws.loadMonthlyStats();
+    }
     this.ws.showToast('Presupuesto actualizado');
   }
 
   onDetailsSaved(): void {
     void this.ws.loadOrders(1, false);
-    void this.ws.loadMonthlyStats();
+    if (this.authService.isAdmin()) {
+      void this.ws.loadMonthlyStats();
+    }
     this.ws.showToast('Datos actualizados');
   }
 
   onDrawerOrderUpdated(updated: OrderCard): void {
     this.ws.upsertOrder(updated);
-    void this.ws.loadMonthlyStats();
+    if (this.authService.isAdmin()) {
+      void this.ws.loadMonthlyStats();
+    }
     this.ws.showToast('Pago actualizado');
   }
 }

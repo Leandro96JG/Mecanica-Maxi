@@ -1,19 +1,11 @@
-import {
-  Component,
-  ChangeDetectionStrategy,
-  OnInit,
-  inject,
-  input,
-  output,
-  signal,
-  computed,
-} from '@angular/core';
+import { Component, ChangeDetectionStrategy, OnInit, inject, input, output, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { OrdersService } from '../../core/services/orders.service';
 import { WorkshopService } from '../../core/services/workshop.service';
 import { CatalogoServicioItem, OrderCard } from '../../core/models/workshop.models';
+import { AppModalShellComponent } from '../common/modal-shell.component';
 import {
   BudgetMotivoForm,
   JOB_PRESETS,
@@ -25,11 +17,10 @@ import {
 @Component({
   selector: 'app-order-budget-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, AppModalShellComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-sm">
-      <div class="relative w-full max-w-2xl bg-surface rounded-t-3xl sm:rounded-3xl shadow-2xl border border-border-subtle overflow-hidden flex flex-col max-h-[94dvh]">
+    <app-modal-shell titleId="budget-modal-title" maxWidthClass="max-w-2xl" (closed)="close.emit()">
 
         <!-- Header -->
         <header class="px-4 sm:px-6 py-4 bg-carbon text-white flex items-center justify-between gap-2 border-b border-border-dark shrink-0">
@@ -38,7 +29,7 @@ import {
               <i class="bx bx-receipt"></i>
             </div>
             <div class="min-w-0">
-              <h2 class="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-white truncate">
+              <h2 id="budget-modal-title" class="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-white truncate">
                 Presupuesto · {{ order().vehiculo?.patente || 'SIN PATENTE' }}
               </h2>
               <p class="text-xs text-zinc-300 truncate">
@@ -275,8 +266,7 @@ import {
             }
           </button>
         </footer>
-      </div>
-    </div>
+    </app-modal-shell>
   `,
 })
 export class OrderBudgetModalComponent implements OnInit {

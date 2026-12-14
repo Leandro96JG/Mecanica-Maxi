@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
+import { adminRoleGuard } from './core/guards/admin-role.guard';
 
 export const routes: Routes = [
   {
@@ -64,6 +65,7 @@ export const routes: Routes = [
       },
       {
         path: 'metricas',
+        canActivate: [adminRoleGuard],
         loadComponent: () =>
           import('./features/admin/admin-metrics-tab.component').then(
             (m) => m.AdminMetricsTabComponent
@@ -72,6 +74,7 @@ export const routes: Routes = [
       },
       {
         path: 'equipo',
+        canActivate: [adminRoleGuard],
         loadComponent: () =>
           import('./features/admin/admin-team-tab.component').then(
             (m) => m.AdminTeamTabComponent

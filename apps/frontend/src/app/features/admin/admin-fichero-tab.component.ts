@@ -1,8 +1,9 @@
-import { Component, ChangeDetectionStrategy, OnInit, inject, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject, firstValueFrom, switchMap, tap, catchError, of } from 'rxjs';
 import { FicheroService } from '../../core/services/fichero.service';
 import { WorkshopService } from '../../core/services/workshop.service';
 import {
@@ -14,20 +15,30 @@ import {
 import { TipoItem } from '../../core/models/order.model';
 import { AdminWorkspaceService } from './admin-workspace.service';
 import { SkeletonCardComponent } from '../common/skeleton-card.component';
+import { AppModalShellComponent } from '../common/modal-shell.component';
+import { ConfirmDialogComponent } from '../common/confirm-dialog.component';
 
 type FicheroSubTab = 'vehiculos' | 'clientes' | 'catalogo';
 
 @Component({
   selector: 'app-admin-fichero-tab',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, SkeletonCardComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink,
+    SkeletonCardComponent,
+    AppModalShellComponent,
+    ConfirmDialogComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="fade-up space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 class="text-xl sm:text-2xl font-bold text-primary">Fichero & Catálogo</h1>
-          <p class="text-sm text-muted">Vehículos, clientes frecuentes y precios base del taller.</p>
+          <span class="font-tech text-[11px] font-bold uppercase tracking-widest text-volt">Base de Datos del Taller</span>
+          <h1 class="font-display text-lg sm:text-2xl font-bold uppercase tracking-wider text-primary">Fichero &amp; <span class="text-volt">Catálogo</span></h1>
+          <p class="text-xs sm:text-sm text-muted">Vehículos, clientes frecuentes y precios base del taller.</p>
         </div>
 
         <div class="inline-flex rounded-full bg-card border border-border-subtle p-1">
@@ -85,7 +96,7 @@ type FicheroSubTab = 'vehiculos' | 'clientes' | 'catalogo';
         </div>
 
         @if (ficheroError()) {
-          <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-400 flex items-center justify-between">
+          <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-600 dark:text-rose-400 flex items-center justify-between">
             <span>{{ ficheroError() }}</span>
             <button type="button" (click)="onFicheroSearch()" class="font-bold underline cursor-pointer">Reintentar</button>
           </div>
@@ -228,28 +239,41 @@ type FicheroSubTab = 'vehiculos' | 'clientes' | 'catalogo';
           </button>
         </div>
 
-        <div class="rounded-2xl bg-card border border-border-subtle divide-y divide-border-subtle">
-          @for (cli of clientsList(); track cli.id) {
-            <div class="p-3.5 flex items-center justify-between gap-3">
-              <div class="min-w-0">
-                <p class="text-sm font-bold text-primary truncate">{{ cli.nombre }}</p>
-                <p class="text-xs font-mono text-secondary">{{ cli.telefono }}</p>
-                @if (cli.localidad) {
-                  <p class="text-[11px] text-muted">{{ cli.localidad }}</p>
-                }
+        @if (clientsError()) {
+          <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-600 dark:text-rose-400 flex items-center justify-between">
+            <span>{{ clientsError() }}</span>
+            <button type="button" (click)="loadClients()" class="font-bold underline cursor-pointer">Reintentar</button>
+          </div>
+        }
+
+        @if (isLoadingClients()) {
+          <div class="space-y-2.5">
+            <app-skeleton-card variant="list-row" [count]="3" />
+          </div>
+        } @else {
+          <div class="rounded-2xl bg-card border border-border-subtle divide-y divide-border-subtle">
+            @for (cli of clientsList(); track cli.id) {
+              <div class="p-3.5 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="text-sm font-bold text-primary truncate">{{ cli.nombre }}</p>
+                  <p class="text-xs font-mono text-secondary">{{ cli.telefono }}</p>
+                  @if (cli.localidad) {
+                    <p class="text-[11px] text-muted">{{ cli.localidad }}</p>
+                  }
+                </div>
+                <button
+                  type="button"
+                  (click)="editClient(cli)"
+                  class="h-10 px-3.5 rounded-xl bg-elevated hover:bg-canvas border border-border-subtle text-xs font-semibold text-primary cursor-pointer"
+                >
+                  Editar
+                </button>
               </div>
-              <button
-                type="button"
-                (click)="editClient(cli)"
-                class="h-9 px-3.5 rounded-xl bg-elevated hover:bg-canvas border border-border-subtle text-xs font-semibold text-primary cursor-pointer"
-              >
-                Editar
-              </button>
-            </div>
-          } @empty {
-            <div class="p-6 text-center text-sm text-muted">No hay clientes registrados.</div>
-          }
-        </div>
+            } @empty {
+              <div class="p-6 text-center text-sm text-muted">No hay clientes registrados.</div>
+            }
+          </div>
+        }
       }
 
       <!-- ===================== SUBTAB CATÁLOGO (FASE 5) ===================== -->
@@ -293,43 +317,63 @@ type FicheroSubTab = 'vehiculos' | 'clientes' | 'catalogo';
           </div>
         </div>
 
-        <div class="rounded-2xl bg-card border border-border-subtle divide-y divide-border-subtle">
-          @for (item of catalogoList(); track item.id) {
-            <div class="p-3.5 flex flex-wrap items-center justify-between gap-3">
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-2">
-                  <span class="px-2 py-0.5 rounded bg-elevated border border-border-subtle text-[10px] font-mono font-bold">
-                    {{ item.titulo }}
-                  </span>
-                  <span class="text-[10px] text-muted">
-                    {{ item.tipo === 'REPUESTO' ? 'Repuesto' : 'Mano de obra' }}
-                  </span>
+        @if (catalogoError()) {
+          <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-600 dark:text-rose-400 flex items-center justify-between">
+            <span>{{ catalogoError() }}</span>
+            <button type="button" (click)="loadCatalogo()" class="font-bold underline cursor-pointer">Reintentar</button>
+          </div>
+        }
+
+        @if (isLoadingCatalogo()) {
+          <div class="space-y-2.5">
+            <app-skeleton-card variant="list-row" [count]="3" />
+          </div>
+        } @else {
+          <div class="rounded-2xl bg-card border border-border-subtle divide-y divide-border-subtle">
+            @for (item of catalogoList(); track item.id) {
+              <div class="p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded bg-elevated border border-border-subtle text-[10px] font-mono font-bold">
+                      {{ item.titulo }}
+                    </span>
+                    <span class="text-[10px] text-muted">
+                      {{ item.tipo === 'REPUESTO' ? 'Repuesto' : 'Mano de obra' }}
+                    </span>
+                  </div>
+                  <p class="text-sm font-semibold text-primary mt-1">{{ item.descripcion }}</p>
                 </div>
-                <p class="text-sm font-semibold text-primary mt-1">{{ item.descripcion }}</p>
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-sm font-bold text-volt">$ {{ Number(item.precioBase) | number:'1.0-0' }}</span>
+                  <button
+                    type="button"
+                    (click)="confirmDeleteCatalogoId.set(item.id)"
+                    aria-label="Eliminar del catálogo"
+                    class="h-10 w-10 rounded-lg text-muted hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer"
+                  >
+                    <i class="bx bx-trash text-lg"></i>
+                  </button>
+                </div>
               </div>
-              <div class="flex items-center gap-2">
-                <span class="font-mono text-sm font-bold text-volt">$ {{ Number(item.precioBase) | number:'1.0-0' }}</span>
-                <button
-                  type="button"
-                  (click)="deleteCatalogoItem(item.id)"
-                  aria-label="Eliminar del catálogo"
-                  class="h-9 w-9 rounded-lg text-muted hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer"
-                >
-                  <i class="bx bx-trash text-lg"></i>
-                </button>
-              </div>
-            </div>
-          } @empty {
-            <div class="p-6 text-center text-sm text-muted">Todavía no cargaste trabajos frecuentes al catálogo.</div>
-          }
-        </div>
+            } @empty {
+              <div class="p-6 text-center text-sm text-muted">Todavía no cargaste trabajos frecuentes al catálogo.</div>
+            }
+          </div>
+        }
       }
 
       <!-- Modal Cambiar Dueño (permite elegir existente o crear nuevo) -->
       @if (showTransferOwnerModal()) {
-        <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
-          <div class="fade-up w-full max-w-md bg-surface rounded-2xl p-5 shadow-2xl border border-border-subtle space-y-4">
-            <h3 class="text-lg font-bold text-primary">Cambiar dueño</h3>
+        <app-modal-shell
+          titleId="transfer-owner-title"
+          maxWidthClass="max-w-md"
+          roundedClass="rounded-2xl"
+          extraPanelClass="p-5 space-y-4"
+          (closed)="showTransferOwnerModal.set(false)"
+        >
+            <h3 id="transfer-owner-title" class="font-display text-base font-bold uppercase tracking-wider text-primary">
+              Cambiar <span class="text-volt">dueño</span>
+            </h3>
             <p class="text-sm text-secondary">
               Elegí un cliente existente o cargá uno nuevo para {{ selectedVehicleDetail()?.patente }}.
             </p>
@@ -390,8 +434,18 @@ type FicheroSubTab = 'vehiculos' | 'clientes' | 'catalogo';
                 Confirmar
               </button>
             </div>
-          </div>
-        </div>
+        </app-modal-shell>
+      }
+
+      @if (confirmDeleteCatalogoId(); as catId) {
+        <app-confirm-dialog
+          title="¿Eliminar del catálogo?"
+          message="Este trabajo o repuesto dejará de aparecer como acceso rápido al presupuestar."
+          confirmLabel="Sí, eliminar"
+          [busy]="isDeletingCatalogo()"
+          (confirmed)="deleteCatalogoItem(catId)"
+          (cancelled)="confirmDeleteCatalogoId.set(null)"
+        />
       }
     </section>
   `,
@@ -399,8 +453,12 @@ type FicheroSubTab = 'vehiculos' | 'clientes' | 'catalogo';
 export class AdminFicheroTabComponent implements OnInit {
   private readonly ficheroService = inject(FicheroService);
   private readonly workshopService = inject(WorkshopService);
+  private readonly destroyRef = inject(DestroyRef);
   readonly ws = inject(AdminWorkspaceService);
   protected readonly Number = Number;
+
+  private readonly vehicleSearch$ = new Subject<string>();
+  private readonly clientSearch$ = new Subject<string | undefined>();
 
   readonly subTab = signal<FicheroSubTab>('vehiculos');
 
@@ -412,6 +470,8 @@ export class AdminFicheroTabComponent implements OnInit {
 
   clientSearchInput = '';
   readonly clientsList = signal<ClientSummary[]>([]);
+  readonly isLoadingClients = signal(false);
+  readonly clientsError = signal('');
 
   readonly showTransferOwnerModal = signal(false);
   selectedExistingClientId = '';
@@ -419,36 +479,81 @@ export class AdminFicheroTabComponent implements OnInit {
   transferNewOwnerPhone = '';
 
   readonly catalogoList = signal<CatalogoServicioItem[]>([]);
+  readonly isLoadingCatalogo = signal(false);
+  readonly catalogoError = signal('');
+  readonly confirmDeleteCatalogoId = signal<string | null>(null);
+  readonly isDeletingCatalogo = signal(false);
+
   catTitulo = '';
   catTipo: TipoItem = 'MANO_DE_OBRA';
   catDescripcion = '';
   catPrecio: number | null = 0;
+
+  constructor() {
+    this.vehicleSearch$
+      .pipe(
+        tap(() => {
+          this.isLoadingVehiculos.set(true);
+          this.ficheroError.set('');
+        }),
+        switchMap((term) =>
+          this.ficheroService.buscar(term).pipe(
+            catchError(() => {
+              this.ficheroError.set('No se pudo consultar el fichero.');
+              return of(null);
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((res) => {
+        if (res) {
+          this.ficheroVehiculosList.set(res.vehiculos || []);
+        }
+        this.isLoadingVehiculos.set(false);
+      });
+
+    this.clientSearch$
+      .pipe(
+        tap(() => {
+          this.isLoadingClients.set(true);
+          this.clientsError.set('');
+        }),
+        switchMap((term) =>
+          this.ficheroService.listClients(term).pipe(
+            catchError(() => {
+              this.clientsError.set('No se pudieron cargar los clientes.');
+              return of(null);
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((list) => {
+        if (list) {
+          this.clientsList.set(list);
+        }
+        this.isLoadingClients.set(false);
+      });
+  }
 
   ngOnInit(): void {
     this.onFicheroSearch();
   }
 
   onFicheroSearch(): void {
-    this.isLoadingVehiculos.set(true);
-    this.ficheroError.set('');
-    this.ficheroService.buscar(this.ficheroSearchInput).subscribe({
-      next: (res) => {
-        this.ficheroVehiculosList.set(res.vehiculos || []);
-        this.isLoadingVehiculos.set(false);
-      },
-      error: () => {
-        this.ficheroError.set('No se pudo consultar el fichero.');
-        this.isLoadingVehiculos.set(false);
-      },
-    });
+    this.vehicleSearch$.next(this.ficheroSearchInput);
   }
 
   onSelectVehicleFicha(patente: string): void {
     if (!patente) return;
-    this.ficheroService.getVehicleByPlate(patente).subscribe({
-      next: (res) => this.selectedVehicleDetail.set(res),
-      error: () => this.ws.showToast('No se pudo abrir la ficha del vehículo'),
-    });
+    this.ficheroService
+      .getVehicleByPlate(patente)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => this.selectedVehicleDetail.set(res),
+        error: () => this.ws.showToast('No se pudo abrir la ficha del vehículo'),
+      });
   }
 
   openEditDetailsFromFicha(vDetail: VehicleFichaDetail): void {
@@ -512,10 +617,7 @@ export class AdminFicheroTabComponent implements OnInit {
   }
 
   loadClients(): void {
-    this.ficheroService.listClients(this.clientSearchInput.trim() || undefined).subscribe({
-      next: (list) => this.clientsList.set(list || []),
-      error: () => {},
-    });
+    this.clientSearch$.next(this.clientSearchInput.trim() || undefined);
   }
 
   editClient(cli: ClientSummary): void {
@@ -527,10 +629,21 @@ export class AdminFicheroTabComponent implements OnInit {
   }
 
   loadCatalogo(): void {
-    this.workshopService.listCatalogo().subscribe({
-      next: (list) => this.catalogoList.set(list || []),
-      error: () => {},
-    });
+    this.isLoadingCatalogo.set(true);
+    this.catalogoError.set('');
+    this.workshopService
+      .listCatalogo()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (list) => {
+          this.catalogoList.set(list || []);
+          this.isLoadingCatalogo.set(false);
+        },
+        error: () => {
+          this.catalogoError.set('No se pudo cargar el catálogo.');
+          this.isLoadingCatalogo.set(false);
+        },
+      });
   }
 
   async addCatalogoItem(): Promise<void> {
@@ -554,12 +667,16 @@ export class AdminFicheroTabComponent implements OnInit {
   }
 
   async deleteCatalogoItem(id: string): Promise<void> {
+    this.isDeletingCatalogo.set(true);
     try {
       await firstValueFrom(this.workshopService.deleteCatalogoItem(id));
       this.catalogoList.update((list) => list.filter((i) => i.id !== id));
+      this.confirmDeleteCatalogoId.set(null);
       this.ws.showToast('Ítem eliminado del catálogo');
     } catch {
       this.ws.showToast('No se pudo eliminar');
+    } finally {
+      this.isDeletingCatalogo.set(false);
     }
   }
 }

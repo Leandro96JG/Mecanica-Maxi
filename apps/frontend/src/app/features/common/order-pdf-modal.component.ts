@@ -1,16 +1,95 @@
 import { Component, ChangeDetectionStrategy, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { BrandLogoComponent } from './brand-logo.component';
+import { AppModalShellComponent } from './modal-shell.component';
 import { TALLER_INFO } from '../../core/config/taller.config';
+
+export interface PrintableOrderItem {
+  id: string;
+  tipo: string;
+  descripcion: string;
+  cantidad: number | string;
+  precioUnitario: number | string;
+  subtotal: number | string;
+}
+
+export interface PrintableOrderMotivo {
+  id: string;
+  titulo: string;
+  estado: string;
+  items: PrintableOrderItem[];
+}
+
+export interface PrintableOrderEvidence {
+  id: string;
+  url: string;
+  tipo?: string;
+  descripcion?: string | null;
+}
+
+export interface PrintableOrderData {
+  codigoOrden?: string;
+  hashToken?: string;
+  createdAt?: string;
+  fechaIngreso?: string;
+  totalCotizado?: number | string;
+  totalAprobado?: number | string;
+  kilometrajeIngreso?: number;
+  nivelCombustible?: string | null;
+  observacionesRecepcion?: string | null;
+  orden?: {
+    codigoOrden?: string;
+    hashToken?: string;
+    fechaIngreso?: string;
+    kilometraje?: number;
+    nivelCombustible?: string | null;
+    observaciones?: string | null;
+  };
+  taller?: {
+    telefonoWhatsApp?: string;
+  };
+  cliente?: {
+    nombre?: string;
+    telefono?: string;
+    dni?: string;
+  };
+  vehiculo?: {
+    patente?: string;
+    marca?: string;
+    modelo?: string;
+    marcaModelo?: string;
+    anio?: number;
+    titulares?: Array<{ cliente?: { nombre?: string; telefono?: string } }>;
+  };
+  motivos?: PrintableOrderMotivo[];
+  evidencias?: PrintableOrderEvidence[];
+  firma?: {
+    firmaUrl?: string;
+    trazoSvgUrl?: string;
+    fechaHora?: string;
+    firmadoEn?: string;
+  } | null;
+  firmaCliente?: {
+    firmaUrl?: string;
+    trazoSvgUrl?: string;
+    fechaHora?: string;
+    firmadoEn?: string;
+  } | null;
+}
 
 @Component({
   selector: 'app-order-pdf-modal',
   standalone: true,
-  imports: [CommonModule, BrandLogoComponent],
+  imports: [CommonModule, BrandLogoComponent, AppModalShellComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-carbon/80 backdrop-blur-sm overflow-y-auto print:p-0 print:bg-white print:static">
-      <div class="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-border-subtle overflow-hidden flex flex-col max-h-[95vh] print:max-h-none print:shadow-none print:border-none print:rounded-none">
+    <app-modal-shell
+      titleId="pdf-modal-title"
+      maxWidthClass="max-w-4xl"
+      roundedClass="rounded-3xl"
+      extraPanelClass="!bg-white max-h-[95vh] print:max-h-none print:shadow-none print:border-none print:rounded-none"
+      (closed)="close.emit()"
+    >
         
         <!-- Barra de Acciones Superior (Oculta al Imprimir) -->
         <header class="px-4 sm:px-6 py-3.5 sm:py-4 bg-carbon text-white flex items-center justify-between gap-2 shrink-0 print:hidden border-b border-border-subtle">
@@ -19,7 +98,7 @@ import { TALLER_INFO } from '../../core/config/taller.config';
               <i class="bx bx-printer"></i>
             </div>
             <div class="min-w-0">
-              <h3 class="font-display text-xs sm:text-sm font-bold uppercase tracking-wider text-white truncate">
+              <h3 id="pdf-modal-title" class="font-display text-xs sm:text-sm font-bold uppercase tracking-wider text-white truncate">
                 Comprobante Oficial
               </h3>
               <span class="font-mono text-[11px] text-zinc-400 block truncate">Orden {{ formattedCode() }} · Mecánica Gordillo</span>
@@ -27,14 +106,14 @@ import { TALLER_INFO } from '../../core/config/taller.config';
           </div>
 
           <div class="flex items-center gap-2 shrink-0">
-            @if (order()?.evidencias?.length) {
+            @if (order().evidencias?.length) {
               <button
                 type="button"
                 (click)="includePhotos.set(!includePhotos())"
                 class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-sans text-xs font-semibold cursor-pointer transition-colors"
               >
                 <i class="bx text-base" [class.bx-check-square]="includePhotos()" [class.bx-square]="!includePhotos()"></i>
-                <span>Fotos ({{ order()?.evidencias?.length }})</span>
+                <span>Fotos ({{ order().evidencias?.length }})</span>
               </button>
             }
             <button
@@ -73,10 +152,10 @@ import { TALLER_INFO } from '../../core/config/taller.config';
                 {{ formattedCode() }}
               </span>
               <p class="text-[11px] text-zinc-600 font-mono">
-                Fecha: {{ (order()?.createdAt || order()?.fechaIngreso || order()?.orden?.fechaIngreso) | date:'dd/MM/yyyy HH:mm' }}
+                Fecha: {{ (order().createdAt || order().fechaIngreso || order().orden?.fechaIngreso) | date:'dd/MM/yyyy HH:mm' }}
               </p>
               <p class="text-[10px] text-zinc-500 font-mono truncate max-w-xs">
-                Hash: {{ order()?.hashToken || order()?.orden?.hashToken || 'VERIFICADO-MG' }}
+                Hash: {{ order().hashToken || order().orden?.hashToken || 'VERIFICADO-MG' }}
               </p>
             </div>
           </div>
@@ -87,13 +166,13 @@ import { TALLER_INFO } from '../../core/config/taller.config';
             <div class="space-y-1">
               <p class="font-mono text-[10px] uppercase font-bold text-muted tracking-wider">Cliente / Titular</p>
               <p class="font-display text-sm font-bold uppercase tracking-wider text-carbon">
-                {{ order()?.cliente?.nombre || order()?.vehiculo?.titulares?.[0]?.cliente?.nombre || 'Cliente Registrado' }}
+                {{ order().cliente?.nombre || order().vehiculo?.titulares?.[0]?.cliente?.nombre || 'Cliente Registrado' }}
               </p>
               <p class="font-mono text-xs text-muted">
-                Tel: {{ order()?.cliente?.telefono || order()?.vehiculo?.titulares?.[0]?.cliente?.telefono || order()?.taller?.telefonoWhatsApp || '-' }}
+                Tel: {{ order().cliente?.telefono || order().vehiculo?.titulares?.[0]?.cliente?.telefono || order().taller?.telefonoWhatsApp || '-' }}
               </p>
-              @if (order()?.cliente?.dni) {
-                <p class="font-mono text-xs text-muted">DNI: {{ order()?.cliente?.dni }}</p>
+              @if (order().cliente?.dni) {
+                <p class="font-mono text-xs text-muted">DNI: {{ order().cliente?.dni }}</p>
               }
             </div>
 
@@ -102,26 +181,26 @@ import { TALLER_INFO } from '../../core/config/taller.config';
               <p class="font-mono text-[10px] uppercase font-bold text-muted tracking-wider">Vehículo</p>
               <div class="flex items-center gap-2">
                 <span class="font-display text-sm font-bold uppercase tracking-wider text-carbon">
-                  {{ order()?.vehiculo?.marcaModelo || (order()?.vehiculo?.marca + ' ' + order()?.vehiculo?.modelo) }}
-                  @if (order()?.vehiculo?.anio) {
-                    ({{ order()?.vehiculo?.anio }})
+                  {{ order().vehiculo?.marcaModelo || (order().vehiculo?.marca + ' ' + order().vehiculo?.modelo) }}
+                  @if (order().vehiculo?.anio) {
+                    ({{ order().vehiculo?.anio }})
                   }
                 </span>
                 <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-carbon text-white print:border print:text-black print:bg-transparent">
-                  {{ order()?.vehiculo?.patente || 'EN TRÁMITE' }}
+                  {{ order().vehiculo?.patente || 'EN TRÁMITE' }}
                 </span>
               </div>
               <p class="font-mono text-xs text-muted">
-                Kilometraje de Ingreso: {{ (order()?.kilometrajeIngreso || order()?.orden?.kilometraje) | number }} KM · Combustible: {{ order()?.nivelCombustible || order()?.orden?.nivelCombustible || '-' }}
+                Kilometraje de Ingreso: {{ (order().kilometrajeIngreso || order().orden?.kilometraje) | number }} KM · Combustible: {{ order().nivelCombustible || order().orden?.nivelCombustible || '-' }}
               </p>
             </div>
           </div>
 
           <!-- Observaciones de Recepción si existen -->
-          @if (order()?.observacionesRecepcion || order()?.orden?.observaciones) {
+          @if (order().observacionesRecepcion || order().orden?.observaciones) {
             <div class="p-3 rounded-xl bg-zinc-50 border border-zinc-200 text-xs">
               <span class="font-mono font-bold text-[10px] text-muted uppercase">Observaciones Técnicas de Recepción:</span>
-              <p class="text-zinc-700 mt-0.5">{{ order()?.observacionesRecepcion || order()?.orden?.observaciones }}</p>
+              <p class="text-zinc-700 mt-0.5">{{ order().observacionesRecepcion || order().orden?.observaciones }}</p>
             </div>
           }
 
@@ -131,7 +210,7 @@ import { TALLER_INFO } from '../../core/config/taller.config';
               Detalle de Trabajos y Repuestos
             </h3>
 
-            @for (motivo of order()?.motivos; track motivo.id; let mIdx = $index) {
+            @for (motivo of order().motivos; track motivo.id; let mIdx = $index) {
               <div class="border border-border-subtle rounded-xl overflow-hidden print:border-black">
                 <!-- Cabecera del Motivo -->
                 <div class="bg-zinc-100 p-2.5 flex items-center justify-between border-b border-border-subtle">
@@ -198,11 +277,11 @@ import { TALLER_INFO } from '../../core/config/taller.config';
             <div class="w-full sm:w-72 space-y-2 bg-zinc-100 p-3.5 rounded-xl border border-zinc-200">
               <div class="flex items-center justify-between text-xs font-mono text-muted">
                 <span>Total Cotizado:</span>
-                <span class="font-bold text-carbon">\${{ order()?.totalCotizado | number:'1.0-0' }} ARS</span>
+                <span class="font-bold text-carbon">\${{ order().totalCotizado | number:'1.0-0' }} ARS</span>
               </div>
               <div class="flex items-center justify-between text-sm sm:text-base font-mono font-bold text-carbon border-t border-zinc-300 pt-1.5">
                 <span>TOTAL APROBADO:</span>
-                <span class="text-emerald-700 font-extrabold">\${{ order()?.totalAprobado | number:'1.0-0' }} ARS</span>
+                <span class="text-emerald-700 font-extrabold">\${{ order().totalAprobado | number:'1.0-0' }} ARS</span>
               </div>
             </div>
           </div>
@@ -213,16 +292,16 @@ import { TALLER_INFO } from '../../core/config/taller.config';
             <div class="border border-zinc-300 rounded-xl p-3 bg-zinc-50 text-center min-h-[110px] flex flex-col justify-between">
               <span class="text-[10px] font-mono uppercase text-muted block mb-1">Firma de Conformidad del Cliente</span>
               
-              @if (order()?.firma?.firmaUrl || order()?.firma?.trazoSvgUrl || order()?.firmaCliente?.trazoSvgUrl || order()?.firmaCliente?.firmaUrl) {
+              @if (order().firma?.firmaUrl || order().firma?.trazoSvgUrl || order().firmaCliente?.trazoSvgUrl || order().firmaCliente?.firmaUrl) {
                 <div class="h-16 flex items-center justify-center">
                   <img
-                    [src]="order()?.firma?.firmaUrl || order()?.firma?.trazoSvgUrl || order()?.firmaCliente?.trazoSvgUrl || order()?.firmaCliente?.firmaUrl"
+                    [src]="order().firma?.firmaUrl || order().firma?.trazoSvgUrl || order().firmaCliente?.trazoSvgUrl || order().firmaCliente?.firmaUrl"
                     alt="Firma Digital Cliente"
                     class="h-full max-w-[200px] object-contain"
                   />
                 </div>
                 <div class="text-[9px] font-mono text-zinc-500 mt-1">
-                  Firmado digitalmente el {{ (order()?.firma?.fechaHora || order()?.firma?.firmadoEn || order()?.firmaCliente?.firmadoEn || order()?.firmaCliente?.fechaHora) | date:'dd/MM/yyyy HH:mm' }}
+                  Firmado digitalmente el {{ (order().firma?.fechaHora || order().firma?.firmadoEn || order().firmaCliente?.firmadoEn || order().firmaCliente?.fechaHora) | date:'dd/MM/yyyy HH:mm' }}
                 </div>
               } @else {
                 <div class="h-14 border-b border-dashed border-zinc-400 mx-6 mb-2"></div>
@@ -240,15 +319,15 @@ import { TALLER_INFO } from '../../core/config/taller.config';
             </div>
           </div>
 
-          @if (includePhotos() && order()?.evidencias?.length) {
+          @if (includePhotos() && order().evidencias?.length) {
             <div class="border-t border-zinc-200 pt-5 space-y-2.5">
               <h4 class="font-display text-xs font-bold uppercase tracking-wider text-carbon">
-                Registro Fotográfico ({{ order()?.evidencias?.length }})
+                Registro Fotográfico ({{ order().evidencias?.length }})
               </h4>
               <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                @for (ev of order()?.evidencias; track ev.id) {
+                @for (ev of order().evidencias; track ev.id) {
                   <div class="border border-zinc-200 rounded-xl overflow-hidden bg-zinc-50">
-                    <img [src]="ev.url" [alt]="ev.descripcion || 'Foto del vehículo'" class="w-full h-28 object-cover" />
+                    <img [src]="ev.url" [alt]="ev.descripcion || 'Foto del vehículo'" loading="lazy" class="w-full h-28 object-cover" />
                     <p class="px-2 py-1.5 text-[10px] text-zinc-700 truncate">
                       {{ ev.descripcion || ev.tipo || 'Foto registrada' }}
                     </p>
@@ -260,41 +339,29 @@ import { TALLER_INFO } from '../../core/config/taller.config';
 
         </div>
 
-      </div>
-    </div>
+    </app-modal-shell>
   `,
-  styles: [`
-    @media print {
-      body * {
-        visibility: hidden;
-      }
-      #printable-order-sheet, #printable-order-sheet * {
-        visibility: visible;
-      }
-      #printable-order-sheet {
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 100%;
-        margin: 0;
-        padding: 20px !important;
-      }
-    }
-  `],
 })
 export class OrderPdfModalComponent {
   protected readonly tallerInfo = TALLER_INFO;
-  order = input.required<any>();
+  order = input.required<PrintableOrderData>();
   close = output<void>();
   readonly includePhotos = signal(true);
 
   formattedCode(): string {
-    const raw = String(this.order()?.codigoOrden || this.order()?.orden?.codigoOrden || '').trim();
+    const raw = String(this.order().codigoOrden || this.order().orden?.codigoOrden || '').trim();
     if (!raw) return '#-';
     return raw.startsWith('#') ? raw : `#${raw}`;
   }
 
   printPdf() {
+    if (typeof document === 'undefined' || typeof window === 'undefined') {
+      return;
+    }
+    document.body.classList.add('printing-order-pdf');
+    const cleanup = () => document.body.classList.remove('printing-order-pdf');
+    window.addEventListener('afterprint', cleanup, { once: true });
     window.print();
+    setTimeout(cleanup, 1500);
   }
 }

@@ -1,29 +1,47 @@
-import { Component, ChangeDetectionStrategy, computed, inject, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject, debounceTime, distinctUntilChanged, firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { OrdersService } from '../../core/services/orders.service';
 import { EstadoOrden } from '../../core/models/order.model';
 import { OrderCard } from '../../core/models/workshop.models';
 import { AdminWorkspaceService } from './admin-workspace.service';
 import { SkeletonCardComponent } from '../common/skeleton-card.component';
+import { ConfirmDialogComponent } from '../common/confirm-dialog.component';
 
-export type OrderFilter = 'activos' | 'pendientes' | 'aprobados' | 'entregados' | 'cancelados' | 'todos';
+export type OrderFilter =
+  | 'activos'
+  | 'sin_presupuesto'
+  | 'esperando_firma'
+  | 'en_reparacion'
+  | 'listos'
+  | 'pendientes'
+  | 'aprobados'
+  | 'entregados'
+  | 'cancelados'
+  | 'todos';
 
 @Component({
   selector: 'app-admin-orders-tab',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, SkeletonCardComponent],
+  imports: [CommonModule, FormsModule, RouterLink, SkeletonCardComponent, ConfirmDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:click)': 'onDocumentClick($event)' },
   template: `
     <section class="fade-up space-y-4">
       <div class="flex items-center justify-between gap-3">
         <div class="min-w-0">
-          <h1 class="text-xl sm:text-2xl font-bold text-primary">Autos en el taller</h1>
-          <p class="text-sm text-muted">
+          <div class="flex items-center gap-2">
+            <span class="h-2 w-2 rounded-full bg-volt telemetry-beacon inline-block"></span>
+            <span class="font-tech text-[11px] font-bold uppercase tracking-widest text-volt">Cockpit en Vivo</span>
+          </div>
+          <h1 class="font-display text-lg sm:text-2xl font-bold uppercase tracking-wider text-primary">
+            Autos en el <span class="text-volt">Taller</span>
+          </h1>
+          <p class="text-xs sm:text-sm text-muted">
             {{ ws.ordersList().length }} cargadas
             @if (ws.totalOrdersCount() > ws.ordersList().length) {
               de {{ ws.totalOrdersCount() }} en total
@@ -33,7 +51,7 @@ export type OrderFilter = 'activos' | 'pendientes' | 'aprobados' | 'entregados' 
         <div class="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            (click)="ws.loadOrders(1, false)"
+            (click)="refreshOrders()"
             [disabled]="ws.isLoadingOrders()"
             aria-label="Actualizar lista"
             title="Actualizar lista"
@@ -41,51 +59,123 @@ export type OrderFilter = 'activos' | 'pendientes' | 'aprobados' | 'entregados' 
           >
             <i class="bx bx-refresh text-xl" [class.bx-spin]="ws.isLoadingOrders()"></i>
           </button>
-          <button
-            type="button"
-            (click)="ws.openNewOrderModal()"
-            class="hidden lg:flex h-12 px-6 rounded-xl bg-volt hover:bg-volt-hover text-white text-base font-bold items-center gap-2 shadow-volt-glow active:scale-95 transition-all cursor-pointer"
-          >
-            <i class="bx bx-plus text-2xl"></i>
-            <span>Nuevo ingreso</span>
-          </button>
         </div>
       </div>
 
-      <!-- Bento Strip de KPIs Rápidos Clickeables -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <button
-          type="button"
-          (click)="orderFilter.set('pendientes')"
-          class="rounded-2xl bg-card border border-border-subtle hover:border-amber-500/40 p-3 text-left transition-colors cursor-pointer"
-        >
-          <span class="block text-[11px] font-tech uppercase tracking-wider text-muted">Sin presupuesto</span>
-          <span class="mt-1 block font-mono text-2xl font-bold text-amber-500">{{ cockpitCounts().sinPresupuesto }}</span>
-        </button>
-        <button
-          type="button"
-          (click)="orderFilter.set('pendientes')"
-          class="rounded-2xl bg-card border border-border-subtle hover:border-volt/40 p-3 text-left transition-colors cursor-pointer"
-        >
-          <span class="block text-[11px] font-tech uppercase tracking-wider text-muted">Esperando firma</span>
-          <span class="mt-1 block font-mono text-2xl font-bold text-volt">{{ cockpitCounts().esperandoFirma }}</span>
-        </button>
-        <button
-          type="button"
-          (click)="orderFilter.set('aprobados')"
-          class="rounded-2xl bg-card border border-border-subtle hover:border-sky-500/40 p-3 text-left transition-colors cursor-pointer"
-        >
-          <span class="block text-[11px] font-tech uppercase tracking-wider text-muted">En reparación</span>
-          <span class="mt-1 block font-mono text-2xl font-bold text-sky-400">{{ cockpitCounts().enReparacion }}</span>
-        </button>
-        <button
-          type="button"
-          (click)="orderFilter.set('aprobados')"
-          class="rounded-2xl bg-card border border-border-subtle hover:border-emerald-500/40 p-3 text-left transition-colors cursor-pointer"
-        >
-          <span class="block text-[11px] font-tech uppercase tracking-wider text-muted">Listos retirar</span>
-          <span class="mt-1 block font-mono text-2xl font-bold text-emerald-500">{{ cockpitCounts().listos }}</span>
-        </button>
+      <!-- Bento Grid Superior: 4 KPIs de Telemetría + Tarjeta Carbon Hero -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <div class="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <button
+            type="button"
+            (click)="toggleKpiFilter('sin_presupuesto')"
+            [attr.aria-pressed]="orderFilter() === 'sin_presupuesto'"
+            class="rounded-2xl bg-card border p-3.5 text-left transition-all cursor-pointer flex flex-col justify-between"
+            [class.border-amber-500]="orderFilter() === 'sin_presupuesto'"
+            [class.ring-2]="orderFilter() === 'sin_presupuesto'"
+            [class.ring-amber-500/30]="orderFilter() === 'sin_presupuesto'"
+            [class.border-border-subtle]="orderFilter() !== 'sin_presupuesto'"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-tech uppercase tracking-wider text-muted">Sin presupuesto</span>
+              <span class="h-7 w-7 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center text-sm">
+                <i class="bx bx-time-five"></i>
+              </span>
+            </div>
+            <span class="mt-2 block font-mono text-2xl font-bold text-amber-600 dark:text-amber-400">{{ cockpitCounts().sinPresupuesto }}</span>
+          </button>
+
+          <button
+            type="button"
+            (click)="toggleKpiFilter('esperando_firma')"
+            [attr.aria-pressed]="orderFilter() === 'esperando_firma'"
+            class="rounded-2xl bg-card border p-3.5 text-left transition-all cursor-pointer flex flex-col justify-between"
+            [class.border-volt]="orderFilter() === 'esperando_firma'"
+            [class.ring-2]="orderFilter() === 'esperando_firma'"
+            [class.ring-volt/30]="orderFilter() === 'esperando_firma'"
+            [class.border-border-subtle]="orderFilter() !== 'esperando_firma'"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-tech uppercase tracking-wider text-muted">Esperando firma</span>
+              <span class="h-7 w-7 rounded-lg bg-volt/15 text-volt flex items-center justify-center text-sm">
+                <i class="bx bx-pen"></i>
+              </span>
+            </div>
+            <span class="mt-2 block font-mono text-2xl font-bold text-volt">{{ cockpitCounts().esperandoFirma }}</span>
+          </button>
+
+          <button
+            type="button"
+            (click)="toggleKpiFilter('en_reparacion')"
+            [attr.aria-pressed]="orderFilter() === 'en_reparacion'"
+            class="rounded-2xl bg-card border p-3.5 text-left transition-all cursor-pointer flex flex-col justify-between"
+            [class.border-sky-500]="orderFilter() === 'en_reparacion'"
+            [class.ring-2]="orderFilter() === 'en_reparacion'"
+            [class.ring-sky-500/30]="orderFilter() === 'en_reparacion'"
+            [class.border-border-subtle]="orderFilter() !== 'en_reparacion'"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-tech uppercase tracking-wider text-muted">En reparación</span>
+              <span class="h-7 w-7 rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center text-sm">
+                <i class="bx bx-wrench"></i>
+              </span>
+            </div>
+            <span class="mt-2 block font-mono text-2xl font-bold text-sky-600 dark:text-sky-400">{{ cockpitCounts().enReparacion }}</span>
+          </button>
+
+          <button
+            type="button"
+            (click)="toggleKpiFilter('listos')"
+            [attr.aria-pressed]="orderFilter() === 'listos'"
+            class="rounded-2xl bg-card border p-3.5 text-left transition-all cursor-pointer flex flex-col justify-between"
+            [class.border-emerald-500]="orderFilter() === 'listos'"
+            [class.ring-2]="orderFilter() === 'listos'"
+            [class.ring-emerald-500/30]="orderFilter() === 'listos'"
+            [class.border-border-subtle]="orderFilter() !== 'listos'"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-tech uppercase tracking-wider text-muted">Listos retirar</span>
+              <span class="h-7 w-7 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-sm">
+                <i class="bx bx-check-double"></i>
+              </span>
+            </div>
+            <span class="mt-2 block font-mono text-2xl font-bold text-emerald-600 dark:text-emerald-400">{{ cockpitCounts().listos }}</span>
+          </button>
+        </div>
+
+        <!-- Tarjeta Carbon Bento Hero: Acción Rápida + Resumen Mensual -->
+        <div class="lg:col-span-4 rounded-2xl bg-carbon-grid text-white border border-border-dark p-4 flex flex-col justify-between gap-3 shadow-cockpit-depth">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="font-tech text-[10px] uppercase tracking-widest text-zinc-400 block">Operación Diaria</span>
+              <span class="font-mono text-sm font-bold text-white">
+                {{ filterCounts().activos }} en curso
+              </span>
+            </div>
+            @if (authService.isAdmin() && ws.monthlyStats(); as stats) {
+              <a
+                routerLink="/admin/metricas"
+                class="text-right group"
+                title="Ver Números del mes"
+              >
+                <span class="block font-mono text-sm font-bold text-emerald-400 group-hover:underline">
+                  $ {{ stats.resumen.montoAprobadoTotal | number:'1.0-0' }}
+                </span>
+                <span class="block text-[10px] font-mono text-zinc-400">
+                  {{ ws.approvalRate() }}% aprobado · Ver →
+                </span>
+              </a>
+            }
+          </div>
+
+          <button
+            type="button"
+            (click)="ws.openNewOrderModal()"
+            class="w-full h-11 rounded-xl bg-volt hover:bg-volt-hover text-white text-sm font-tech font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-volt-glow active:scale-[0.98] transition-all cursor-pointer"
+          >
+            <i class="bx bx-plus text-xl"></i>
+            <span>Nuevo ingreso</span>
+          </button>
+        </div>
       </div>
 
       <!-- Buscador + Filtro por mecánico -->
@@ -95,16 +185,17 @@ export type OrderFilter = 'activos' | 'pendientes' | 'aprobados' | 'entregados' 
           <input
             type="text"
             [ngModel]="orderSearchInput()"
-            (ngModelChange)="orderSearchInput.set($event)"
+            (ngModelChange)="onSearchInput($event)"
             placeholder="Buscar patente, cliente, código o modelo..."
+            aria-label="Buscar orden"
             class="w-full h-11 pl-10 pr-10 rounded-xl bg-card border border-border-subtle text-sm text-primary placeholder:text-muted focus:outline-none focus:border-volt"
           />
           @if (orderSearchInput()) {
             <button
               type="button"
-              (click)="orderSearchInput.set('')"
+              (click)="onSearchInput('')"
               aria-label="Limpiar búsqueda"
-              class="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-lg text-muted hover:text-primary flex items-center justify-center cursor-pointer"
+              class="absolute right-1.5 top-1/2 -translate-y-1/2 h-9 w-9 rounded-lg text-muted hover:text-primary flex items-center justify-center cursor-pointer"
             >
               <i class="bx bx-x text-xl"></i>
             </button>
@@ -146,11 +237,11 @@ export type OrderFilter = 'activos' | 'pendientes' | 'aprobados' | 'entregados' 
       </div>
 
       @if (ws.ordersError()) {
-        <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 flex items-center justify-between gap-3 text-sm text-rose-400">
+        <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 flex items-center justify-between gap-3 text-sm text-rose-600 dark:text-rose-400">
           <span>{{ ws.ordersError() }}</span>
           <button
             type="button"
-            (click)="ws.loadOrders(1, false)"
+            (click)="refreshOrders()"
             class="px-4 py-2 rounded-xl bg-rose-500 text-white text-xs font-bold cursor-pointer"
           >
             Reintentar
@@ -168,13 +259,13 @@ export type OrderFilter = 'activos' | 'pendientes' | 'aprobados' | 'entregados' 
           @for (ord of filteredOrders(); track ord.id) {
             <article
               class="fade-up relative rounded-2xl bg-card border border-border-subtle p-4 flex flex-col gap-3 hover:border-volt/40 transition-colors"
-              [class.z-30]="openMenuOrderId() === ord.id"
+              [class.z-20]="openMenuOrderId() === ord.id"
             >
               <div class="flex items-start justify-between gap-2 relative order-menu-zone">
                 <div class="flex items-center gap-2 min-w-0">
                   <span class="plate-badge text-xs shrink-0">{{ ord.vehiculo?.patente || 'SIN PATENTE' }}</span>
                   @if (agingWarning(ord); as warn) {
-                    <span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-bold whitespace-nowrap">
+                    <span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-[10px] font-bold whitespace-nowrap">
                       {{ warn }}
                     </span>
                   }
@@ -191,7 +282,7 @@ export type OrderFilter = 'activos' | 'pendientes' | 'aprobados' | 'entregados' 
                     (click)="toggleOrderMenu(ord.id)"
                     aria-label="Más opciones"
                     title="Más opciones"
-                    class="h-8 w-8 rounded-lg bg-elevated hover:bg-canvas border border-border-subtle flex items-center justify-center text-secondary hover:text-primary transition-colors cursor-pointer"
+                    class="h-10 w-10 rounded-xl bg-elevated hover:bg-canvas border border-border-subtle flex items-center justify-center text-secondary hover:text-primary transition-colors cursor-pointer"
                   >
                     <i class="bx bx-dots-vertical-rounded text-lg"></i>
                   </button>
@@ -259,7 +350,7 @@ export type OrderFilter = 'activos' | 'pendientes' | 'aprobados' | 'entregados' 
 
               <div class="min-w-0 flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                  <h2 class="text-lg font-bold text-primary truncate">
+                  <h2 class="font-display text-sm sm:text-base font-bold uppercase tracking-wide text-primary truncate">
                     {{ ord.vehiculo?.marca }} {{ ord.vehiculo?.modelo }}
                   </h2>
                   <p class="text-sm text-secondary truncate">
@@ -273,53 +364,70 @@ export type OrderFilter = 'activos' | 'pendientes' | 'aprobados' | 'entregados' 
                 <button
                   type="button"
                   (click)="ws.openDetailDrawer(ord)"
-                  class="px-2.5 py-1 rounded-lg bg-elevated hover:bg-canvas border border-border-subtle text-[11px] font-bold text-primary shrink-0 cursor-pointer"
+                  class="min-h-[38px] px-3 py-1.5 rounded-xl bg-elevated hover:bg-canvas border border-border-subtle text-xs font-bold text-primary shrink-0 cursor-pointer"
                 >
                   Detalle
                 </button>
               </div>
 
-              <div class="flex items-end justify-between gap-2">
-                <div>
-                  <span class="block text-xs text-muted">
-                    {{ ws.isOrderApproved(ord) ? 'Aprobado' : (ws.hasMotivos(ord) ? 'Presupuesto' : 'Ingreso registrado') }}
-                  </span>
-                  @if (ws.hasMotivos(ord) || ws.isOrderApproved(ord)) {
-                    <span class="text-xl font-bold text-primary font-mono">
-                      $ {{ (ws.isOrderApproved(ord) ? ord.totalAprobado : ord.totalCotizado) | number:'1.0-0' }}
+              <div class="space-y-1.5">
+                <div class="flex items-end justify-between gap-2">
+                  <div>
+                    <span class="block text-xs text-muted">
+                      {{ ws.isOrderApproved(ord) ? 'Aprobado' : (ws.hasMotivos(ord) ? 'Presupuesto' : 'Ingreso registrado') }}
                     </span>
-                  } @else {
-                    <span class="text-sm font-semibold text-secondary">Sin presupuesto todavía</span>
-                  }
-                </div>
-                <div class="text-right text-xs">
-                  @if (ws.getTotalCobrado(ord) > 0) {
-                    <span class="block text-emerald-500 font-mono font-bold">
-                      Cobrado $ {{ ws.getTotalCobrado(ord) | number:'1.0-0' }}
-                    </span>
-                  }
-                  @if (ws.isOrderPartiallyApproved(ord)) {
-                    <span class="text-muted">de $ {{ ord.totalCotizado | number:'1.0-0' }}</span>
-                  }
-                </div>
-              </div>
-
-              @if (ord.evidencias?.length) {
-                <button
-                  type="button"
-                  (click)="ws.openPhotos(ord)"
-                  class="flex items-center gap-2 p-2 rounded-xl bg-elevated hover:bg-canvas border border-border-subtle transition-colors text-left cursor-pointer"
-                >
-                  <div class="flex -space-x-2 shrink-0">
-                    @for (ev of (ord.evidencias || []).slice(0, 3); track ev.id) {
-                      <img [src]="ev.url" alt="" class="h-9 w-9 rounded-lg object-cover border-2 border-card bg-canvas" />
+                    @if (ws.hasMotivos(ord) || ws.isOrderApproved(ord)) {
+                      <span class="text-xl font-bold text-primary font-mono">
+                        $ {{ (ws.isOrderApproved(ord) ? ord.totalAprobado : ord.totalCotizado) | number:'1.0-0' }}
+                      </span>
+                    } @else {
+                      <span class="text-sm font-semibold text-secondary">Sin presupuesto todavía</span>
                     }
                   </div>
-                  <span class="text-xs font-semibold text-secondary flex-1 truncate">
-                    {{ ord.evidencias!.length }} {{ ord.evidencias!.length === 1 ? 'foto guardada' : 'fotos guardadas' }}
-                  </span>
-                  <span class="text-xs font-bold text-volt shrink-0">Ver / sumar</span>
-                </button>
+                  <div class="text-right text-xs">
+                    @if (ws.getTotalCobrado(ord) > 0) {
+                      <span class="block text-emerald-600 dark:text-emerald-400 font-mono font-bold">
+                        Cobrado $ {{ ws.getTotalCobrado(ord) | number:'1.0-0' }}
+                      </span>
+                    }
+                    @if (ws.isOrderPartiallyApproved(ord)) {
+                      <span class="text-muted">de $ {{ ord.totalCotizado | number:'1.0-0' }}</span>
+                    }
+                  </div>
+                </div>
+
+                @if (ws.isOrderApproved(ord) && paymentProgressPct(ord); as pct) {
+                  <div class="h-1.5 w-full rounded-full bg-elevated overflow-hidden" [title]="'Cobrado ' + pct + '%'">
+                    <div class="h-full rounded-full bg-emerald-500 transition-all duration-300" [style.width.%]="pct"></div>
+                  </div>
+                }
+              </div>
+
+              @if (ord.evidencias; as evs) {
+                @if (evs.length > 0) {
+                  <button
+                    type="button"
+                    (click)="ws.openPhotos(ord)"
+                    class="flex items-center gap-2 p-2 rounded-xl bg-vehicle-stage border border-border-subtle transition-colors text-left cursor-pointer"
+                  >
+                    <div class="flex -space-x-2 shrink-0">
+                      @for (ev of evs.slice(0, 3); track ev.id) {
+                        <img
+                          [src]="optimizeThumb(ev.url)"
+                          alt=""
+                          width="36"
+                          height="36"
+                          loading="lazy"
+                          class="h-9 w-9 rounded-lg object-cover border-2 border-card bg-canvas"
+                        />
+                      }
+                    </div>
+                    <span class="text-xs font-semibold text-primary flex-1 truncate">
+                      {{ evs.length }} {{ evs.length === 1 ? 'foto guardada' : 'fotos guardadas' }}
+                    </span>
+                    <span class="text-xs font-bold text-volt shrink-0">Ver / sumar</span>
+                  </button>
+                }
               }
 
               <!-- Acción principal según estado del auto -->
@@ -385,7 +493,12 @@ export type OrderFilter = 'activos' | 'pendientes' | 'aprobados' | 'entregados' 
                 </a>
               }
 
-              <div class="grid gap-2" [class.grid-cols-4]="canEditBudget(ord)" [class.grid-cols-3]="!canEditBudget(ord)">
+              <div
+                class="grid gap-2"
+                [class.grid-cols-2]="canEditBudget(ord)"
+                [class.sm:grid-cols-4]="canEditBudget(ord)"
+                [class.grid-cols-3]="!canEditBudget(ord)"
+              >
                 <button
                   type="button"
                   (click)="ws.openPhotos(ord)"
@@ -467,41 +580,26 @@ export type OrderFilter = 'activos' | 'pendientes' | 'aprobados' | 'entregados' 
       }
 
       @if (confirmOrderAction(); as act) {
-        <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
-          <div class="fade-up w-full max-w-sm bg-surface rounded-2xl p-5 shadow-2xl border border-border-subtle space-y-4">
-            <h3 class="text-lg font-bold text-primary">
-              {{ act.mode === 'delete' ? '¿Eliminar esta orden?' : '¿Cancelar esta orden?' }}
-            </h3>
-            <p class="text-sm text-secondary">
-              {{ act.order.vehiculo?.patente || 'SIN PATENTE' }} · {{ act.order.vehiculo?.marca }} {{ act.order.vehiculo?.modelo }}.
-              {{ act.mode === 'delete'
-                ? 'Se borrará del taller y de los números del mes.'
-                : 'Pasará a Canceladas conservando la firma y el historial.' }}
-            </p>
-            <div class="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                (click)="confirmOrderAction.set(null)"
-                [disabled]="isRemovingOrder()"
-                class="h-12 rounded-xl border border-border-subtle text-sm font-semibold text-secondary hover:text-primary bg-canvas cursor-pointer"
-              >
-                Volver
-              </button>
-              <button
-                type="button"
-                (click)="executeOrderRemoval()"
-                [disabled]="isRemovingOrder()"
-                class="h-12 rounded-xl text-white text-sm font-bold disabled:opacity-50 cursor-pointer"
-                [class.bg-rose-600]="act.mode === 'delete'"
-                [class.hover:bg-rose-700]="act.mode === 'delete'"
-                [class.bg-amber-600]="act.mode === 'cancel'"
-                [class.hover:bg-amber-700]="act.mode === 'cancel'"
-              >
-                {{ isRemovingOrder() ? '...' : (act.mode === 'delete' ? 'Sí, eliminar' : 'Sí, cancelar') }}
-              </button>
-            </div>
-          </div>
-        </div>
+        <app-confirm-dialog
+          [title]="act.mode === 'delete' ? '¿Eliminar esta orden?' : '¿Cancelar esta orden?'"
+          [message]="
+            (act.order.vehiculo?.patente || 'SIN PATENTE') +
+            ' · ' +
+            (act.order.vehiculo?.marca || '') +
+            ' ' +
+            (act.order.vehiculo?.modelo || '') +
+            '. ' +
+            (act.mode === 'delete'
+              ? 'Se borrará del taller y de los números del mes.'
+              : 'Pasará a Canceladas conservando la firma y el historial.')
+          "
+          [confirmLabel]="act.mode === 'delete' ? 'Sí, eliminar' : 'Sí, cancelar'"
+          cancelLabel="Volver"
+          [tone]="act.mode === 'delete' ? 'danger' : 'warning'"
+          [busy]="isRemovingOrder()"
+          (confirmed)="executeOrderRemoval()"
+          (cancelled)="confirmOrderAction.set(null)"
+        />
       }
     </section>
   `,
@@ -509,9 +607,13 @@ export type OrderFilter = 'activos' | 'pendientes' | 'aprobados' | 'entregados' 
 export class AdminOrdersTabComponent {
   readonly ws = inject(AdminWorkspaceService);
   private readonly ordersService = inject(OrdersService);
-  private readonly authService = inject(AuthService);
+  readonly authService = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
 
-  readonly filters: ReadonlyArray<{ id: OrderFilter; label: string }> = [
+  private readonly searchTerms$ = new Subject<string>();
+  private hadServerQuery = false;
+
+  readonly filters: ReadonlyArray<{ id: 'activos' | 'pendientes' | 'aprobados' | 'entregados' | 'cancelados' | 'todos'; label: string }> = [
     { id: 'activos', label: 'Activos' },
     { id: 'pendientes', label: 'Esperando firma' },
     { id: 'aprobados', label: 'Aprobados' },
@@ -528,6 +630,51 @@ export class AdminOrdersTabComponent {
   readonly confirmOrderAction = signal<{ order: OrderCard; mode: 'delete' | 'cancel' } | null>(null);
   readonly isRemovingOrder = signal<boolean>(false);
 
+  constructor() {
+    this.searchTerms$
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe((term) => {
+        const clean = term.trim();
+        const hasMoreOnServer = this.ws.totalOrdersCount() > this.ws.ordersList().length;
+        if (clean && hasMoreOnServer) {
+          this.hadServerQuery = true;
+          void this.ws.loadOrders(1, false, { q: clean });
+        } else if (!clean && this.hadServerQuery) {
+          this.hadServerQuery = false;
+          void this.ws.loadOrders(1, false);
+        }
+      });
+  }
+
+  onSearchInput(value: string): void {
+    this.orderSearchInput.set(value);
+    this.searchTerms$.next(value);
+  }
+
+  refreshOrders(): void {
+    const clean = this.orderSearchInput().trim();
+    void this.ws.loadOrders(1, false, clean && this.hadServerQuery ? { q: clean } : undefined);
+  }
+
+  toggleKpiFilter(target: 'sin_presupuesto' | 'esperando_firma' | 'en_reparacion' | 'listos'): void {
+    this.orderFilter.update((cur) => (cur === target ? 'activos' : target));
+  }
+
+  optimizeThumb(url: string): string {
+    if (!url || !url.includes('res.cloudinary.com') || url.includes('/w_120')) {
+      return url;
+    }
+    return url.replace('/upload/', '/upload/w_120,h_120,c_fill,f_auto,q_auto/');
+  }
+
+  paymentProgressPct(ord: OrderCard): number {
+    const target = Number(ord.totalAprobado || 0);
+    if (target <= 0) return 0;
+    const paid = this.ws.getTotalCobrado(ord);
+    if (paid <= 0) return 0;
+    return Math.min(100, Math.round((paid / target) * 100));
+  }
+
   private isClosedOrder(ord: OrderCard): boolean {
     return ord.estado === 'ENTREGADO' || ord.estado === 'CANCELADO';
   }
@@ -542,7 +689,7 @@ export class AdminOrdersTabComponent {
     };
   });
 
-  readonly filterCounts = computed<Record<OrderFilter, number>>(() => {
+  readonly filterCounts = computed(() => {
     const list = this.ws.ordersList();
     const activosList = list.filter((o) => !this.isClosedOrder(o));
     const aprobados = activosList.filter((o) => this.ws.isOrderApproved(o)).length;
@@ -565,6 +712,14 @@ export class AdminOrdersTabComponent {
 
     const byTab = (() => {
       switch (this.orderFilter()) {
+        case 'sin_presupuesto':
+          return list.filter((o) => !this.isClosedOrder(o) && !this.ws.isOrderApproved(o) && !this.ws.hasMotivos(o));
+        case 'esperando_firma':
+          return list.filter((o) => !this.isClosedOrder(o) && !this.ws.isOrderApproved(o) && this.ws.hasMotivos(o));
+        case 'en_reparacion':
+          return list.filter((o) => o.estado === 'EN_REPARACION');
+        case 'listos':
+          return list.filter((o) => o.estado === 'LISTO');
         case 'pendientes':
           return list.filter((o) => !this.isClosedOrder(o) && !this.ws.isOrderApproved(o));
         case 'aprobados':
@@ -691,7 +846,9 @@ export class AdminOrdersTabComponent {
         this.ws.upsertOrder(updated);
         this.ws.showToast('Orden cancelada');
       }
-      void this.ws.loadMonthlyStats();
+      if (this.authService.isAdmin()) {
+        void this.ws.loadMonthlyStats();
+      }
       this.confirmOrderAction.set(null);
     } catch {
       this.ws.showToast('No se pudo completar la acción');
@@ -707,7 +864,11 @@ export class AdminOrdersTabComponent {
         this.ordersService.updateOrderStatus(order.id, nextStatus)
       );
       this.ws.upsertOrder(updated);
-      void this.ws.loadMonthlyStats();
+      if (this.authService.isAdmin()) {
+        void this.ws.loadMonthlyStats();
+      }
+    } catch {
+      this.ws.showToast('No se pudo actualizar el estado de la orden');
     } finally {
       this.statusUpdatingId.set(null);
     }

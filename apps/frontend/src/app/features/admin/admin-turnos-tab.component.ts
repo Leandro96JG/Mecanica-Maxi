@@ -6,20 +6,23 @@ import { WorkshopService } from '../../core/services/workshop.service';
 import { EstadoTurno, TurnoItem } from '../../core/models/workshop.models';
 import { AdminWorkspaceService } from './admin-workspace.service';
 import { SkeletonCardComponent } from '../common/skeleton-card.component';
+import { AppModalShellComponent } from '../common/modal-shell.component';
+import { ConfirmDialogComponent } from '../common/confirm-dialog.component';
 
 type TurnoFilter = 'ALL' | EstadoTurno;
 
 @Component({
   selector: 'app-admin-turnos-tab',
   standalone: true,
-  imports: [CommonModule, FormsModule, SkeletonCardComponent],
+  imports: [CommonModule, FormsModule, SkeletonCardComponent, AppModalShellComponent, ConfirmDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="fade-up space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 class="text-xl sm:text-2xl font-bold text-primary">Agenda de Turnos</h1>
-          <p class="text-sm text-muted">Solicitudes online de clientes y reservas del taller.</p>
+          <span class="font-tech text-[11px] font-bold uppercase tracking-widest text-volt">Programación de Boxes</span>
+          <h1 class="font-display text-lg sm:text-2xl font-bold uppercase tracking-wider text-primary">Agenda de <span class="text-volt">Turnos</span></h1>
+          <p class="text-xs sm:text-sm text-muted">Solicitudes online de clientes y reservas del taller.</p>
         </div>
 
         <div class="flex items-center gap-2">
@@ -137,7 +140,7 @@ type TurnoFilter = 'ALL' | EstadoTurno;
                 </a>
                 <button
                   type="button"
-                  (click)="deleteTurno(t.id)"
+                  (click)="confirmDeleteTurnoId.set(t.id)"
                   aria-label="Eliminar turno"
                   class="h-10 w-10 ml-auto rounded-xl text-muted hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer"
                 >
@@ -154,65 +157,96 @@ type TurnoFilter = 'ALL' | EstadoTurno;
       }
 
       @if (showCreateModal()) {
-        <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
-          <div class="fade-up w-full max-w-md bg-surface rounded-2xl p-5 border border-border-subtle space-y-3">
-            <h3 class="text-lg font-bold text-primary">Nuevo turno</h3>
+        <app-modal-shell
+          titleId="nuevo-turno-title"
+          maxWidthClass="max-w-md"
+          roundedClass="rounded-2xl"
+          extraPanelClass="p-5 space-y-3"
+          (closed)="showCreateModal.set(false)"
+        >
+          <h3 id="nuevo-turno-title" class="font-display text-base font-bold uppercase tracking-wider text-primary">
+            Nuevo <span class="text-volt">turno</span>
+          </h3>
+          <input
+            type="text"
+            [(ngModel)]="newNombre"
+            placeholder="Nombre del cliente *"
+            aria-label="Nombre del cliente"
+            class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-sm text-primary"
+          />
+          <input
+            type="tel"
+            [(ngModel)]="newTelefono"
+            placeholder="WhatsApp *"
+            aria-label="WhatsApp del cliente"
+            class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-sm font-mono text-primary"
+          />
+          <div class="grid grid-cols-2 gap-2">
             <input
               type="text"
-              [(ngModel)]="newNombre"
-              placeholder="Nombre del cliente *"
-              class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-sm text-primary"
+              [(ngModel)]="newPatente"
+              placeholder="Patente"
+              aria-label="Patente"
+              class="h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-sm font-mono uppercase text-primary"
             />
             <input
-              type="tel"
-              [(ngModel)]="newTelefono"
-              placeholder="WhatsApp *"
-              class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-sm font-mono text-primary"
+              type="date"
+              [(ngModel)]="newFecha"
+              aria-label="Fecha del turno"
+              class="h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-sm font-mono text-primary"
             />
-            <div class="grid grid-cols-2 gap-2">
-              <input
-                type="text"
-                [(ngModel)]="newPatente"
-                placeholder="Patente"
-                class="h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-sm font-mono uppercase text-primary"
-              />
-              <input
-                type="date"
-                [(ngModel)]="newFecha"
-                class="h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-sm font-mono text-primary"
-              />
-            </div>
-            <input
-              type="text"
-              [(ngModel)]="newVehiculo"
-              placeholder="Marca y modelo"
-              class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-sm text-primary"
-            />
-            <textarea
-              [(ngModel)]="newMotivo"
-              rows="2"
-              placeholder="Motivo de la visita *"
-              class="w-full p-3 rounded-xl bg-canvas border border-border-subtle text-sm text-primary"
-            ></textarea>
-            <div class="grid grid-cols-2 gap-2 pt-1">
-              <button
-                type="button"
-                (click)="showCreateModal.set(false)"
-                class="h-11 rounded-xl bg-canvas border border-border-subtle text-sm font-semibold text-secondary cursor-pointer"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                (click)="createTurno()"
-                [disabled]="!newNombre.trim() || !newTelefono.trim() || !newMotivo.trim()"
-                class="h-11 rounded-xl bg-volt text-white text-sm font-bold disabled:opacity-50 cursor-pointer"
-              >
-                Guardar
-              </button>
-            </div>
           </div>
-        </div>
+          <select
+            [(ngModel)]="newFranja"
+            aria-label="Franja horaria"
+            class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-sm font-semibold text-primary"
+          >
+            <option value="MAÑANA (08:30 a 13:00)">MAÑANA (08:30 a 13:00)</option>
+            <option value="TARDE (16:00 a 20:30)">TARDE (16:00 a 20:30)</option>
+          </select>
+          <input
+            type="text"
+            [(ngModel)]="newVehiculo"
+            placeholder="Marca y modelo"
+            aria-label="Marca y modelo"
+            class="w-full h-11 px-3 rounded-xl bg-canvas border border-border-subtle text-sm text-primary"
+          />
+          <textarea
+            [(ngModel)]="newMotivo"
+            rows="2"
+            placeholder="Motivo de la visita *"
+            aria-label="Motivo de la visita"
+            class="w-full p-3 rounded-xl bg-canvas border border-border-subtle text-sm text-primary"
+          ></textarea>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button
+              type="button"
+              (click)="showCreateModal.set(false)"
+              class="h-11 rounded-xl bg-canvas border border-border-subtle text-sm font-semibold text-secondary cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              (click)="createTurno()"
+              [disabled]="!newNombre.trim() || !newTelefono.trim() || !newMotivo.trim()"
+              class="h-11 rounded-xl bg-volt text-white text-sm font-bold disabled:opacity-50 cursor-pointer"
+            >
+              Guardar
+            </button>
+          </div>
+        </app-modal-shell>
+      }
+
+      @if (confirmDeleteTurnoId(); as turnoId) {
+        <app-confirm-dialog
+          title="¿Eliminar turno?"
+          message="Se borrará la reserva seleccionada de la agenda del taller."
+          confirmLabel="Sí, eliminar"
+          [busy]="isDeletingTurno()"
+          (confirmed)="deleteTurno(turnoId)"
+          (cancelled)="confirmDeleteTurnoId.set(null)"
+        />
       }
     </section>
   `,
@@ -233,12 +267,15 @@ export class AdminTurnosTabComponent implements OnInit {
   readonly turnos = signal<TurnoItem[]>([]);
   readonly isLoading = signal(false);
   readonly showCreateModal = signal(false);
+  readonly confirmDeleteTurnoId = signal<string | null>(null);
+  readonly isDeletingTurno = signal(false);
 
   newNombre = '';
   newTelefono = '';
   newPatente = '';
   newVehiculo = '';
   newFecha = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  newFranja = 'MAÑANA (08:30 a 13:00)';
   newMotivo = '';
 
   readonly filteredTurnos = computed(() => {
@@ -293,7 +330,7 @@ export class AdminTurnosTabComponent implements OnInit {
           patente: this.newPatente.trim() || undefined,
           marcaModelo: this.newVehiculo.trim() || undefined,
           fechaTurno: this.newFecha,
-          franjaHoraria: 'MAÑANA (08:30 a 13:00)',
+          franjaHoraria: this.newFranja,
           motivoConsulta: this.newMotivo.trim(),
         })
       );
@@ -311,12 +348,16 @@ export class AdminTurnosTabComponent implements OnInit {
   }
 
   async deleteTurno(id: string): Promise<void> {
+    this.isDeletingTurno.set(true);
     try {
       await firstValueFrom(this.workshopService.deleteTurno(id));
       this.turnos.update((list) => list.filter((t) => t.id !== id));
+      this.confirmDeleteTurnoId.set(null);
       this.ws.showToast('Turno eliminado');
     } catch {
       this.ws.showToast('No se pudo eliminar');
+    } finally {
+      this.isDeletingTurno.set(false);
     }
   }
 
@@ -330,14 +371,14 @@ export class AdminTurnosTabComponent implements OnInit {
   badgeClass(estado: EstadoTurno): string {
     switch (estado) {
       case 'CONFIRMADO':
-        return 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
+        return 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30';
       case 'INGRESADO':
-        return 'bg-sky-500/15 text-sky-400 border-sky-500/30';
+        return 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30';
       case 'CANCELADO':
-        return 'bg-rose-500/15 text-rose-400 border-rose-500/30';
+        return 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30';
       case 'PENDIENTE':
       default:
-        return 'bg-amber-500/15 text-amber-400 border-amber-500/30';
+        return 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30';
     }
   }
 }

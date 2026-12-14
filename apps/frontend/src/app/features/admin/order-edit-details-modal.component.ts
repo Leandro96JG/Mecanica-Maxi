@@ -15,15 +15,15 @@ import { OrdersService } from '../../core/services/orders.service';
 import { MechanicOption } from '../../core/models/workshop.models';
 import { EditDetailsTarget } from './admin-workspace.service';
 import { formatStandardPlate, normalizePlateSearch } from '../../core/utils/plate-formatter';
+import { AppModalShellComponent } from '../common/modal-shell.component';
 
 @Component({
   selector: 'app-order-edit-details-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, AppModalShellComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-sm">
-      <div class="relative w-full max-w-xl bg-surface rounded-t-3xl sm:rounded-3xl shadow-2xl border border-border-subtle overflow-hidden flex flex-col max-h-[94dvh]">
+    <app-modal-shell titleId="edit-details-title" maxWidthClass="max-w-xl" (closed)="close.emit()">
 
         <!-- Cabecera -->
         <header class="px-4 sm:px-6 py-4 bg-carbon text-white flex items-center justify-between gap-2 border-b border-border-dark shrink-0">
@@ -32,7 +32,7 @@ import { formatStandardPlate, normalizePlateSearch } from '../../core/utils/plat
               <i class="bx bx-edit-alt"></i>
             </div>
             <div class="min-w-0">
-              <h2 class="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-white truncate">
+              <h2 id="edit-details-title" class="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-white truncate">
                 Editar datos
               </h2>
               <p class="text-xs text-zinc-300 truncate">
@@ -265,8 +265,7 @@ import { formatStandardPlate, normalizePlateSearch } from '../../core/utils/plat
             }
           </button>
         </footer>
-      </div>
-    </div>
+    </app-modal-shell>
   `,
 })
 export class OrderEditDetailsModalComponent implements OnInit {
