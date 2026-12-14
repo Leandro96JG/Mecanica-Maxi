@@ -30,3 +30,8 @@ Thumbs.db
 
 # Database local storage
 postgres_data
+
+# Secrets & Recovery Codes
+*recovery-codes*.txt
+*.pem
+*.key

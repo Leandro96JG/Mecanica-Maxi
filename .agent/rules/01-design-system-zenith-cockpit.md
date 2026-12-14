@@ -1,7 +1,7 @@
-# Sistema de Diseño: Zenith Volt Editorial + Bento Cockpit
+# Sistema de Diseño: Crimson Bento Cockpit (Mecánica Gordillo)
 **Proyecto:** Mecanica-Maxi (Mecánica Gordillo - La Rioja, Argentina)  
-**Versión:** 1.1.0  
-**Stack Visual:** Angular 17+ (Zoneless, OnPush), Tailwind CSS, Boxicons (Técnico / Alta Precisión) + Micro-animaciones CSS, Google Fonts  
+**Versión:** 2.0.0  
+**Stack Visual:** Angular 21 (Zoneless, OnPush), Tailwind CSS + `@angular/cdk`, Boxicons (Técnico / Alta Precisión) + Micro-animaciones CSS, Google Fonts (`Michroma`, `Chakra Petch`, `Plus Jakarta Sans`, `JetBrains Mono`)  
 
 ---
 
@@ -9,22 +9,17 @@
 
 El diseño de **Mecanica-Maxi** se basa de forma milimétrica en dos referencias visuales de alta gama:
 
-1. **Referencia 1: Web Comercial Pública (`/` - Zenith Hypercar Editorial):**
-   - **Hero Asimétrico de Alto Rendimiento:** Gran titular en tipografía display ancha en mayúsculas (`Space Grotesk` / `Chakra Petch`) con espaciado expandido (`tracking-wider`). La palabra de máxima tracción visual está resaltada en **Verde Lima Eléctrico / Volt (`#B8F224`)** (ejemplo: `MECÁNICA INTEGRAL Y DIAGNÓSTICO DIGITAL EN <span class="text-volt">LA RIOJA</span>`).
-   - **Cinta Horizontal de Telemetría (5 Columnas):** Métricas de precisión con números masivos en tipografía monospace/display, acompañados de iconos técnicos lineales encerrados en cápsulas o detalles Volt, y etiquetas secundarias en mayúsculas pequeñas.
+1. **Referencia 1: Web Comercial Pública (`/` - Crimson Editorial):**
+   - **Hero Asimétrico de Alto Rendimiento:** Gran titular en tipografía display ancha en mayúsculas (`Michroma` / `Chakra Petch`) con espaciado expandido (`tracking-wider`). La palabra de máxima tracción visual está resaltada en **Rojo Competición (`#EF1A2D`)** (token semántico `crimson` con alias `volt` por compatibilidad).
+   - **Cinta Horizontal de Telemetría (5 Columnas):** Métricas de precisión con números masivos en tipografía monospace/display, acompañados de iconos técnicos lineales y detalles Crimson.
    - **Showcase de Modelos / Vehículos Atendidos:** Tarjetas montadas sobre fondo de iluminación de estudio fotográfico (`bg-vehicle-stage`), con vehículos en perspectiva 3/4.
-   - **Bloque Tecnológico de Alto Contraste:** Secciones oscuras en **Negro Carbón (`#111315`)** que explican la mecánica de precisión (inyección, distribución, escáner digital) con acentos lumínicos en verde lima.
+   - **Bloque Tecnológico de Alto Contraste:** Secciones en **Negro Carbón (`#090A0C` / `#111317`)** con acentos en Rojo Competición.
 
-2. **Referencia 2: Dashboard Administrativo (`/admin` - Bento Cockpit):**
-   - **Lienzo Alabastro:** Fondo general gris neutro suave (`#F2F3F5`), tarjetas en blanco puro con bordes ultra-redondeados (`rounded-3xl` / `rounded-4xl` de 24px a 32px) y sombras de profundidad sutil.
-   - **Tarjeta Principal de Vehículo (El Núcleo del Taller):**
-     - Vehículo en 3/4 montado sobre el gradiente `bg-vehicle-stage`.
-     - Badges superiores flotantes: Píldora de estado (`EN TALLER`, `COTIZADO`) y patente en fuente mono (`AD 482 TL`) + año.
-     - **Widgets Flotantes Translúcidos (Glassmorphism Bento):** Flotando a la izquierda sobre la foto con `backdrop-blur-md bg-white/80 border border-white/60 shadow-sm`. Cada widget contiene un contenedor cuadrado en Verde Volt (`bg-volt text-carbon p-2 rounded-xl`) con icono técnico y tipografía numérica en negrita para **Kilometraje** y **Monto Aprobado**.
-     - Barra blanca flotante inferior con resumen de motivos y botón píldora Negro Carbón (`Ver Orden ↗`).
-   - **Navegación Superior en Cápsula:** Selector central en píldora oscura: `[ Órdenes ] | [ Fichero ] | [ Métricas ]`.
-   - **Panel Bento de Acciones Rápidas (Grilla 2x2):** Tarjeta destacada Negro Carbón (`+ Nuevo Ingreso`), tarjetas de acción secundaria y buscador por patente con botón rectangular Volt (`Buscar →`).
-   - **Fila Inferior Bento:** Tarjeta de Ubicación con pin Volt, Tarjeta de Turno con badge cuadrado Volt (`NOV 10`) y **Tarjeta Negra de Métricas del Mes (`#111315`)** con contador de vehículos y total facturado.
+2. **Referencia 2: Dashboard Administrativo (`/admin` - Crimson Bento Cockpit):**
+   - **Lienzo Dual-Theme (Dark Mode por defecto):** Fondo `#090A0C` (`canvas`), superficies `#111317` (`surface`), tarjetas `#161920` (`card`) y elementos elevados `#1E222B` (`elevated`), con soporte Light Mode AA (`#F3F4F6` canvas, `#FFFFFF` card, variantes `-600 dark:-400` para textos de estado).
+   - **Bento Grid & Telemetría:** KPIs superiores clickeables con estado activo, tarjeta Carbon destacada de resumen/acción rápida, tarjetas de vehículo con `.plate-badge` física argentina, miniaturas de evidencia en `bg-vehicle-stage`, montos en `JetBrains Mono` y barra de progreso de cobros.
+   - **Navegación Superior en Cápsula:** Selector central en píldora: `[ Taller ] | [ Turnos ] | [ Fichero ] | [ Números (ADMIN) ] | [ Equipo (ADMIN) ]`.
+   - **Accesibilidad:** Todos los modales usan `AppModalShellComponent` con `@angular/cdk` (`cdkTrapFocus`), `role="dialog"`, `aria-modal="true"` y cierre con `Escape`.
 
 ---
 
@@ -120,16 +115,10 @@ module.exports = {
 };
 ```
 
-### Reglas Semánticas de Color:
-- **`accent-volt` (`#B8F224`):** Reservado estrictamente para elementos de máxima tracción visual:
-  - Palabra clave en títulos de sección.
-  - Botones de llamada a la acción principales (CTA: `CONSULTAR / TURNO →`, `Buscar →`).
-  - Cuadrados contenedores de iconos de telemetría (KM, Montos).
-  - Pines de mapa y badges de estado activo/aprobado.
-- **`bg-carbon` (`#111315`):** Utilizado para anclar la mirada en bloques de control crítico:
-  - Barra de navegación activa y botones secundarios con estilo píldora (`Ver Orden ↗`).
-  - Tarjeta de métricas mensuales en el dashboard (contador de vehículos e ingresos acumulados).
-  - Secciones oscuras de transparencia tecnológica en la web pública.
+### Reglas Semánticas de Color (Oficiales):
+- **`crimson` / alias `volt` (`#EF1A2D`, hover `#DC1426`, light `#FF3B4E`):** Rojo Competición Gordillo con texto blanco (`text-white`) en botones primarios, badges activos, FAB móvil `+` y palabra clave en títulos `font-display`.
+- **Dark Mode por defecto (`html.dark`):** `--bg-canvas: #090A0C`, `--bg-surface: #111317`, `--bg-card: #161920`, `--bg-elevated: #1E222B`, `--border-subtle: #252932`.
+- **Light Mode AA:** `--bg-canvas: #F3F4F6`, `--bg-surface: #FFFFFF`, `--bg-card: #FFFFFF`, `--bg-elevated: #F9FAFB`, `--border-subtle: #E2E4E8`. Los badges de estado usan siempre `text-*-600 dark:text-*-400` para cumplir contraste WCAG AA.
 
 ---
 
