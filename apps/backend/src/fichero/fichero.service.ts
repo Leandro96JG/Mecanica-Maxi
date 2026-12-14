@@ -373,4 +373,46 @@ export class FicheroService {
       },
     });
   }
+
+  /**
+   * Elimina un vehículo del fichero si no posee órdenes de servicio asociadas.
+   */
+  async deleteVehicle(id: string) {
+    const existing = await this.prisma.vehiculo.findUnique({
+      where: { id },
+      include: { _count: { select: { ordenes: true } } },
+    });
+    if (!existing) {
+      throw new NotFoundException('Vehículo no encontrado');
+    }
+    if (existing._count.ordenes > 0) {
+      throw new ConflictException(
+        `No se puede eliminar el vehículo porque tiene ${existing._count.ordenes} orden(es) asociada(s). Eliminá esas órdenes primero.`,
+      );
+    }
+
+    await this.prisma.vehiculo.delete({ where: { id } });
+    return { deleted: true, id };
+  }
+
+  /**
+   * Elimina un cliente del fichero si no posee órdenes de servicio asociadas.
+   */
+  async deleteClient(id: string) {
+    const existing = await this.prisma.cliente.findUnique({
+      where: { id },
+      include: { _count: { select: { ordenes: true } } },
+    });
+    if (!existing) {
+      throw new NotFoundException('Cliente no encontrado');
+    }
+    if (existing._count.ordenes > 0) {
+      throw new ConflictException(
+        `No se puede eliminar el cliente porque tiene ${existing._count.ordenes} orden(es) asociada(s). Eliminá esas órdenes primero.`,
+      );
+    }
+
+    await this.prisma.cliente.delete({ where: { id } });
+    return { deleted: true, id };
+  }
 }

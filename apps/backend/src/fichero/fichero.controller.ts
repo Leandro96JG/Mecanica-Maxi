@@ -1,5 +1,6 @@
-import { Controller, Get, Post, Patch, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import { RolUsuario } from '@prisma/client';
 import { FicheroService } from './fichero.service';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { CreateClientDto } from './dto/create-client.dto';
@@ -7,6 +8,8 @@ import { UpdateVehicleDto } from './dto/update-vehicle.dto';
 import { UpdateClientDto } from './dto/update-client.dto';
 import { AssignTitularDto } from './dto/assign-titular.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
 
 @ApiTags('Fichero Histórico (Vehículos y Clientes)')
 @ApiBearerAuth()
@@ -41,6 +44,14 @@ export class FicheroController {
     return this.ficheroService.updateVehicle(id, dto);
   }
 
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolUsuario.ADMIN)
+  @Delete('vehiculos/:id')
+  @ApiOperation({ summary: 'Eliminar vehículo del fichero (solo si no tiene órdenes)' })
+  async deleteVehicle(@Param('id') id: string) {
+    return this.ficheroService.deleteVehicle(id);
+  }
+
   @Get('clientes')
   @ApiOperation({ summary: 'Listar clientes del taller' })
   @ApiQuery({ name: 'q', required: false, description: 'Filtro por nombre o teléfono' })
@@ -59,6 +70,14 @@ export class FicheroController {
   @ApiOperation({ summary: 'Actualizar nombre o WhatsApp/teléfono de un cliente' })
   async updateClient(@Param('id') id: string, @Body() dto: UpdateClientDto) {
     return this.ficheroService.updateClient(id, dto);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolUsuario.ADMIN)
+  @Delete('clientes/:id')
+  @ApiOperation({ summary: 'Eliminar cliente del fichero (solo si no tiene órdenes)' })
+  async deleteClient(@Param('id') id: string) {
+    return this.ficheroService.deleteClient(id);
   }
 
   @Post('asignar-titular')

@@ -82,4 +82,12 @@ export class FicheroService {
   ): Observable<VehicleSummary> {
     return this.http.patch<VehicleSummary>(`${this.apiUrl}/vehiculos/${id}`, data);
   }
+
+  deleteVehicle(id: string): Observable<{ deleted: boolean; id: string }> {
+    return this.http.delete<{ deleted: boolean; id: string }>(`${this.apiUrl}/vehiculos/${id}`);
+  }
+
+  deleteClient(id: string): Observable<{ deleted: boolean; id: string }> {
+    return this.http.delete<{ deleted: boolean; id: string }>(`${this.apiUrl}/clientes/${id}`);
+  }
 }

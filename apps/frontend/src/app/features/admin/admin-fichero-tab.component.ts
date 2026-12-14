@@ -6,6 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, firstValueFrom, switchMap, tap, catchError, of } from 'rxjs';
 import { FicheroService } from '../../core/services/fichero.service';
 import { WorkshopService } from '../../core/services/workshop.service';
+import { AuthService } from '../../core/services/auth.service';
 import {
   CatalogoServicioItem,
   ClientSummary,
@@ -156,6 +157,16 @@ type FicheroSubTab = 'vehiculos' | 'clientes' | 'catalogo';
                   <i class="bx bx-transfer-alt text-lg"></i>
                   <span>Cambiar dueño</span>
                 </button>
+                @if (authService.isAdmin()) {
+                  <button
+                    type="button"
+                    (click)="requestDeleteVehicleFromDetail(vDetail)"
+                    class="h-11 px-4 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-sm font-semibold text-rose-600 dark:text-rose-400 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <i class="bx bx-trash text-lg"></i>
+                    <span>Eliminar</span>
+                  </button>
+                }
               </div>
             </div>
 
@@ -197,22 +208,34 @@ type FicheroSubTab = 'vehiculos' | 'clientes' | 'catalogo';
         } @else {
           <div class="rounded-2xl bg-card border border-border-subtle divide-y divide-border-subtle">
             @for (veh of ficheroVehiculosList(); track veh.id) {
-              <button
-                type="button"
-                (click)="onSelectVehicleFicha(veh.patente)"
-                class="w-full min-h-[64px] p-3 flex items-center justify-between gap-3 text-left hover:bg-elevated transition-colors first:rounded-t-2xl last:rounded-b-2xl cursor-pointer"
-              >
-                <div class="flex items-center gap-3 min-w-0">
-                  <span class="plate-badge text-xs shrink-0">{{ veh.patente || 'SIN PATENTE' }}</span>
-                  <div class="min-w-0">
-                    <p class="text-sm font-semibold text-primary truncate">{{ veh.marcaModelo }}</p>
-                    <p class="text-xs text-muted truncate">
-                      {{ veh.titularActual?.nombre || 'Sin dueño cargado' }} · {{ veh.cantidadOrdenes }} visita(s)
-                    </p>
+              <div class="flex items-center justify-between gap-2 pr-2 hover:bg-elevated transition-colors first:rounded-t-2xl last:rounded-b-2xl">
+                <button
+                  type="button"
+                  (click)="onSelectVehicleFicha(veh.patente)"
+                  class="flex-1 min-w-0 min-h-[64px] p-3 flex items-center justify-between gap-3 text-left cursor-pointer"
+                >
+                  <div class="flex items-center gap-3 min-w-0">
+                    <span class="plate-badge text-xs shrink-0">{{ veh.patente || 'SIN PATENTE' }}</span>
+                    <div class="min-w-0">
+                      <p class="text-sm font-semibold text-primary truncate">{{ veh.marcaModelo }}</p>
+                      <p class="text-xs text-muted truncate">
+                        {{ veh.titularActual?.nombre || 'Sin dueño cargado' }} · {{ veh.cantidadOrdenes }} visita(s)
+                      </p>
+                    </div>
                   </div>
-                </div>
-                <i class="bx bx-chevron-right text-2xl text-muted shrink-0"></i>
-              </button>
+                  <i class="bx bx-chevron-right text-2xl text-muted shrink-0"></i>
+                </button>
+                @if (authService.isAdmin()) {
+                  <button
+                    type="button"
+                    (click)="requestDeleteVehicleFromList(veh)"
+                    aria-label="Eliminar vehículo"
+                    class="h-10 w-10 shrink-0 rounded-lg text-muted hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <i class="bx bx-trash text-lg"></i>
+                  </button>
+                }
+              </div>
             } @empty {
               <div class="p-6 text-center text-sm text-muted">No se encontraron vehículos todavía.</div>
             }
@@ -261,13 +284,25 @@ type FicheroSubTab = 'vehiculos' | 'clientes' | 'catalogo';
                     <p class="text-[11px] text-muted">{{ cli.localidad }}</p>
                   }
                 </div>
-                <button
-                  type="button"
-                  (click)="editClient(cli)"
-                  class="h-10 px-3.5 rounded-xl bg-elevated hover:bg-canvas border border-border-subtle text-xs font-semibold text-primary cursor-pointer"
-                >
-                  Editar
-                </button>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    (click)="editClient(cli)"
+                    class="h-10 px-3.5 rounded-xl bg-elevated hover:bg-canvas border border-border-subtle text-xs font-semibold text-primary cursor-pointer"
+                  >
+                    Editar
+                  </button>
+                  @if (authService.isAdmin()) {
+                    <button
+                      type="button"
+                      (click)="confirmDeleteClientTarget.set(cli)"
+                      aria-label="Eliminar cliente"
+                      class="h-10 w-10 rounded-lg text-muted hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center transition-colors cursor-pointer"
+                    >
+                      <i class="bx bx-trash text-lg"></i>
+                    </button>
+                  }
+                </div>
               </div>
             } @empty {
               <div class="p-6 text-center text-sm text-muted">No hay clientes registrados.</div>
@@ -447,6 +482,30 @@ type FicheroSubTab = 'vehiculos' | 'clientes' | 'catalogo';
           (cancelled)="confirmDeleteCatalogoId.set(null)"
         />
       }
+
+      @if (confirmDeleteVehicleTarget(); as vehTarget) {
+        <app-confirm-dialog
+          title="¿Eliminar vehículo?"
+          [message]="'¿Estás seguro de que querés eliminar el vehículo ' + vehTarget.patente + ' (' + vehTarget.label + ')? Esta acción no se puede deshacer.'"
+          confirmLabel="Sí, eliminar"
+          tone="danger"
+          [busy]="isDeletingVehicle()"
+          (confirmed)="deleteVehicle(vehTarget.id)"
+          (cancelled)="confirmDeleteVehicleTarget.set(null)"
+        />
+      }
+
+      @if (confirmDeleteClientTarget(); as cliTarget) {
+        <app-confirm-dialog
+          title="¿Eliminar cliente?"
+          [message]="'¿Estás seguro de que querés eliminar al cliente &quot;' + cliTarget.nombre + '&quot;? Esta acción no se puede deshacer.'"
+          confirmLabel="Sí, eliminar"
+          tone="danger"
+          [busy]="isDeletingClient()"
+          (confirmed)="deleteClient(cliTarget.id)"
+          (cancelled)="confirmDeleteClientTarget.set(null)"
+        />
+      }
     </section>
   `,
 })
@@ -454,6 +513,7 @@ export class AdminFicheroTabComponent implements OnInit {
   private readonly ficheroService = inject(FicheroService);
   private readonly workshopService = inject(WorkshopService);
   private readonly destroyRef = inject(DestroyRef);
+  readonly authService = inject(AuthService);
   readonly ws = inject(AdminWorkspaceService);
   protected readonly Number = Number;
 
@@ -483,6 +543,11 @@ export class AdminFicheroTabComponent implements OnInit {
   readonly catalogoError = signal('');
   readonly confirmDeleteCatalogoId = signal<string | null>(null);
   readonly isDeletingCatalogo = signal(false);
+
+  readonly confirmDeleteVehicleTarget = signal<{ id: string; patente: string; label: string } | null>(null);
+  readonly isDeletingVehicle = signal(false);
+  readonly confirmDeleteClientTarget = signal<ClientSummary | null>(null);
+  readonly isDeletingClient = signal(false);
 
   catTitulo = '';
   catTipo: TipoItem = 'MANO_DE_OBRA';
@@ -678,5 +743,71 @@ export class AdminFicheroTabComponent implements OnInit {
     } finally {
       this.isDeletingCatalogo.set(false);
     }
+  }
+
+  requestDeleteVehicleFromList(veh: FicheroVehiculoItem): void {
+    this.confirmDeleteVehicleTarget.set({
+      id: veh.id,
+      patente: veh.patente || 'SIN PATENTE',
+      label: veh.marcaModelo,
+    });
+  }
+
+  requestDeleteVehicleFromDetail(vDetail: VehicleFichaDetail): void {
+    this.confirmDeleteVehicleTarget.set({
+      id: vDetail.id,
+      patente: vDetail.patente || 'SIN PATENTE',
+      label: `${vDetail.marca} ${vDetail.modelo}`.trim(),
+    });
+  }
+
+  async deleteVehicle(id: string): Promise<void> {
+    this.isDeletingVehicle.set(true);
+    try {
+      await firstValueFrom(this.ficheroService.deleteVehicle(id));
+      this.ficheroVehiculosList.update((list) => list.filter((v) => v.id !== id));
+      if (this.selectedVehicleDetail()?.id === id) {
+        this.selectedVehicleDetail.set(null);
+      }
+      this.confirmDeleteVehicleTarget.set(null);
+      this.ws.showToast('Vehículo eliminado del fichero');
+    } catch (err: unknown) {
+      this.confirmDeleteVehicleTarget.set(null);
+      this.ws.showToast(this.extractErrorMessage(err, 'No se pudo eliminar el vehículo'));
+    } finally {
+      this.isDeletingVehicle.set(false);
+    }
+  }
+
+  async deleteClient(id: string): Promise<void> {
+    this.isDeletingClient.set(true);
+    try {
+      await firstValueFrom(this.ficheroService.deleteClient(id));
+      this.clientsList.update((list) => list.filter((c) => c.id !== id));
+      this.onFicheroSearch();
+      const currentDetail = this.selectedVehicleDetail();
+      if (currentDetail?.titularActual?.id === id && currentDetail.patente) {
+        this.onSelectVehicleFicha(currentDetail.patente);
+      }
+      this.confirmDeleteClientTarget.set(null);
+      this.ws.showToast('Cliente eliminado del fichero');
+    } catch (err: unknown) {
+      this.confirmDeleteClientTarget.set(null);
+      this.ws.showToast(this.extractErrorMessage(err, 'No se pudo eliminar el cliente'));
+    } finally {
+      this.isDeletingClient.set(false);
+    }
+  }
+
+  private extractErrorMessage(err: unknown, fallback: string): string {
+    if (err && typeof err === 'object' && 'error' in err) {
+      const apiErr = (err as { error?: unknown }).error;
+      if (apiErr && typeof apiErr === 'object' && 'message' in apiErr) {
+        const msg = (apiErr as { message?: unknown }).message;
+        if (typeof msg === 'string' && msg.trim()) return msg;
+        if (Array.isArray(msg) && typeof msg[0] === 'string') return msg[0];
+      }
+    }
+    return fallback;
   }
 }

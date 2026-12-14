@@ -13,12 +13,14 @@ describe('FicheroService - CRUD clientes y vehículos', () => {
         findUnique: jest.fn(),
         findMany: jest.fn(),
         update: jest.fn(),
+        delete: jest.fn(),
       },
       vehiculo: {
         findUnique: jest.fn(),
         findFirst: jest.fn(),
         findMany: jest.fn(),
         update: jest.fn(),
+        delete: jest.fn(),
       },
     };
 
@@ -120,5 +122,73 @@ describe('FicheroService - CRUD clientes y vehículos', () => {
     expect(res.vehiculos[0].patente).toBe('AA 123 BB');
     expect(res.clientes).toHaveLength(1);
     expect(res.clientes[0].vehiculosActivos).toEqual(['AA 123 BB']);
+  });
+
+  describe('deleteVehicle', () => {
+    it('debe eliminar un vehículo sin órdenes asociadas', async () => {
+      prisma.vehiculo.findUnique.mockResolvedValue({
+        id: 'veh-1',
+        patente: '123 AAA',
+        _count: { ordenes: 0 },
+      });
+      prisma.vehiculo.delete.mockResolvedValue({ id: 'veh-1' });
+
+      const result = await service.deleteVehicle('veh-1');
+
+      expect(result).toEqual({ deleted: true, id: 'veh-1' });
+      expect(prisma.vehiculo.delete).toHaveBeenCalledWith({ where: { id: 'veh-1' } });
+    });
+
+    it('debe lanzar NotFoundException si el vehículo no existe', async () => {
+      prisma.vehiculo.findUnique.mockResolvedValue(null);
+
+      await expect(service.deleteVehicle('no-existe')).rejects.toThrow(NotFoundException);
+      expect(prisma.vehiculo.delete).not.toHaveBeenCalled();
+    });
+
+    it('debe lanzar ConflictException si el vehículo tiene órdenes asociadas', async () => {
+      prisma.vehiculo.findUnique.mockResolvedValue({
+        id: 'veh-1',
+        patente: 'AA 123 BB',
+        _count: { ordenes: 2 },
+      });
+
+      await expect(service.deleteVehicle('veh-1')).rejects.toThrow(ConflictException);
+      expect(prisma.vehiculo.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('deleteClient', () => {
+    it('debe eliminar un cliente sin órdenes asociadas', async () => {
+      prisma.cliente.findUnique.mockResolvedValue({
+        id: 'cli-1',
+        nombre: 'Roberto',
+        _count: { ordenes: 0 },
+      });
+      prisma.cliente.delete.mockResolvedValue({ id: 'cli-1' });
+
+      const result = await service.deleteClient('cli-1');
+
+      expect(result).toEqual({ deleted: true, id: 'cli-1' });
+      expect(prisma.cliente.delete).toHaveBeenCalledWith({ where: { id: 'cli-1' } });
+    });
+
+    it('debe lanzar NotFoundException si el cliente no existe', async () => {
+      prisma.cliente.findUnique.mockResolvedValue(null);
+
+      await expect(service.deleteClient('no-existe')).rejects.toThrow(NotFoundException);
+      expect(prisma.cliente.delete).not.toHaveBeenCalled();
+    });
+
+    it('debe lanzar ConflictException si el cliente tiene órdenes asociadas', async () => {
+      prisma.cliente.findUnique.mockResolvedValue({
+        id: 'cli-1',
+        nombre: 'Roberto',
+        _count: { ordenes: 1 },
+      });
+
+      await expect(service.deleteClient('cli-1')).rejects.toThrow(ConflictException);
+      expect(prisma.cliente.delete).not.toHaveBeenCalled();
+    });
   });
 });
