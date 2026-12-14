@@ -2,14 +2,22 @@ import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import helmet from 'helmet';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
 
-  // Confiar en el proxy inverso (Render / Railway / Vercel) para que @Ip() lea la IP real del cliente
-  app.set('trust proxy', 1);
+  // Confiar en 2 saltos de proxy inverso (Vercel rewrite -> Railway/Render) para que @Ip() lea la IP real del cliente
+  app.set('trust proxy', 2);
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
 
   // Límite de payload acorde a firmas digitales en pantallas de alta densidad
   app.useBodyParser('json', { limit: '5mb' });

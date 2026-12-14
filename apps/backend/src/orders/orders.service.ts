@@ -462,83 +462,128 @@ export class OrdersService {
       throw new ConflictException('Esta orden ya fue certificada y firmada digitalmente');
     }
 
+    if (orden.estado === EstadoOrden.EN_TALLER || orden.motivos.length === 0) {
+      throw new BadRequestException('Esta orden todavía no tiene un presupuesto cargado para aprobar');
+    }
+
+    if (dto.decision === ClientDecisionEnum.NO) {
+      return {
+        success: true,
+        codigoOrden: orden.codigoOrden,
+        estado: EstadoOrden.COTIZADO,
+        requiereRevision: true,
+        totalAprobado: 0,
+        totalCotizado: Number(orden.totalCotizado),
+        fechaFirma: null,
+        firmaUrl: null,
+        esAprobacionTotal: false,
+        motivosAprobadosCount: 0,
+        motivosTotalCount: orden.motivos.length,
+      };
+    }
+
     const aprobadosIdsSet = new Set(dto.motivosAprobadosIds || []);
-    if (dto.decision === ClientDecisionEnum.SI && aprobadosIdsSet.size === 0) {
+    if (aprobadosIdsSet.size === 0) {
       throw new BadRequestException('Debe seleccionar al menos un trabajo para aprobar el presupuesto');
+    }
+
+    const validMotivoIds = new Set(orden.motivos.map((m) => m.id));
+    for (const id of aprobadosIdsSet) {
+      if (!validMotivoIds.has(id)) {
+        throw new ConflictException(
+          'El presupuesto fue actualizado por el taller. Recargá la página para revisar los ítems vigentes antes de firmar.',
+        );
+      }
     }
 
     // 2. Subida de firma a Cloudinary / almacenamiento (FUERA de la transacción atómica)
     const firmaUrl = await this.mediaService.uploadSignatureImage(orden.codigoOrden, dto.firmaBase64);
 
     // 3. Transacción atómica en PostgreSQL para actualizar estados, snapshots y recálculos
-    return this.prisma.$transaction(async (tx) => {
-      const snapshotMotivos = [];
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const firmaExistente = await tx.firmaCliente.findUnique({
+          where: { ordenId: orden.id },
+          select: { id: true },
+        });
+        if (firmaExistente) {
+          throw new ConflictException('Esta orden ya fue certificada y firmada digitalmente');
+        }
 
-      for (const motivo of orden.motivos) {
-        const esAprobado = aprobadosIdsSet.has(motivo.id);
-        const nuevoEstado = esAprobado ? EstadoMotivo.APROBADO : EstadoMotivo.RECHAZADO;
+        const snapshotMotivos = [];
 
-        await tx.motivoIngreso.update({
-          where: { id: motivo.id },
-          data: { estado: nuevoEstado },
+        for (const motivo of orden.motivos) {
+          const esAprobado = aprobadosIdsSet.has(motivo.id);
+          const nuevoEstado = esAprobado ? EstadoMotivo.APROBADO : EstadoMotivo.RECHAZADO;
+
+          await tx.motivoIngreso.update({
+            where: { id: motivo.id },
+            data: { estado: nuevoEstado },
+          });
+
+          snapshotMotivos.push({
+            motivoId: motivo.id,
+            titulo: motivo.titulo,
+            aprobado: esAprobado,
+            subtotal: motivo.items.reduce((acc, it) => acc + Number(it.subtotal), 0),
+          });
+        }
+
+        const nuevoEstadoOrden = EstadoOrden.APROBADO;
+
+        // Recalcular importes Cotizado vs Aprobado
+        const motivosActualizados = orden.motivos.map((m) => ({
+          estado: aprobadosIdsSet.has(m.id) ? EstadoMotivo.APROBADO : EstadoMotivo.RECHAZADO,
+          items: m.items.map((it) => ({ subtotal: Number(it.subtotal) })),
+        }));
+
+        const { totalCotizado, totalAprobado } = calculateDualTotals(motivosActualizados);
+
+        await tx.ordenServicio.update({
+          where: { id: orden.id },
+          data: {
+            estado: nuevoEstadoOrden,
+            totalCotizado,
+            totalAprobado,
+          },
         });
 
-        snapshotMotivos.push({
-          motivoId: motivo.id,
-          titulo: motivo.titulo,
-          aprobado: esAprobado,
-          subtotal: motivo.items.reduce((acc, it) => acc + Number(it.subtotal), 0),
+        // Registrar la firma digital de conformidad y auditoría inmutable (solo headers del servidor)
+        const firma = await tx.firmaCliente.create({
+          data: {
+            ordenId: orden.id,
+            firmaUrl,
+            fechaHora: new Date(),
+            ipOrigen: clientIp || '127.0.0.1',
+            userAgent: clientUserAgent || 'Desconocido',
+            motivosAprobadosSnapshot: snapshotMotivos,
+          },
         });
-      }
 
-      // Determinar nuevo estado general de la orden
-      const nuevoEstadoOrden = dto.decision === ClientDecisionEnum.SI ? EstadoOrden.APROBADO : EstadoOrden.COTIZADO;
+        const esAprobacionTotal = totalAprobado === totalCotizado;
+        const aprobadosCount = snapshotMotivos.filter((m) => m.aprobado).length;
 
-      // Recalcular importes Cotizado vs Aprobado
-      const motivosActualizados = orden.motivos.map((m) => ({
-        estado: aprobadosIdsSet.has(m.id) ? EstadoMotivo.APROBADO : EstadoMotivo.RECHAZADO,
-        items: m.items.map((it) => ({ subtotal: Number(it.subtotal) })),
-      }));
-
-      const { totalCotizado, totalAprobado } = calculateDualTotals(motivosActualizados);
-
-      await tx.ordenServicio.update({
-        where: { id: orden.id },
-        data: {
+        return {
+          success: true,
+          codigoOrden: orden.codigoOrden,
           estado: nuevoEstadoOrden,
-          totalCotizado,
+          requiereRevision: false,
           totalAprobado,
-        },
-      });
-
-      // Registrar la firma digital de conformidad y auditoría inmutable
-      const firma = await tx.firmaCliente.create({
-        data: {
-          ordenId: orden.id,
+          totalCotizado,
+          fechaFirma: firma.fechaHora,
           firmaUrl,
-          fechaHora: new Date(),
-          ipOrigen: dto.ipOrigen || clientIp || '127.0.0.1',
-          userAgent: dto.userAgent || clientUserAgent || 'Desconocido',
-          motivosAprobadosSnapshot: snapshotMotivos,
-        },
+          esAprobacionTotal,
+          motivosAprobadosCount: aprobadosCount,
+          motivosTotalCount: snapshotMotivos.length,
+        };
       });
-
-      const esAprobacionTotal = totalAprobado === totalCotizado;
-      const aprobadosCount = snapshotMotivos.filter((m) => m.aprobado).length;
-
-      return {
-        success: true,
-        codigoOrden: orden.codigoOrden,
-        estado: nuevoEstadoOrden,
-        totalAprobado,
-        totalCotizado,
-        fechaFirma: firma.fechaHora,
-        firmaUrl,
-        esAprobacionTotal,
-        motivosAprobadosCount: aprobadosCount,
-        motivosTotalCount: snapshotMotivos.length,
-      };
-    });
+    } catch (err) {
+      await this.mediaService.deleteAssetByUrl?.(firmaUrl);
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw new ConflictException('Esta orden ya fue certificada y firmada digitalmente');
+      }
+      throw err;
+    }
   }
 
   /**
@@ -566,10 +611,23 @@ export class OrdersService {
           lt: endDate,
         },
       },
-      include: {
-        vehiculo: true,
+      select: {
+        estado: true,
+        totalCotizado: true,
+        totalAprobado: true,
+        fechaIngreso: true,
+        fechaEntregaReal: true,
+        vehiculo: {
+          select: { tipo: true },
+        },
         motivos: {
-          include: { items: true },
+          where: { estado: EstadoMotivo.APROBADO },
+          select: {
+            estado: true,
+            items: {
+              select: { tipo: true, subtotal: true },
+            },
+          },
         },
       },
     });
@@ -1026,6 +1084,23 @@ export class OrdersService {
 
     if (!orden) {
       throw new NotFoundException('Orden no encontrada');
+    }
+
+    if (orden.estado === EstadoOrden.CANCELADO && dto.estado !== EstadoOrden.CANCELADO) {
+      throw new BadRequestException('No se puede reactivar una orden cancelada');
+    }
+
+    if (dto.estado === EstadoOrden.CANCELADO && orden.estado === EstadoOrden.ENTREGADO) {
+      throw new BadRequestException('No se puede cancelar una orden que ya fue entregada');
+    }
+
+    if (
+      (dto.estado === EstadoOrden.EN_REPARACION ||
+        dto.estado === EstadoOrden.LISTO ||
+        dto.estado === EstadoOrden.ENTREGADO) &&
+      !APPROVED_POST_STATES.has(orden.estado)
+    ) {
+      throw new BadRequestException('La orden debe estar aprobada antes de pasar a reparación o entrega');
     }
 
     return this.prisma.ordenServicio.update({

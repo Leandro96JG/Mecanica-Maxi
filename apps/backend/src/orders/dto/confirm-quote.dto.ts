@@ -1,5 +1,5 @@
-import { IsArray, IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsArray, IsEnum, IsNotEmpty, IsString } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
 
 export enum ClientDecisionEnum {
   SI = 'SI',
@@ -20,14 +20,4 @@ export class ConfirmQuoteDto {
   @IsString()
   @IsNotEmpty({ message: 'La firma de conformidad es obligatoria para confirmar' })
   firmaBase64: string;
-
-  @ApiPropertyOptional({ example: '181.44.20.10', description: 'IP del cliente' })
-  @IsString()
-  @IsOptional()
-  ipOrigen?: string;
-
-  @ApiPropertyOptional({ example: 'Mozilla/5.0 (Linux; Android 14)', description: 'User-Agent del navegador del cliente' })
-  @IsString()
-  @IsOptional()
-  userAgent?: string;
 }

@@ -1,6 +1,9 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { RolUsuario } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { CatalogoService } from './catalogo.service';
 import { CreateCatalogoItemDto, UpdateCatalogoItemDto } from './dto/catalogo.dto';
 
@@ -29,6 +32,8 @@ export class CatalogoController {
     return this.catalogoService.update(id, dto);
   }
 
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolUsuario.ADMIN)
   @Delete(':id')
   @ApiOperation({ summary: 'Eliminar ítem del catálogo' })
   remove(@Param('id') id: string) {

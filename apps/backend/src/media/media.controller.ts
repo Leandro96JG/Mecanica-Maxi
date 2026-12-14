@@ -14,7 +14,9 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiConsumes, ApiBearerAuth, ApiQuery, ApiResponse } from '@nestjs/swagger';
 import { MediaService } from './media.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { TipoEvidencia } from '@prisma/client';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { RolUsuario, TipoEvidencia } from '@prisma/client';
 
 const ALLOWED_IMAGE_MIME = /^image\/(jpeg|jpg|png|webp|gif|heic|heif)$/i;
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -67,6 +69,8 @@ export class MediaController {
     return this.mediaService.uploadSignature(ordenId, firmaBase64);
   }
 
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolUsuario.ADMIN)
   @Delete('evidences/:id')
   @ApiOperation({ summary: 'Eliminar una fotografía de evidencia registrada' })
   async deleteEvidence(@Param('id') id: string) {

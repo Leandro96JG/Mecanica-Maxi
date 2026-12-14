@@ -1,8 +1,10 @@
 import { Body, Controller, Delete, Get, Ip, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { EstadoTurno } from '@prisma/client';
+import { EstadoTurno, RolUsuario } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
 import { Public } from '../auth/decorators/public.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { IpRateLimiter } from '../common/utils/ip-rate-limiter';
 import { TurnosService } from './turnos.service';
 import { CreatePublicTurnoDto, UpdateTurnoDto } from './dto/turnos.dto';
@@ -51,7 +53,8 @@ export class TurnosController {
     return this.turnosService.update(id, dto);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolUsuario.ADMIN)
   @ApiBearerAuth()
   @Delete(':id')
   @ApiOperation({ summary: 'Eliminar un turno' })

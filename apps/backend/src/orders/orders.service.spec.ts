@@ -36,6 +36,7 @@ describe('OrdersService - confirmPublicOrder', () => {
         deleteMany: jest.fn(),
       },
       firmaCliente: {
+        findUnique: jest.fn().mockResolvedValue(null),
         create: jest.fn(),
         findMany: jest.fn(),
       },
@@ -50,6 +51,7 @@ describe('OrdersService - confirmPublicOrder', () => {
 
     mediaService = {
       uploadSignatureImage: jest.fn().mockResolvedValue('https://res.cloudinary.com/demo/firmas/sig123.png'),
+      deleteAssetByUrl: jest.fn().mockResolvedValue(undefined),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -192,6 +194,124 @@ describe('OrdersService - confirmPublicOrder', () => {
     expect(result.motivosTotalCount).toBe(2);
   });
 
+  it('debe rechazar con BadRequestException si la orden está EN_TALLER sin presupuesto cargado', async () => {
+    prisma.ordenServicio.findUnique.mockResolvedValue({
+      id: 'ord-en-taller',
+      estado: EstadoOrden.EN_TALLER,
+      firma: null,
+      motivos: [],
+    });
+
+    await expect(
+      service.confirmPublicOrder('token-sin-presupuesto', {
+        decision: ClientDecisionEnum.SI,
+        motivosAprobadosIds: ['m1'],
+        firmaBase64: 'data:image/png;base64,mock',
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('debe lanzar ConflictException si motivosAprobadosIds contiene IDs desactualizados/ajenos al presupuesto', async () => {
+    prisma.ordenServicio.findUnique.mockResolvedValue({
+      id: 'ord-1',
+      codigoOrden: '#202612130001',
+      estado: EstadoOrden.COTIZADO,
+      firma: null,
+      motivos: [{ id: 'm-nuevo', titulo: 'Frenos', items: [{ subtotal: 30000 }] }],
+    });
+
+    await expect(
+      service.confirmPublicOrder('token-valido', {
+        decision: ClientDecisionEnum.SI,
+        motivosAprobadosIds: ['m-viejo-borrado'],
+        firmaBase64: 'data:image/png;base64,mock',
+      }),
+    ).rejects.toThrow(ConflictException);
+    expect(mediaService.uploadSignatureImage).not.toHaveBeenCalled();
+  });
+
+  it('debe convertir colisión concurrente P2002 en ConflictException y limpiar firma huérfana', async () => {
+    const { Prisma } = require('@prisma/client');
+    prisma.ordenServicio.findUnique.mockResolvedValue({
+      id: 'ord-1',
+      codigoOrden: '#202612130001',
+      estado: EstadoOrden.COTIZADO,
+      firma: null,
+      motivos: [{ id: 'm1', titulo: 'Frenos', items: [{ subtotal: 30000 }] }],
+    });
+    const p2002 = new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+      code: 'P2002',
+      clientVersion: '5.22.0',
+    });
+    prisma.firmaCliente.create.mockRejectedValue(p2002);
+
+    await expect(
+      service.confirmPublicOrder('token-valido', {
+        decision: ClientDecisionEnum.SI,
+        motivosAprobadosIds: ['m1'],
+        firmaBase64: 'data:image/png;base64,mock',
+      }),
+    ).rejects.toThrow(ConflictException);
+    expect(mediaService.deleteAssetByUrl).toHaveBeenCalledWith(
+      'https://res.cloudinary.com/demo/firmas/sig123.png',
+    );
+  });
+
+  it('debe registrar IP y User-Agent exclusivamente desde el servidor y no bloquear la orden si decision es NO', async () => {
+    prisma.ordenServicio.findUnique.mockResolvedValueOnce({
+      id: 'ord-no',
+      codigoOrden: '#202612130002',
+      estado: EstadoOrden.COTIZADO,
+      totalCotizado: 50000,
+      firma: null,
+      motivos: [{ id: 'm1', titulo: 'Service', items: [{ subtotal: 50000 }] }],
+    });
+
+    const noRes = await service.confirmPublicOrder(
+      'token-no',
+      {
+        decision: ClientDecisionEnum.NO,
+        motivosAprobadosIds: [],
+        firmaBase64: 'data:image/png;base64,mock',
+      },
+      '181.44.20.10',
+      'MobileBrowser/1.0',
+    );
+    expect(noRes.estado).toBe(EstadoOrden.COTIZADO);
+    expect(prisma.firmaCliente.create).not.toHaveBeenCalled();
+
+    prisma.ordenServicio.findUnique.mockResolvedValueOnce({
+      id: 'ord-si',
+      codigoOrden: '#202612130003',
+      estado: EstadoOrden.COTIZADO,
+      firma: null,
+      motivos: [{ id: 'm1', titulo: 'Service', items: [{ subtotal: 50000 }] }],
+    });
+    prisma.firmaCliente.create.mockResolvedValue({
+      id: 'f-1',
+      fechaHora: new Date('2026-12-13T12:00:00Z'),
+    });
+
+    await service.confirmPublicOrder(
+      'token-si',
+      {
+        decision: ClientDecisionEnum.SI,
+        motivosAprobadosIds: ['m1'],
+        firmaBase64: 'data:image/png;base64,mock',
+      },
+      '181.44.20.10',
+      'MobileBrowser/1.0',
+    );
+    expect(prisma.firmaCliente.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          ipOrigen: '181.44.20.10',
+          userAgent: 'MobileBrowser/1.0',
+        }),
+      }),
+    );
+  });
+
   it('debe crear la orden en estado EN_TALLER cuando ingresa sin presupuesto (0 motivos)', async () => {
     prisma.vehiculo.findUnique.mockResolvedValue({ id: 'veh-1', kilometrajeActual: 10000 });
     prisma.cliente.findUnique.mockResolvedValue({ id: 'cli-1' });
@@ -311,6 +431,26 @@ describe('OrdersService - confirmPublicOrder', () => {
     const reopened = await service.updateOrderStatus('ord-1', { estado: EstadoOrden.LISTO });
     expect(reopened.estado).toBe(EstadoOrden.LISTO);
     expect(reopened.fechaEntregaReal).toBeNull();
+  });
+
+  it('debe rechazar transiciones inválidas de estado en updateOrderStatus (CANCELADO o sin aprobar)', async () => {
+    prisma.ordenServicio.findUnique.mockResolvedValueOnce({
+      id: 'ord-cancel',
+      estado: EstadoOrden.CANCELADO,
+      fechaEntregaReal: null,
+    });
+    await expect(
+      service.updateOrderStatus('ord-cancel', { estado: EstadoOrden.APROBADO }),
+    ).rejects.toThrow(BadRequestException);
+
+    prisma.ordenServicio.findUnique.mockResolvedValueOnce({
+      id: 'ord-taller',
+      estado: EstadoOrden.EN_TALLER,
+      fechaEntregaReal: null,
+    });
+    await expect(
+      service.updateOrderStatus('ord-taller', { estado: EstadoOrden.ENTREGADO }),
+    ).rejects.toThrow(BadRequestException);
   });
 
   it('debe eliminar una orden COTIZADO sin firma y rechazar con ConflictException si tiene firma', async () => {

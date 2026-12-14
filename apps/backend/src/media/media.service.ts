@@ -1,8 +1,22 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { v2 as cloudinary, UploadApiResponse } from 'cloudinary';
 import { PrismaService } from '../prisma/prisma.service';
 import { TipoEvidencia } from '@prisma/client';
+
+const CLOUDINARY_PLACEHOLDERS = new Set([
+  'demo',
+  '123456789',
+  'tu_cloud_name',
+  'tu_api_key',
+  'tu_api_secret',
+]);
 
 @Injectable()
 export class MediaService {
@@ -13,11 +27,17 @@ export class MediaService {
     private readonly configService: ConfigService,
     private readonly prisma: PrismaService,
   ) {
-    const cloudName = this.configService.get<string>('CLOUDINARY_CLOUD_NAME');
-    const apiKey = this.configService.get<string>('CLOUDINARY_API_KEY');
-    const apiSecret = this.configService.get<string>('CLOUDINARY_API_SECRET');
+    const cloudName = this.configService.get<string>('CLOUDINARY_CLOUD_NAME')?.trim() ?? '';
+    const apiKey = this.configService.get<string>('CLOUDINARY_API_KEY')?.trim() ?? '';
+    const apiSecret = this.configService.get<string>('CLOUDINARY_API_SECRET')?.trim() ?? '';
 
-    if (cloudName && apiKey && apiSecret && apiKey !== '123456789' && cloudName !== 'demo') {
+    const hasValidCreds =
+      Boolean(cloudName && apiKey && apiSecret) &&
+      !CLOUDINARY_PLACEHOLDERS.has(cloudName) &&
+      !CLOUDINARY_PLACEHOLDERS.has(apiKey) &&
+      !CLOUDINARY_PLACEHOLDERS.has(apiSecret);
+
+    if (hasValidCreds) {
       cloudinary.config({
         cloud_name: cloudName,
         api_key: apiKey,
@@ -53,16 +73,30 @@ export class MediaService {
     }
 
     return new Promise((resolve, reject) => {
+      let settled = false;
+      const fail = (err: unknown) => {
+        if (settled) return;
+        settled = true;
+        const message = err instanceof Error ? err.message : String(err);
+        this.logger.error(`Error subiendo imagen a Cloudinary (${folder}): ${message}`);
+        reject(
+          new BadGatewayException(
+            'No se pudo almacenar la imagen en el servidor multimedia. Intentá nuevamente.',
+          ),
+        );
+      };
+
       const uploadStream = cloudinary.uploader.upload_stream(
         {
           folder,
           resource_type: 'image',
           format,
-          transformation: [{ quality: 'auto:good' }, { fetch_format: 'auto' }],
+          quality: 'auto:good',
         },
         (error, result: UploadApiResponse | undefined) => {
-          if (error) return reject(error);
-          if (!result) return reject(new Error('Respuesta vacía de Cloudinary'));
+          if (error) return fail(error);
+          if (!result) return fail(new Error('Respuesta vacía de Cloudinary'));
+          settled = true;
           resolve({
             url: result.secure_url,
             publicId: result.public_id,
@@ -71,6 +105,7 @@ export class MediaService {
         },
       );
 
+      uploadStream.on('error', fail);
       uploadStream.end(buffer);
     });
   }
@@ -109,16 +144,43 @@ export class MediaService {
     });
   }
 
+  private parseBase64Image(base64Data: string): Buffer {
+    const trimmed = (base64Data || '').trim();
+    const base64Clean = trimmed.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '');
+    if (!base64Clean) {
+      throw new BadRequestException('La firma digital enviada está vacía.');
+    }
+
+    const buffer = Buffer.from(base64Clean, 'base64');
+    if (buffer.length === 0) {
+      throw new BadRequestException('La firma digital enviada es inválida o está corrupta.');
+    }
+    return buffer;
+  }
+
   /**
    * Sube una firma digital a Cloudinary (fuera de la transacción de base de datos)
    * y devuelve la URL segura final (o dataURL en desarrollo).
    */
   async uploadSignatureImage(codigoOrden: string, base64Data: string): Promise<string> {
-    const base64Clean = base64Data.replace(/^data:image\/\w+;base64,/, '');
-    const buffer = Buffer.from(base64Clean, 'base64');
+    const buffer = this.parseBase64Image(base64Data);
     const folder = `mecanica-gordillo/ordenes/${codigoOrden.replace('#', '')}/firmas`;
     const result = await this.uploadBuffer(buffer, folder, 'png');
     return result.url;
+  }
+
+  /**
+   * Elimina de forma best-effort un recurso de Cloudinary a partir de su URL segura.
+   */
+  async deleteAssetByUrl(url: string): Promise<void> {
+    if (!this.isCloudinaryConfigured || !url.includes('res.cloudinary.com')) return;
+    const match = url.match(/\/upload\/(?:v\d+\/)?(.+)\.[a-zA-Z0-9]+$/);
+    if (!match?.[1]) return;
+    try {
+      await cloudinary.uploader.destroy(match[1]);
+    } catch (err) {
+      this.logger.warn(`No se pudo limpiar recurso huérfano ${match[1]}: ${String(err)}`);
+    }
   }
 
   /**
@@ -132,9 +194,7 @@ export class MediaService {
 
     if (!orden) throw new NotFoundException('Orden no encontrada');
 
-    // Limpiar prefijo data URL si existe
-    const base64Clean = base64Data.replace(/^data:image\/\w+;base64,/, '');
-    const buffer = Buffer.from(base64Clean, 'base64');
+    const buffer = this.parseBase64Image(base64Data);
 
     const folder = `mecanica-gordillo/ordenes/${orden.codigoOrden.replace('#', '')}/firmas`;
     const result = await this.uploadBuffer(buffer, folder, 'png');

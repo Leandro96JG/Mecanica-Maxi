@@ -17,6 +17,13 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { IpRateLimiter } from '../common/utils/ip-rate-limiter';
 import { EstadoOrden, RolUsuario } from '@prisma/client';
 
+interface AuthenticatedRequest {
+  user?: {
+    id?: string;
+    rol?: RolUsuario;
+  };
+}
+
 @ApiTags('Órdenes de Servicio y Presupuestos')
 @Controller('orders')
 export class OrdersController {
@@ -25,6 +32,13 @@ export class OrdersController {
     15 * 60 * 1000,
     5000,
     'Demasiadas consultas por patente. Esperá unos minutos e intentá de nuevo.',
+  );
+
+  private readonly confirmRateLimiter = new IpRateLimiter(
+    15,
+    10 * 60 * 1000,
+    5000,
+    'Demasiados intentos de confirmación. Esperá unos minutos e intentá de nuevo.',
   );
 
   constructor(private readonly ordersService: OrdersService) {}
@@ -38,7 +52,7 @@ export class OrdersController {
   @Post()
   @ApiOperation({ summary: 'Crear nueva orden con correlativo atómico #YYYYMMDDXXXX y cotización dual' })
   @ApiResponse({ status: 201, description: 'Orden creada exitosamente' })
-  async createOrder(@Body() dto: CreateOrderDto, @Request() req: any) {
+  async createOrder(@Body() dto: CreateOrderDto, @Request() req: AuthenticatedRequest) {
     const usuarioId = req.user?.id;
     return this.ordersService.createOrder(dto, usuarioId);
   }
@@ -76,7 +90,8 @@ export class OrdersController {
     return this.ordersService.getRecentActivity(since);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolUsuario.ADMIN)
   @ApiBearerAuth()
   @Get('stats/monthly')
   @ApiOperation({ summary: 'Métricas mensuales de Maxi: vehículos ingresados, estados, tendencia y cobros' })
@@ -92,7 +107,8 @@ export class OrdersController {
     return this.ordersService.getMonthlyStats(y, m);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolUsuario.ADMIN)
   @ApiBearerAuth()
   @Get('stats/export-csv')
   @ApiOperation({ summary: 'Exportar resumen mensual en CSV' })
@@ -144,12 +160,13 @@ export class OrdersController {
   async addOrderPayment(
     @Param('id') id: string,
     @Body() dto: CreateOrderPaymentDto,
-    @Request() req: any,
+    @Request() req: AuthenticatedRequest,
   ) {
     return this.ordersService.addOrderPayment(id, dto, req.user?.id);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolUsuario.ADMIN)
   @ApiBearerAuth()
   @Delete(':id/payments/:paymentId')
   @ApiOperation({ summary: 'Eliminar cobro registrado en una orden' })
@@ -206,6 +223,7 @@ export class OrdersController {
     @Ip() ip: string,
     @Headers('user-agent') userAgent: string,
   ) {
+    this.confirmRateLimiter.consume(ip || 'unknown');
     return this.ordersService.confirmPublicOrder(hashToken, dto, ip, userAgent);
   }
 }
