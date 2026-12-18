@@ -73,6 +73,18 @@ import { AdminWorkspaceService } from './admin-workspace.service';
             >
               Fichero
             </a>
+            <a
+              routerLink="/admin/anuncios"
+              routerLinkActive="bg-volt text-white"
+              class="h-9 px-3.5 rounded-full text-xs xl:text-sm font-semibold flex items-center gap-1.5 text-secondary hover:text-primary whitespace-nowrap transition-colors"
+            >
+              <span>Anuncios</span>
+              @if (authService.isAdmin() && ws.pendingAnuncioDraftsCount() > 0) {
+                <span class="px-1.5 py-0.5 rounded-full bg-amber-500 text-white font-mono text-[10px] font-bold leading-none">
+                  {{ ws.pendingAnuncioDraftsCount() }}
+                </span>
+              }
+            </a>
             @if (authService.isAdmin()) {
               <a
                 routerLink="/admin/metricas"
@@ -103,6 +115,22 @@ import { AdminWorkspaceService } from './admin-workspace.service';
                 <span class="hidden xl:inline">Instalar App</span>
               </button>
             }
+
+            <!-- Acceso móvil directo a Anuncios (ADMIN y MECANICO) -->
+            <a
+              routerLink="/admin/anuncios"
+              routerLinkActive="!bg-volt !text-white !border-volt"
+              aria-label="Anuncios y Notificaciones"
+              title="Anuncios y Notificaciones"
+              class="relative lg:hidden h-10 w-10 rounded-xl bg-card hover:bg-elevated border border-border-subtle flex items-center justify-center text-primary transition-colors"
+            >
+              <i class="bx bx-broadcast text-xl"></i>
+              @if (authService.isAdmin() && ws.pendingAnuncioDraftsCount() > 0) {
+                <span class="absolute -top-1 -right-1 h-5 min-w-[20px] px-1 rounded-full bg-amber-500 text-white font-mono text-[10px] font-bold flex items-center justify-center">
+                  {{ ws.pendingAnuncioDraftsCount() }}
+                </span>
+              }
+            </a>
 
             <!-- Acceso móvil directo a Equipo (solo ADMIN) -->
             @if (authService.isAdmin()) {
@@ -359,6 +387,7 @@ export class AdminShellComponent implements OnInit {
     void this.ws.loadOrders(1, false);
     if (this.authService.isAdmin()) {
       void this.ws.loadMonthlyStats();
+      void this.ws.refreshPendingDraftsCount();
     }
     void this.ws.loadMechanics();
     void this.ws.pollRecentActivity();

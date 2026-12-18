@@ -33,7 +33,12 @@ Stack: **Railway Hobby (Backend + PostgreSQL)** + **Vercel (Frontend PWA)**.
 
 ---
 
-## Verificación PWA post-deploy
-1. Abrir la URL `https://...vercel.app/admin` desde Chrome Android o Safari iOS.
-2. En **Chrome Android**: aparece el botón **Instalar App** en la barra superior de `/admin` (o desde menú Chrome → *Instalar aplicación*).
-3. En **Safari iOS**: Compartir → *Agregar a pantalla de inicio* (toma `apple-touch-icon-180x180.png` y título `Mecánica Gordillo`).
+## Verificación PWA y Web Push (VAPID) post-deploy
+1. Generar un par de claves VAPID una única vez (localmente):
+   ```powershell
+   npx web-push generate-vapid-keys
+   ```
+   Cargar `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT` (`mailto:maxi@mecanicagordillo.com`, nunca `localhost`) en Render/Railway.
+2. Abrir la URL `https://...vercel.app/` desde Chrome Android o Safari iOS.
+3. En **Chrome Android**: los clientes pueden activar notificaciones Web Push directamente desde el panel *Novedades*; el equipo puede instalar la App desde la barra superior de `/admin`.
+4. En **Safari iOS (16.4+)**: Compartir → *Agregar a pantalla de inicio* (toma `apple-touch-icon-180x180.png` y título `Mecánica Gordillo`) para habilitar notificaciones Push. Al abrir el ícono instalado (`/?source=pwa`), clientes entran a `/` y el equipo logueado entra directo a `/admin/taller`.

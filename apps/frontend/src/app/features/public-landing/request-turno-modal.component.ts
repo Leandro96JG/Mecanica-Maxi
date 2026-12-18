@@ -1,4 +1,12 @@
-import { Component, ChangeDetectionStrategy, inject, output, signal } from '@angular/core';
+import {
+  Component,
+  ChangeDetectionStrategy,
+  OnInit,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
@@ -186,8 +194,9 @@ import { TurnoItem } from '../../core/models/workshop.models';
     </div>
   `,
 })
-export class RequestTurnoModalComponent {
+export class RequestTurnoModalComponent implements OnInit {
   private readonly workshopService = inject(WorkshopService);
+  initialMotivo = input<string>('');
   close = output<void>();
 
   readonly minDate = new Date().toISOString().slice(0, 10);
@@ -199,6 +208,13 @@ export class RequestTurnoModalComponent {
   fechaTurno = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   franjaHoraria = 'MAÑANA (08:30 a 13:00)';
   motivoConsulta = '';
+
+  ngOnInit(): void {
+    const prefill = this.initialMotivo().trim();
+    if (prefill && !this.motivoConsulta) {
+      this.motivoConsulta = prefill;
+    }
+  }
 
   readonly isSubmitting = signal(false);
   readonly errorMsg = signal('');

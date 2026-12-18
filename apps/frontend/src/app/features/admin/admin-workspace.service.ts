@@ -2,6 +2,7 @@ import { Injectable, inject, signal, computed } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { OrdersService } from '../../core/services/orders.service';
 import { WorkshopService } from '../../core/services/workshop.service';
+import { AnunciosService } from '../../core/services/anuncios.service';
 import {
   ClientSummary,
   MechanicOption,
@@ -38,6 +39,10 @@ export interface EditDetailsTarget {
 export class AdminWorkspaceService {
   private readonly ordersService = inject(OrdersService);
   private readonly workshopService = inject(WorkshopService);
+  private readonly anunciosService = inject(AnunciosService, { optional: true });
+
+  // Anuncios pendientes (badge para ADMIN)
+  readonly pendingAnuncioDraftsCount = signal<number>(0);
 
   // Órdenes
   readonly ordersList = signal<OrderCard[]>([]);
@@ -148,6 +153,16 @@ export class AdminWorkspaceService {
       this.mechanics.set(list || []);
     } catch {
       // No bloquea el panel
+    }
+  }
+
+  async refreshPendingDraftsCount(): Promise<void> {
+    if (!this.anunciosService) return;
+    try {
+      const res = await firstValueFrom(this.anunciosService.getAdminAnuncios('BORRADOR'));
+      this.pendingAnuncioDraftsCount.set(res.pendingDraftsCount ?? res.items?.length ?? 0);
+    } catch {
+      // Silencioso para no bloquear el panel
     }
   }
 

@@ -3,7 +3,7 @@
   "name": "Mecánica Gordillo · La Rioja",
   "short_name": "Mecánica Gordillo",
   "description": "Taller mecánico en La Rioja, Argentina. Presupuestos digitales por WhatsApp y seguimiento vehicular.",
-  "start_url": "/admin",
+  "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

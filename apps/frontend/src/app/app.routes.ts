@@ -64,6 +64,14 @@ export const routes: Routes = [
         title: 'Fichero · Mecánica Gordillo',
       },
       {
+        path: 'anuncios',
+        loadComponent: () =>
+          import('./features/admin/admin-anuncios-tab.component').then(
+            (m) => m.AdminAnunciosTabComponent
+          ),
+        title: 'Anuncios · Mecánica Gordillo',
+      },
+      {
         path: 'metricas',
         canActivate: [adminRoleGuard],
         loadComponent: () =>

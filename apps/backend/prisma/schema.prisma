@@ -71,6 +71,24 @@ enum EstadoTurno {
   CANCELADO
 }
 
+enum EstadoAnuncio {
+  BORRADOR
+  PUBLICADO
+  ARCHIVADO
+}
+
+enum TipoAnuncio {
+  PROMO
+  AVISO
+  HORARIO
+}
+
+enum CtaAnuncio {
+  NINGUNO
+  PEDIR_TURNO
+  WHATSAPP
+}
+
 // -------------------------------------------------------------
 // MODELOS DE AUTENTICACIÓN Y USUARIOS
 // -------------------------------------------------------------
@@ -85,7 +103,9 @@ model Usuario {
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
-  ordenesAsignadas OrdenServicio[]
+  ordenesAsignadas   OrdenServicio[]
+  anunciosCreados    Anuncio[] @relation("AnunciosCreados")
+  anunciosPublicados Anuncio[] @relation("AnunciosPublicados")
 
   @@map("usuarios")
 }
@@ -335,4 +355,53 @@ model CatalogoServicio {
 
   @@index([activo])
   @@map("catalogo_servicios")
+}
+
+// -------------------------------------------------------------
+// ANUNCIOS PÚBLICOS Y SUSCRIPCIONES WEB PUSH (VAPID)
+// -------------------------------------------------------------
+
+model Anuncio {
+  id              String        @id @default(uuid())
+  titulo          String
+  mensaje         String        @db.Text
+  tipo            TipoAnuncio   @default(AVISO)
+  estado          EstadoAnuncio @default(BORRADOR)
+  destacadoBanner Boolean       @default(false)
+  ctaTipo         CtaAnuncio    @default(NINGUNO)
+  ctaTexto        String?
+  vigenteHasta    DateTime?
+  creadoPorId     String?
+  publicadoPorId  String?
+  publicadoAt     DateTime?
+  pushEnProgreso  Boolean       @default(false)
+  pushEnviadoAt   DateTime?
+  pushEnviados    Int           @default(0)
+  pushFallidos    Int           @default(0)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  creadoPor    Usuario? @relation("AnunciosCreados", fields: [creadoPorId], references: [id], onDelete: SetNull)
+  publicadoPor Usuario? @relation("AnunciosPublicados", fields: [publicadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([estado, vigenteHasta])
+  @@index([estado, destacadoBanner])
+  @@index([createdAt])
+  @@map("anuncios")
+}
+
+model PushSuscripcion {
+  id            String    @id @default(uuid())
+  endpoint      String    @unique
+  p256dh        String
+  auth          String
+  userAgent     String?
+  activa        Boolean   @default(true)
+  lastSuccessAt DateTime?
+  lastErrorAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([activa])
+  @@map("push_suscripciones")
 }
