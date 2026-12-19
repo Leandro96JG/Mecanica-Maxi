@@ -146,7 +146,7 @@ export class AdminWorkspaceService {
       const stats = await firstValueFrom(this.ordersService.getMonthlyStats(year, month));
       this.monthlyStats.set(stats);
     } catch {
-      this.metricsError.set('No pudimos cargar las métricas del mes.');
+      this.metricsError.set('No pudimos cargar los números del mes.');
     } finally {
       this.isLoadingMetrics.set(false);
     }
@@ -192,6 +192,9 @@ export class AdminWorkspaceService {
         const first = newlySigned[0];
         this.showToast(`¡${first.clienteNombre} firmó ${first.patente}!`);
         void this.loadOrders(1, false);
+        if (this.monthlyStats()) {
+          void this.loadMonthlyStats();
+        }
       }
     } catch {
       // Silencioso en polling en segundo plano

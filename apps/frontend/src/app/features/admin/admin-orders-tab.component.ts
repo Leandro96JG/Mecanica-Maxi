@@ -40,7 +40,7 @@ export type OrderFilter =
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <span class="h-2 w-2 rounded-full bg-volt telemetry-beacon inline-block"></span>
-            <span class="font-tech text-[11px] font-bold uppercase tracking-widest text-volt">Cockpit en Vivo</span>
+            <span class="font-tech text-[11px] font-bold uppercase tracking-widest text-volt">Taller hoy</span>
           </div>
           <h1 class="font-display text-lg sm:text-2xl font-bold uppercase tracking-wider text-primary">
             Autos en el <span class="text-volt">Taller</span>
@@ -150,7 +150,7 @@ export type OrderFilter =
         <div class="lg:col-span-4 rounded-2xl bg-carbon-grid text-white border border-border-dark p-4 flex flex-col justify-between gap-3 shadow-cockpit-depth">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <span class="font-tech text-[10px] uppercase tracking-widest text-zinc-400 block">Operación Diaria</span>
+              <span class="font-tech text-[10px] uppercase tracking-widest text-zinc-400 block">Resumen de hoy</span>
               <span class="font-mono text-sm font-bold text-white">
                 {{ filterCounts().activos }} en curso
               </span>
@@ -161,11 +161,14 @@ export type OrderFilter =
                 class="text-right group"
                 title="Ver Números del mes"
               >
-                <span class="block font-mono text-sm font-bold text-emerald-400 group-hover:underline">
-                  $ {{ stats.resumen.montoAprobadoTotal | number:'1.0-0' }}
+                <span class="block text-[10px] font-tech uppercase tracking-wider text-zinc-400">
+                  Cobrado este mes
+                </span>
+                <span class="block font-mono text-base font-bold text-emerald-400 group-hover:underline">
+                  $ {{ stats.resumen.totalCobradoMes | number:'1.0-0' }}
                 </span>
                 <span class="block text-[10px] font-mono text-zinc-400">
-                  {{ ws.approvalRate() }}% aprobado · Ver →
+                  Aprobado $ {{ stats.resumen.montoAprobadoTotal | number:'1.0-0' }} · Ver →
                 </span>
               </a>
             }
@@ -396,14 +399,24 @@ export type OrderFilter =
                       <span class="text-sm font-semibold text-secondary">Sin presupuesto todavía</span>
                     }
                   </div>
-                  <div class="text-right text-xs">
+                  <div class="text-right text-xs space-y-0.5">
                     @if (ws.getTotalCobrado(ord) > 0) {
                       <span class="block text-emerald-600 dark:text-emerald-400 font-mono font-bold">
                         Cobrado $ {{ ws.getTotalCobrado(ord) | number:'1.0-0' }}
+                        @if ((ord.pagos?.length || 0) > 0) {
+                          <span class="font-sans font-normal text-muted">
+                            ({{ ord.pagos?.length }} {{ ord.pagos?.length === 1 ? 'cobro' : 'cobros' }})
+                          </span>
+                        }
+                      </span>
+                    }
+                    @if (isOverpaid(ord)) {
+                      <span class="inline-block px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-[10px] font-bold">
+                        Cobrado supera aprobado
                       </span>
                     }
                     @if (ws.isOrderPartiallyApproved(ord)) {
-                      <span class="text-muted">de $ {{ ord.totalCotizado | number:'1.0-0' }}</span>
+                      <span class="block text-muted">de $ {{ ord.totalCotizado | number:'1.0-0' }}</span>
                     }
                   </div>
                 </div>
@@ -695,6 +708,12 @@ export class AdminOrdersTabComponent {
     const paid = this.ws.getTotalCobrado(ord);
     if (paid <= 0) return 0;
     return Math.min(100, Math.round((paid / target) * 100));
+  }
+
+  isOverpaid(ord: OrderCard): boolean {
+    const approved = Number(ord.totalAprobado || 0);
+    if (approved <= 0) return false;
+    return this.ws.getTotalCobrado(ord) > approved;
   }
 
   private isClosedOrder(ord: OrderCard): boolean {

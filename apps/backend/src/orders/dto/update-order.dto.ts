@@ -1,8 +1,22 @@
-import { IsArray, IsBoolean, IsDateString, IsEnum, IsInt, IsNumber, IsOptional, IsString, Min, ValidateNested } from 'class-validator';
+import {
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsDateString,
+  IsEnum,
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Min,
+  MinLength,
+  ValidateNested,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { EstadoOrden, MetodoPago } from '@prisma/client';
-import { CreateMotivoDto } from './create-order.dto';
+import { EstadoMotivo, EstadoOrden, MetodoPago } from '@prisma/client';
+import { CreateItemDto, CreateMotivoDto } from './create-order.dto';
 
 export class UpdateOrderBudgetDto {
   @ApiProperty({ type: [CreateMotivoDto], description: 'Lista completa de trabajos e ítems del presupuesto' })
@@ -65,4 +79,45 @@ export class CreateOrderPaymentDto {
   @IsString()
   @IsOptional()
   nota?: string;
+}
+
+export class UpdateMotivoEstadoDto {
+  @ApiProperty({
+    enum: [EstadoMotivo.APROBADO, EstadoMotivo.RECHAZADO],
+    example: EstadoMotivo.APROBADO,
+    description: 'Nuevo estado del trabajo (APROBADO o RECHAZADO)',
+  })
+  @IsEnum(EstadoMotivo, { message: 'El estado del trabajo no es válido' })
+  @IsIn([EstadoMotivo.APROBADO, EstadoMotivo.RECHAZADO], {
+    message: 'El estado del trabajo debe ser APROBADO o RECHAZADO',
+  })
+  estado: EstadoMotivo;
+}
+
+export class AddAdditionalMotivoDto {
+  @ApiProperty({
+    example: 'Cambio de bujías adicional',
+    description: 'Título del trabajo adicional (mínimo 2 caracteres)',
+  })
+  @IsString()
+  @MinLength(2, { message: 'El título del trabajo debe tener al menos 2 caracteres' })
+  titulo: string;
+
+  @ApiPropertyOptional({
+    example: 'Se detectaron bujías gastadas al desarmar',
+    default: '',
+  })
+  @IsString()
+  @IsOptional()
+  diagnostico?: string = '';
+
+  @ApiProperty({
+    type: [CreateItemDto],
+    description: 'Ítems de repuestos o mano de obra del trabajo adicional',
+  })
+  @IsArray()
+  @ArrayMinSize(1, { message: 'Debés agregar al menos un ítem al trabajo adicional' })
+  @ValidateNested({ each: true })
+  @Type(() => CreateItemDto)
+  items: CreateItemDto[];
 }

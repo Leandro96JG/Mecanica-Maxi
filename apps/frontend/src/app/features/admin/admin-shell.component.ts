@@ -131,8 +131,8 @@ import { AdminWorkspaceService } from './admin-workspace.service';
               <a
                 routerLink="/admin/equipo"
                 routerLinkActive="!bg-volt !text-white !border-volt"
-                aria-label="Equipo y Roles"
-                title="Equipo y Roles"
+                aria-label="Equipo y Permisos"
+                title="Equipo y Permisos"
                 class="lg:hidden h-10 w-10 rounded-xl bg-card hover:bg-elevated border border-border-subtle flex items-center justify-center text-primary transition-colors"
               >
                 <i class="bx bx-group text-xl"></i>
@@ -468,7 +468,6 @@ export class AdminShellComponent implements OnInit {
     if (this.authService.isAdmin()) {
       void this.ws.loadMonthlyStats();
     }
-    this.ws.showToast('Pago actualizado');
   }
 
   onPublishOrderFromReady(order: OrderCard): void {

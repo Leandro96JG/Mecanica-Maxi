@@ -8,6 +8,45 @@ export type MetodoPago =
   | 'MERCADO_PAGO'
   | 'OTRO';
 
+export function metodoPagoLabel(metodo: MetodoPago): string {
+  switch (metodo) {
+    case 'EFECTIVO':
+      return 'Efectivo';
+    case 'TRANSFERENCIA':
+      return 'Transferencia';
+    case 'MERCADO_PAGO':
+      return 'Mercado Pago';
+    case 'TARJETA_DEBITO':
+      return 'Tarjeta débito';
+    case 'TARJETA_CREDITO':
+      return 'Tarjeta crédito';
+    case 'OTRO':
+    default:
+      return 'Otro';
+  }
+}
+
+export interface AddAdditionalMotivoItemPayload {
+  tipo: TipoItem;
+  descripcion: string;
+  precioUnitario: number;
+  cantidad: number;
+  descuentoPorcentaje?: number;
+  impuestoPorcentaje?: number;
+}
+
+export interface AddAdditionalMotivoPayload {
+  titulo: string;
+  diagnostico?: string;
+  items: AddAdditionalMotivoItemPayload[];
+}
+
+export interface MetodoPagoBreakdownItem {
+  metodo: MetodoPago;
+  total: number;
+  cantidad: number;
+}
+
 export type EstadoTurno = 'PENDIENTE' | 'CONFIRMADO' | 'INGRESADO' | 'CANCELADO';
 
 export interface OrderPayment {
@@ -143,6 +182,8 @@ export interface VehicleFichaDetail extends VehicleSummary {
     kilometrajeIngreso: number;
     totalCotizado: number;
     totalAprobado: number;
+    totalCobrado?: number;
+    pagos?: Array<{ monto: number | string }>;
     hashToken: string;
   }>;
 }
@@ -184,6 +225,9 @@ export interface MonthlyStatsResponse {
     montoCotizadoTotal: number;
     montoAprobadoTotal: number;
     totalCobradoMes: number;
+    cantidadCobrosMes?: number;
+    totalSenasMes?: number;
+    saldoPendienteMes?: number;
     ticketPromedioAprobado: number;
     tasaAprobacionPorcentaje: number;
     tiempoPromedioEstadiaHoras: number;
@@ -197,12 +241,15 @@ export interface MonthlyStatsResponse {
   comparativaMesAnterior: {
     totalIngresadosDeltaPct: number | null;
     montoAprobadoDeltaPct: number | null;
+    totalCobradoDeltaPct?: number | null;
   };
+  cobrosPorMetodo?: MetodoPagoBreakdownItem[];
   tendencia6Meses: Array<{
     anio: number;
     mes: number;
     label: string;
     ingresados: number;
     montoAprobado: number;
+    totalCobrado?: number;
   }>;
 }

@@ -14,8 +14,15 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { A11yModule } from '@angular/cdk/a11y';
 import { firstValueFrom } from 'rxjs';
+import { AuthService } from '../../core/services/auth.service';
 import { OrdersService } from '../../core/services/orders.service';
-import { MetodoPago, OrderCard } from '../../core/models/workshop.models';
+import { MotivoIngreso, TipoItem } from '../../core/models/order.model';
+import {
+  AddAdditionalMotivoItemPayload,
+  MetodoPago,
+  OrderCard,
+  metodoPagoLabel,
+} from '../../core/models/workshop.models';
 import {
   buildClientWhatsAppUrl,
   buildOrderWhatsAppMessage,
@@ -24,6 +31,22 @@ import { OrderStatusTimelineComponent } from '../common/order-status-timeline.co
 import { SkeletonCardComponent } from '../common/skeleton-card.component';
 import { ConfirmDialogComponent } from '../common/confirm-dialog.component';
 import { AdminWorkspaceService } from './admin-workspace.service';
+
+export interface AdditionalMotivoItemDraft {
+  tipo: TipoItem;
+  descripcion: string;
+  precioUnitario: number | null;
+  cantidad: number;
+}
+
+function createEmptyAdditionalItem(tipo: TipoItem = 'MANO_DE_OBRA'): AdditionalMotivoItemDraft {
+  return {
+    tipo,
+    descripcion: '',
+    precioUnitario: null,
+    cantidad: 1,
+  };
+}
 
 @Component({
   selector: 'app-order-detail-drawer',
@@ -150,12 +173,12 @@ import { AdminWorkspaceService } from './admin-workspace.service';
               </div>
             </div>
 
-            <!-- Resumen Financiero & Cobros / Señas (Fase 5) -->
+            <!-- Resumen Financiero & Cobros / Señas -->
             <div class="rounded-2xl bg-card border border-border-subtle p-4 space-y-4">
               <div class="flex items-center justify-between">
                 <h3 class="font-tech text-sm font-bold uppercase tracking-wider text-primary flex items-center gap-2">
                   <i class="bx bx-wallet text-volt text-lg"></i>
-                  <span>Finanzas y Cobros / Señas</span>
+                  <span>Cobros y Señas</span>
                 </h3>
                 <a
                   [routerLink]="'/orden/' + ord.hashToken"
@@ -167,25 +190,31 @@ import { AdminWorkspaceService } from './admin-workspace.service';
                 </a>
               </div>
 
-              <div class="grid grid-cols-3 gap-2 text-center">
-                <div class="rounded-xl bg-elevated p-3 border border-border-subtle">
-                  <span class="block text-[10px] font-mono uppercase text-muted">
-                    {{ Number(ord.totalAprobado) > 0 ? 'Aprobado' : 'Cotizado' }}
-                  </span>
-                  <span class="font-mono text-sm sm:text-base font-bold text-primary">
-                    $ {{ totalObjetivo() | number:'1.0-0' }}
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                <div class="rounded-xl bg-elevated p-2.5 border border-border-subtle">
+                  <span class="block text-[10px] font-mono uppercase text-muted">Presupuestado</span>
+                  <span class="font-mono text-sm font-bold text-primary">
+                    $ {{ Number(ord.totalCotizado || 0) | number:'1.0-0' }}
                   </span>
                 </div>
-                <div class="rounded-xl bg-elevated p-3 border border-border-subtle">
-                  <span class="block text-[10px] font-mono uppercase text-muted">Cobrado</span>
-                  <span class="font-mono text-sm sm:text-base font-bold text-emerald-500">
+                <div class="rounded-xl bg-elevated p-2.5 border border-border-subtle">
+                  <span class="block text-[10px] font-mono uppercase text-muted">Aprobado</span>
+                  <span class="font-mono text-sm font-bold text-primary">
+                    $ {{ Number(ord.totalAprobado || 0) | number:'1.0-0' }}
+                  </span>
+                </div>
+                <div class="rounded-xl bg-elevated p-2.5 border border-border-subtle">
+                  <span class="block text-[10px] font-mono uppercase text-muted">
+                    Cobrado ({{ paymentCount() }})
+                  </span>
+                  <span class="font-mono text-sm font-bold text-emerald-500">
                     $ {{ totalCobrado() | number:'1.0-0' }}
                   </span>
                 </div>
-                <div class="rounded-xl bg-elevated p-3 border border-border-subtle">
-                  <span class="block text-[10px] font-mono uppercase text-muted">Saldo</span>
+                <div class="rounded-xl bg-elevated p-2.5 border border-border-subtle">
+                  <span class="block text-[10px] font-mono uppercase text-muted">Saldo pendiente</span>
                   <span
-                    class="font-mono text-sm sm:text-base font-bold"
+                    class="font-mono text-sm font-bold"
                     [class]="saldoPendiente() > 0 ? 'text-amber-500' : 'text-emerald-500'"
                   >
                     $ {{ saldoPendiente() | number:'1.0-0' }}
@@ -193,16 +222,28 @@ import { AdminWorkspaceService } from './admin-workspace.service';
                 </div>
               </div>
 
+              @if (excedenteCobrado() > 0) {
+                <div
+                  role="alert"
+                  class="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300 flex items-start gap-2"
+                >
+                  <i class="bx bx-error-circle text-base shrink-0 mt-0.5 text-amber-500"></i>
+                  <span>
+                    Cobraste <strong class="font-mono">$ {{ excedenteCobrado() | number:'1.0-0' }}</strong> más de lo aprobado. Revisá abajo si falta aprobar un trabajo o agregar un adicional.
+                  </span>
+                </div>
+              }
+
               <!-- Lista de pagos registrados -->
               @if ((ord.pagos || []).length > 0) {
                 <div class="divide-y divide-border-subtle rounded-xl border border-border-subtle overflow-hidden">
                   @for (p of ord.pagos || []; track p.id) {
                     <div class="px-3 py-2.5 bg-elevated flex items-center justify-between gap-2 text-xs">
                       <div class="min-w-0">
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-1.5">
                           <span class="font-mono font-bold text-emerald-500">$ {{ Number(p.monto) | number:'1.0-0' }}</span>
-                          <span class="px-2 py-0.5 rounded bg-card border border-border-subtle text-[10px] font-mono">
-                            {{ p.metodo }}
+                          <span class="px-2 py-0.5 rounded bg-card border border-border-subtle text-[10px] font-semibold">
+                            {{ metodoLabel(p.metodo) }}
                           </span>
                           @if (p.esSena) {
                             <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[10px] font-bold">SEÑA</span>
@@ -212,15 +253,17 @@ import { AdminWorkspaceService } from './admin-workspace.service';
                           {{ p.fechaPago | date:'dd/MM/yyyy HH:mm' }} @if (p.nota) { · {{ p.nota }} }
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        (click)="confirmDeletePaymentId.set(p.id)"
-                        [disabled]="paymentBusy()"
-                        aria-label="Eliminar pago"
-                        class="h-10 w-10 rounded-lg text-muted hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer shrink-0"
-                      >
-                        <i class="bx bx-trash text-lg"></i>
-                      </button>
+                      @if (authService.isAdmin()) {
+                        <button
+                          type="button"
+                          (click)="confirmDeletePaymentId.set(p.id)"
+                          [disabled]="paymentBusy()"
+                          aria-label="Eliminar pago"
+                          class="h-10 w-10 rounded-lg text-muted hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer shrink-0"
+                        >
+                          <i class="bx bx-trash text-lg"></i>
+                        </button>
+                      }
                     </div>
                   }
                 </div>
@@ -229,17 +272,32 @@ import { AdminWorkspaceService } from './admin-workspace.service';
               <!-- Registrar nuevo cobro/seña -->
               @if (ord.estado !== 'CANCELADO') {
                 <div class="rounded-xl bg-elevated border border-border-subtle p-3 space-y-2.5">
-                  <p class="text-xs font-bold text-primary">Registrar cobro o seña</p>
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-xs font-bold text-primary">Registrar cobro o seña</p>
+                    @if (saldoPendiente() > 0) {
+                      <button
+                        type="button"
+                        (click)="fillRemainingBalance()"
+                        class="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold transition-colors cursor-pointer"
+                      >
+                        Completar saldo ($ {{ saldoPendiente() | number:'1.0-0' }})
+                      </button>
+                    }
+                  </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <input
                       type="number"
                       inputmode="decimal"
-                      [(ngModel)]="newPaymentMonto"
+                      [ngModel]="newPaymentMonto()"
+                      (ngModelChange)="onPaymentMontoChange($event)"
                       placeholder="Monto $"
+                      aria-label="Monto del cobro"
                       class="h-10 px-3 rounded-lg bg-canvas border border-border-subtle text-sm font-mono text-primary focus:outline-none focus:border-volt"
                     />
                     <select
-                      [(ngModel)]="newPaymentMetodo"
+                      [ngModel]="newPaymentMetodo()"
+                      (ngModelChange)="newPaymentMetodo.set($event)"
+                      aria-label="Medio de pago"
                       class="h-10 px-2.5 rounded-lg bg-canvas border border-border-subtle text-xs font-semibold text-primary focus:outline-none focus:border-volt"
                     >
                       <option value="EFECTIVO">Efectivo</option>
@@ -252,18 +310,25 @@ import { AdminWorkspaceService } from './admin-workspace.service';
                   </div>
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <label class="inline-flex items-center gap-2 text-xs text-secondary cursor-pointer">
-                      <input type="checkbox" [(ngModel)]="newPaymentEsSena" class="h-4 w-4 accent-volt" />
+                      <input
+                        type="checkbox"
+                        [ngModel]="newPaymentEsSena()"
+                        (ngModelChange)="newPaymentEsSena.set($event)"
+                        class="h-4 w-4 accent-volt"
+                      />
                       <span>Es seña / adelanto</span>
                     </label>
                     <input
                       type="text"
-                      [(ngModel)]="newPaymentNota"
+                      [ngModel]="newPaymentNota()"
+                      (ngModelChange)="newPaymentNota.set($event)"
                       placeholder="Nota opcional..."
+                      aria-label="Nota del cobro"
                       class="flex-1 min-w-[140px] h-9 px-2.5 rounded-lg bg-canvas border border-border-subtle text-xs text-primary focus:outline-none focus:border-volt"
                     />
                     <button
                       type="button"
-                      [disabled]="paymentBusy() || !newPaymentMonto || newPaymentMonto <= 0"
+                      [disabled]="paymentBusy() || !canSubmitPayment()"
                       (click)="addPayment()"
                       class="h-9 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
                     >
@@ -276,26 +341,190 @@ import { AdminWorkspaceService } from './admin-workspace.service';
 
             <!-- Trabajos y Presupuesto -->
             <div class="rounded-2xl bg-card border border-border-subtle p-4 space-y-3">
-              <h3 class="font-tech text-sm font-bold uppercase tracking-wider text-primary flex items-center gap-2">
-                <i class="bx bx-list-check text-volt text-lg"></i>
-                <span>Trabajos ({{ (ord.motivos || []).length }})</span>
-              </h3>
-              @for (m of ord.motivos || []; track m.id) {
-                <div class="rounded-xl bg-elevated border border-border-subtle p-3 space-y-1.5">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="font-bold text-xs uppercase text-primary">{{ m.titulo }}</span>
-                    <span
-                      class="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase"
-                      [class]="
-                        m.estado === 'APROBADO'
-                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                          : m.estado === 'RECHAZADO'
-                            ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-                            : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                      "
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="font-tech text-sm font-bold uppercase tracking-wider text-primary flex items-center gap-2">
+                  <i class="bx bx-list-check text-volt text-lg"></i>
+                  <span>Trabajos ({{ (ord.motivos || []).length }})</span>
+                </h3>
+                @if (ord.estado !== 'CANCELADO') {
+                  <button
+                    type="button"
+                    (click)="toggleAddMotivoForm()"
+                    class="h-8 px-3 rounded-lg border text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                    [class]="
+                      showAddMotivoForm()
+                        ? 'bg-elevated border-border-subtle text-secondary hover:text-primary'
+                        : 'bg-volt/15 hover:bg-volt text-volt hover:text-white border-volt/30'
+                    "
+                  >
+                    <i class="bx text-sm" [class.bx-x]="showAddMotivoForm()" [class.bx-plus]="!showAddMotivoForm()"></i>
+                    <span>{{ showAddMotivoForm() ? 'Cerrar' : '+ Agregar trabajo adicional' }}</span>
+                  </button>
+                }
+              </div>
+
+              <!-- Formulario colapsable de trabajo adicional -->
+              @if (showAddMotivoForm() && ord.estado !== 'CANCELADO') {
+                <div class="rounded-xl bg-elevated border border-volt/35 p-3.5 space-y-3">
+                  <div>
+                    <p class="text-xs font-bold text-primary">Nuevo trabajo adicional</p>
+                    <p class="text-[11px] text-muted">Se agrega ya aprobado al presupuesto de la orden.</p>
+                  </div>
+
+                  <div class="space-y-2">
+                    <input
+                      type="text"
+                      [ngModel]="additionalTitulo()"
+                      (ngModelChange)="additionalTitulo.set($event); additionalError.set('')"
+                      placeholder="Título del trabajo (ej: Cambio de lámpara trasera) *"
+                      aria-label="Título del trabajo adicional"
+                      class="w-full h-10 px-3 rounded-lg bg-canvas border border-border-subtle text-xs font-semibold text-primary focus:outline-none focus:border-volt"
+                    />
+                    <input
+                      type="text"
+                      [ngModel]="additionalDiagnostico()"
+                      (ngModelChange)="additionalDiagnostico.set($event)"
+                      placeholder="Detalle o aclaración (opcional)"
+                      aria-label="Detalle del trabajo adicional"
+                      class="w-full h-9 px-3 rounded-lg bg-canvas border border-border-subtle text-xs text-primary focus:outline-none focus:border-volt"
+                    />
+                  </div>
+
+                  <div class="space-y-2">
+                    @for (item of additionalItems(); track $index; let idx = $index) {
+                      <div class="rounded-lg bg-card border border-border-subtle p-2.5 space-y-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                          <select
+                            [ngModel]="item.tipo"
+                            (ngModelChange)="updateAdditionalItem(idx, { tipo: $event })"
+                            aria-label="Tipo de ítem"
+                            class="sm:col-span-5 h-9 px-2 rounded-lg bg-canvas border border-border-subtle text-xs font-semibold text-primary focus:outline-none focus:border-volt"
+                          >
+                            <option value="MANO_DE_OBRA">Mano de obra</option>
+                            <option value="REPUESTO">Repuesto</option>
+                          </select>
+                          <input
+                            type="text"
+                            [ngModel]="item.descripcion"
+                            (ngModelChange)="updateAdditionalItem(idx, { descripcion: $event })"
+                            placeholder="Descripción *"
+                            aria-label="Descripción del ítem"
+                            class="sm:col-span-7 h-9 px-2.5 rounded-lg bg-canvas border border-border-subtle text-xs text-primary focus:outline-none focus:border-volt"
+                          />
+                        </div>
+                        <div class="grid grid-cols-12 gap-2 items-center">
+                          <input
+                            type="number"
+                            inputmode="decimal"
+                            [ngModel]="item.precioUnitario"
+                            (ngModelChange)="updateAdditionalItemMonto(idx, $event)"
+                            placeholder="Monto $"
+                            aria-label="Monto unitario"
+                            class="col-span-6 h-9 px-2.5 rounded-lg bg-canvas border border-border-subtle text-xs font-mono text-primary focus:outline-none focus:border-volt"
+                          />
+                          <input
+                            type="number"
+                            inputmode="numeric"
+                            min="1"
+                            [ngModel]="item.cantidad"
+                            (ngModelChange)="updateAdditionalItemCantidad(idx, $event)"
+                            placeholder="Cant."
+                            aria-label="Cantidad"
+                            class="col-span-4 h-9 px-2 rounded-lg bg-canvas border border-border-subtle text-xs font-mono text-center text-primary focus:outline-none focus:border-volt"
+                          />
+                          <div class="col-span-2 flex justify-end">
+                            @if (additionalItems().length > 1) {
+                              <button
+                                type="button"
+                                (click)="removeAdditionalItem(idx)"
+                                aria-label="Quitar ítem"
+                                class="h-9 w-9 rounded-lg text-muted hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer"
+                              >
+                                <i class="bx bx-x text-lg"></i>
+                              </button>
+                            }
+                          </div>
+                        </div>
+                      </div>
+                    }
+                  </div>
+
+                  @if (additionalError()) {
+                    <p class="text-xs text-rose-500 font-semibold">{{ additionalError() }}</p>
+                  }
+
+                  <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <button
+                      type="button"
+                      (click)="addAdditionalItemRow()"
+                      class="h-8 px-2.5 rounded-lg text-xs font-bold text-volt hover:bg-volt/10 inline-flex items-center gap-1 cursor-pointer"
                     >
-                      {{ m.estado }}
-                    </span>
+                      <i class="bx bx-plus text-sm"></i>
+                      <span>Otro ítem</span>
+                    </button>
+
+                    <div class="flex items-center gap-2 ml-auto">
+                      <span class="font-mono text-xs font-bold text-primary">
+                        $ {{ additionalDraftTotal() | number:'1.0-0' }}
+                      </span>
+                      <button
+                        type="button"
+                        [disabled]="additionalBusy() || !canSubmitAdditionalMotivo()"
+                        (click)="submitAdditionalMotivo()"
+                        class="h-9 px-4 rounded-lg bg-volt hover:bg-volt-hover text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                      >
+                        {{ additionalBusy() ? 'Guardando...' : 'Guardar adicional' }}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              }
+
+              @for (m of ord.motivos || []; track m.id) {
+                <div class="rounded-xl bg-elevated border border-border-subtle p-3 space-y-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="min-w-0 flex-1">
+                      <span class="font-bold text-xs uppercase text-primary block">{{ m.titulo }}</span>
+                      @if (m.diagnostico) {
+                        <span class="text-[11px] text-muted block">{{ m.diagnostico }}</span>
+                      }
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <span
+                        class="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase"
+                        [class]="
+                          m.estado === 'APROBADO'
+                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                            : m.estado === 'RECHAZADO'
+                              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                              : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                        "
+                      >
+                        {{ motivoEstadoLabel(m.estado) }}
+                      </span>
+
+                      @if (ord.estado !== 'CANCELADO') {
+                        @if (m.estado === 'APROBADO') {
+                          <button
+                            type="button"
+                            [disabled]="busyMotivoId() === m.id"
+                            (click)="toggleMotivoEstado(m, 'RECHAZADO')"
+                            class="h-7 px-2.5 rounded-lg bg-rose-500/10 hover:bg-rose-500 hover:text-white text-rose-600 dark:text-rose-400 border border-rose-500/25 text-[11px] font-bold transition-colors disabled:opacity-50 cursor-pointer"
+                          >
+                            {{ busyMotivoId() === m.id ? '...' : 'Quitar' }}
+                          </button>
+                        } @else {
+                          <button
+                            type="button"
+                            [disabled]="busyMotivoId() === m.id"
+                            (click)="toggleMotivoEstado(m, 'APROBADO')"
+                            class="h-7 px-2.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-600 text-emerald-600 dark:text-emerald-400 hover:text-white border border-emerald-500/30 text-[11px] font-bold transition-colors disabled:opacity-50 cursor-pointer"
+                          >
+                            {{ busyMotivoId() === m.id ? '...' : 'Aprobar trabajo' }}
+                          </button>
+                        }
+                      }
+                    </div>
                   </div>
                   @for (it of m.items; track it.id) {
                     <div class="flex items-center justify-between text-xs text-secondary">
@@ -309,11 +538,11 @@ import { AdminWorkspaceService } from './admin-workspace.service';
               }
             </div>
 
-            <!-- Firma digital -->
+            <!-- Firma del cliente -->
             @if (ord.firma) {
               <div class="rounded-2xl bg-card border border-emerald-500/30 p-4 space-y-2">
                 <div class="flex items-center justify-between text-xs">
-                  <span class="font-bold text-emerald-500 uppercase">Firma digital certificada</span>
+                  <span class="font-bold text-emerald-500 uppercase">Firma del cliente</span>
                   <span class="font-mono text-muted">{{ ord.firma.fechaHora | date:'dd/MM/yyyy HH:mm' }}</span>
                 </div>
                 <div class="rounded-xl bg-white p-3 flex justify-center">
@@ -341,11 +570,123 @@ import { AdminWorkspaceService } from './admin-workspace.service';
 export class OrderDetailDrawerComponent {
   private readonly ordersService = inject(OrdersService);
   private readonly ws = inject(AdminWorkspaceService);
+  readonly authService = inject(AuthService);
   protected readonly Number = Number;
 
   orderId = input.required<string>();
   close = output<void>();
   orderUpdated = output<OrderCard>();
+
+  readonly detail = signal<OrderCard | null>(null);
+  readonly isLoading = signal(true);
+  readonly errorMsg = signal('');
+  readonly paymentBusy = signal(false);
+  readonly confirmDeletePaymentId = signal<string | null>(null);
+
+  // Payment form signals
+  readonly newPaymentMonto = signal<number | null>(null);
+  readonly newPaymentMetodo = signal<MetodoPago>('EFECTIVO');
+  readonly newPaymentEsSena = signal<boolean>(false);
+  readonly newPaymentNota = signal<string>('');
+
+  // Post-signature motivo management signals
+  readonly busyMotivoId = signal<string | null>(null);
+  readonly showAddMotivoForm = signal(false);
+  readonly additionalTitulo = signal('');
+  readonly additionalDiagnostico = signal('');
+  readonly additionalItems = signal<AdditionalMotivoItemDraft[]>([createEmptyAdditionalItem()]);
+  readonly additionalBusy = signal(false);
+  readonly additionalError = signal('');
+
+  readonly totalObjetivo = computed(() => {
+    const ord = this.detail();
+    if (!ord) return 0;
+    const apr = Number(ord.totalAprobado || 0);
+    return apr > 0 ? apr : Number(ord.totalCotizado || 0);
+  });
+
+  readonly totalCobrado = computed(() => {
+    const ord = this.detail();
+    return (ord?.pagos || []).reduce((acc, p) => acc + Number(p.monto || 0), 0);
+  });
+
+  readonly paymentCount = computed(() => (this.detail()?.pagos || []).length);
+
+  readonly saldoPendiente = computed(() => Math.max(0, this.totalObjetivo() - this.totalCobrado()));
+
+  readonly excedenteCobrado = computed(() =>
+    Math.max(0, this.totalCobrado() - this.totalObjetivo())
+  );
+
+  readonly canSubmitPayment = computed(() => {
+    const monto = this.newPaymentMonto();
+    return monto !== null && Number.isFinite(monto) && monto > 0;
+  });
+
+  readonly additionalDraftTotal = computed(() =>
+    this.additionalItems().reduce((acc, it) => {
+      const price = Math.max(0, Number(it.precioUnitario) || 0);
+      const qty = Math.max(1, Number(it.cantidad) || 1);
+      return acc + price * qty;
+    }, 0)
+  );
+
+  readonly canSubmitAdditionalMotivo = computed(() => {
+    if (this.additionalTitulo().trim().length < 2) return false;
+    return this.additionalItems().some(
+      (it) =>
+        it.descripcion.trim().length > 0 &&
+        it.precioUnitario !== null &&
+        Number.isFinite(Number(it.precioUnitario)) &&
+        Number(it.precioUnitario) >= 0 &&
+        Number(it.cantidad) >= 1
+    );
+  });
+
+  constructor() {
+    effect(() => {
+      const id = this.orderId();
+      if (id) {
+        untracked(() => {
+          this.resetForms();
+          void this.loadDetail(id);
+        });
+      }
+    });
+  }
+
+  private resetForms(): void {
+    this.newPaymentMonto.set(null);
+    this.newPaymentMetodo.set('EFECTIVO');
+    this.newPaymentEsSena.set(false);
+    this.newPaymentNota.set('');
+    this.confirmDeletePaymentId.set(null);
+    this.resetAdditionalMotivoForm();
+    this.showAddMotivoForm.set(false);
+  }
+
+  private resetAdditionalMotivoForm(): void {
+    this.additionalTitulo.set('');
+    this.additionalDiagnostico.set('');
+    this.additionalItems.set([createEmptyAdditionalItem()]);
+    this.additionalError.set('');
+  }
+
+  metodoLabel(metodo: MetodoPago): string {
+    return metodoPagoLabel(metodo);
+  }
+
+  motivoEstadoLabel(estado: MotivoIngreso['estado']): string {
+    switch (estado) {
+      case 'APROBADO':
+        return 'Aprobado';
+      case 'RECHAZADO':
+        return 'Rechazado';
+      case 'PENDIENTE':
+      default:
+        return 'Pendiente';
+    }
+  }
 
   whatsappUrl(ord: OrderCard): string {
     return buildClientWhatsAppUrl(
@@ -369,48 +710,28 @@ export class OrderDetailDrawerComponent {
     this.ws.openCreateTrabajo(ord);
   }
 
-  readonly detail = signal<OrderCard | null>(null);
-  readonly isLoading = signal(true);
-  readonly errorMsg = signal('');
-  readonly paymentBusy = signal(false);
-  readonly confirmDeletePaymentId = signal<string | null>(null);
-
-  newPaymentMonto: number | null = null;
-  newPaymentMetodo: MetodoPago = 'EFECTIVO';
-  newPaymentEsSena = false;
-  newPaymentNota = '';
-
-  readonly totalObjetivo = computed(() => {
-    const ord = this.detail();
-    if (!ord) return 0;
-    const apr = Number(ord.totalAprobado || 0);
-    return apr > 0 ? apr : Number(ord.totalCotizado || 0);
-  });
-
-  readonly totalCobrado = computed(() => {
-    const ord = this.detail();
-    return (ord?.pagos || []).reduce((acc, p) => acc + Number(p.monto || 0), 0);
-  });
-
-  readonly saldoPendiente = computed(() => Math.max(0, this.totalObjetivo() - this.totalCobrado()));
-
-  constructor() {
-    effect(() => {
-      const id = this.orderId();
-      if (id) {
-        untracked(() => {
-          void this.loadDetail(id);
-        });
-      }
-    });
-  }
-
   onEscape(): void {
     if (this.confirmDeletePaymentId()) {
       this.confirmDeletePaymentId.set(null);
       return;
     }
     this.close.emit();
+  }
+
+  onPaymentMontoChange(val: number | string | null): void {
+    if (val === '' || val === null || val === undefined) {
+      this.newPaymentMonto.set(null);
+      return;
+    }
+    const parsed = Number(val);
+    this.newPaymentMonto.set(Number.isFinite(parsed) ? parsed : null);
+  }
+
+  fillRemainingBalance(): void {
+    const saldo = this.saldoPendiente();
+    if (saldo <= 0) return;
+    this.newPaymentMonto.set(saldo);
+    this.newPaymentEsSena.set(false);
   }
 
   async loadDetail(id = this.orderId()): Promise<void> {
@@ -428,25 +749,27 @@ export class OrderDetailDrawerComponent {
 
   async addPayment(): Promise<void> {
     const ord = this.detail();
-    if (!ord || !this.newPaymentMonto || this.newPaymentMonto <= 0) return;
+    const monto = this.newPaymentMonto();
+    if (!ord || monto === null || monto <= 0) return;
 
     this.paymentBusy.set(true);
     try {
       const updated = await firstValueFrom(
         this.ordersService.addOrderPayment(ord.id, {
-          monto: Number(this.newPaymentMonto),
-          metodo: this.newPaymentMetodo,
-          esSena: this.newPaymentEsSena,
-          nota: this.newPaymentNota.trim() || undefined,
+          monto: Number(monto),
+          metodo: this.newPaymentMetodo(),
+          esSena: this.newPaymentEsSena(),
+          nota: this.newPaymentNota().trim() || undefined,
         })
       );
       this.detail.set(updated);
       this.orderUpdated.emit(updated);
-      this.newPaymentMonto = null;
-      this.newPaymentEsSena = false;
-      this.newPaymentNota = '';
+      this.newPaymentMonto.set(null);
+      this.newPaymentEsSena.set(false);
+      this.newPaymentNota.set('');
+      this.ws.showToast('Cobro registrado');
     } catch {
-      this.ws.showToast('No se pudo registrar el pago');
+      this.ws.showToast('No se pudo registrar el cobro');
     } finally {
       this.paymentBusy.set(false);
     }
@@ -454,7 +777,7 @@ export class OrderDetailDrawerComponent {
 
   async deletePayment(paymentId: string): Promise<void> {
     const ord = this.detail();
-    if (!ord) return;
+    if (!ord || !this.authService.isAdmin()) return;
 
     this.paymentBusy.set(true);
     try {
@@ -464,10 +787,120 @@ export class OrderDetailDrawerComponent {
       this.detail.set(updated);
       this.orderUpdated.emit(updated);
       this.confirmDeletePaymentId.set(null);
+      this.ws.showToast('Cobro eliminado');
     } catch {
-      this.ws.showToast('No se pudo eliminar el pago');
+      this.ws.showToast('No se pudo eliminar el cobro');
     } finally {
       this.paymentBusy.set(false);
+    }
+  }
+
+  async toggleMotivoEstado(
+    motivo: MotivoIngreso,
+    nextEstado: 'APROBADO' | 'RECHAZADO'
+  ): Promise<void> {
+    const ord = this.detail();
+    if (!ord || ord.estado === 'CANCELADO') return;
+
+    this.busyMotivoId.set(motivo.id);
+    try {
+      const updated = await firstValueFrom(
+        this.ordersService.updateMotivoEstado(ord.id, motivo.id, nextEstado)
+      );
+      this.detail.set(updated);
+      this.orderUpdated.emit(updated);
+      this.ws.showToast(
+        nextEstado === 'APROBADO' ? 'Trabajo aprobado' : 'Trabajo quitado del presupuesto'
+      );
+    } catch {
+      this.ws.showToast('No se pudo actualizar el trabajo');
+    } finally {
+      this.busyMotivoId.set(null);
+    }
+  }
+
+  toggleAddMotivoForm(): void {
+    const next = !this.showAddMotivoForm();
+    this.showAddMotivoForm.set(next);
+    if (!next) {
+      this.resetAdditionalMotivoForm();
+    }
+  }
+
+  addAdditionalItemRow(): void {
+    this.additionalItems.update((list) => [...list, createEmptyAdditionalItem('REPUESTO')]);
+  }
+
+  removeAdditionalItem(index: number): void {
+    this.additionalItems.update((list) =>
+      list.length > 1 ? list.filter((_, i) => i !== index) : list
+    );
+  }
+
+  updateAdditionalItem(index: number, patch: Partial<AdditionalMotivoItemDraft>): void {
+    this.additionalError.set('');
+    this.additionalItems.update((list) =>
+      list.map((it, i) => (i === index ? { ...it, ...patch } : it))
+    );
+  }
+
+  updateAdditionalItemMonto(index: number, val: number | string | null): void {
+    const parsed = val === '' || val === null || val === undefined ? null : Number(val);
+    this.updateAdditionalItem(index, {
+      precioUnitario: parsed !== null && Number.isFinite(parsed) ? parsed : null,
+    });
+  }
+
+  updateAdditionalItemCantidad(index: number, val: number | string | null): void {
+    const parsed = Math.max(1, Math.trunc(Number(val) || 1));
+    this.updateAdditionalItem(index, { cantidad: parsed });
+  }
+
+  async submitAdditionalMotivo(): Promise<void> {
+    const ord = this.detail();
+    if (!ord || ord.estado === 'CANCELADO') return;
+
+    const titulo = this.additionalTitulo().trim();
+    const validItems: AddAdditionalMotivoItemPayload[] = this.additionalItems()
+      .filter(
+        (it) =>
+          it.descripcion.trim().length > 0 &&
+          it.precioUnitario !== null &&
+          Number.isFinite(Number(it.precioUnitario)) &&
+          Number(it.precioUnitario) >= 0
+      )
+      .map((it) => ({
+        tipo: it.tipo,
+        descripcion: it.descripcion.trim(),
+        precioUnitario: Number(it.precioUnitario),
+        cantidad: Math.max(1, Math.trunc(Number(it.cantidad) || 1)),
+      }));
+
+    if (titulo.length < 2 || validItems.length === 0) {
+      this.additionalError.set('Completá el título (mínimo 2 letras) y al menos un ítem con descripción y monto.');
+      return;
+    }
+
+    this.additionalBusy.set(true);
+    this.additionalError.set('');
+    try {
+      const updated = await firstValueFrom(
+        this.ordersService.addAdditionalMotivo(ord.id, {
+          titulo,
+          diagnostico: this.additionalDiagnostico().trim() || undefined,
+          items: validItems,
+        })
+      );
+      this.detail.set(updated);
+      this.orderUpdated.emit(updated);
+      this.resetAdditionalMotivoForm();
+      this.showAddMotivoForm.set(false);
+      this.ws.showToast('Trabajo adicional agregado');
+    } catch {
+      this.additionalError.set('No se pudo agregar el trabajo adicional. Probá de nuevo.');
+      this.ws.showToast('No se pudo agregar el trabajo adicional');
+    } finally {
+      this.additionalBusy.set(false);
     }
   }
 }

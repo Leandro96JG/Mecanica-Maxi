@@ -671,7 +671,7 @@ export class PublicLandingComponent implements OnInit {
   readonly selectedTrabajo = signal<TrabajoPublico | null>(null);
 
   readonly pilares: PilarConfianza[] = [
-    { icon: 'bx-radar', valor: 'Tracking vivo', etiqueta: 'Estado por patente' },
+    { icon: 'bx-radar', valor: 'Seguimiento en vivo', etiqueta: 'Estado por patente' },
     { icon: 'bx-scan', valor: '100% Digital', etiqueta: 'Diagnóstico con escáner' },
     { icon: 'bx-camera', valor: 'Fotos HD', etiqueta: 'Evidencia por WhatsApp' },
     { icon: 'bx-pen', valor: 'Aprobación', etiqueta: 'Desde tu celular' },

@@ -1,11 +1,15 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
-import { RolUsuario } from '@prisma/client';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import { EstadoMotivo, RolUsuario, TipoItem } from '@prisma/client';
 import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
 import { ROLES_KEY } from '../auth/decorators/roles.decorator';
 import { RolesGuard } from '../auth/guards/roles.guard';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ClientDecisionEnum } from './dto/confirm-quote.dto';
+import { AddAdditionalMotivoDto, UpdateMotivoEstadoDto } from './dto/update-order.dto';
 
 describe('OrdersController - Public Tracking, Confirm Rate Limit & RBAC', () => {
   it('debe permitir hasta 20 consultas por IP y responder 429 en la consulta 21', async () => {
@@ -66,5 +70,64 @@ describe('OrdersController - Public Tracking, Confirm Rate Limit & RBAC', () => 
       expect(roles).toEqual([RolUsuario.ADMIN]);
       expect(guards).toContain(RolesGuard);
     }
+  });
+
+  it('debe proteger updateMotivoEstado y addAdditionalMotivo solo con JwtAuthGuard (habilitado para ADMIN y MECANICO)', () => {
+    const allowedBothRolesMethods: Array<keyof OrdersController> = [
+      'updateMotivoEstado',
+      'addAdditionalMotivo',
+    ];
+
+    for (const methodName of allowedBothRolesMethods) {
+      const target = OrdersController.prototype[methodName] as object;
+      const roles = Reflect.getMetadata(ROLES_KEY, target) as RolUsuario[] | undefined;
+      const guards = Reflect.getMetadata(GUARDS_METADATA, target) as unknown[] | undefined;
+      expect(guards).toContain(JwtAuthGuard);
+      expect(guards).not.toContain(RolesGuard);
+      expect(roles).toBeUndefined();
+    }
+  });
+
+  it('debe validar UpdateMotivoEstadoDto aceptando APROBADO/RECHAZADO y rechazando PENDIENTE', async () => {
+    const validDto = plainToInstance(UpdateMotivoEstadoDto, { estado: EstadoMotivo.APROBADO });
+    expect(await validate(validDto)).toHaveLength(0);
+
+    const invalidDto = plainToInstance(UpdateMotivoEstadoDto, { estado: EstadoMotivo.PENDIENTE });
+    expect((await validate(invalidDto)).length).toBeGreaterThan(0);
+  });
+
+  it('debe validar AddAdditionalMotivoDto exigiendo titulo >= 2 caracteres e items no vacío', async () => {
+    const validDto = plainToInstance(AddAdditionalMotivoDto, {
+      titulo: 'Cambio de correa',
+      diagnostico: 'Desgaste visible',
+      items: [
+        {
+          tipo: TipoItem.REPUESTO,
+          descripcion: 'Correa poly-v',
+          precioUnitario: 25000,
+          cantidad: 1,
+        },
+      ],
+    });
+    expect(await validate(validDto)).toHaveLength(0);
+
+    const invalidShortTitle = plainToInstance(AddAdditionalMotivoDto, {
+      titulo: 'A',
+      items: [
+        {
+          tipo: TipoItem.MANO_DE_OBRA,
+          descripcion: 'Trabajo',
+          precioUnitario: 10000,
+          cantidad: 1,
+        },
+      ],
+    });
+    expect((await validate(invalidShortTitle)).length).toBeGreaterThan(0);
+
+    const invalidEmptyItems = plainToInstance(AddAdditionalMotivoDto, {
+      titulo: 'Trabajo adicional',
+      items: [],
+    });
+    expect((await validate(invalidEmptyItems)).length).toBeGreaterThan(0);
   });
 });

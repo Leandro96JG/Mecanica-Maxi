@@ -5,14 +5,36 @@ import { MediaService } from '../media/media.service';
 import { CreateOrderDto, CreateMotivoDto } from './dto/create-order.dto';
 import { ConfirmQuoteDto, ClientDecisionEnum } from './dto/confirm-quote.dto';
 import {
+  AddAdditionalMotivoDto,
   CreateOrderPaymentDto,
+  UpdateMotivoEstadoDto,
   UpdateOrderBudgetDto,
   UpdateOrderDetailsDto,
   UpdateOrderStatusDto,
 } from './dto/update-order.dto';
 import { calculateItemFinancials, calculateDualTotals } from './utils/quote-calculator';
 import { normalizePlateCandidates, normalizePlateSearch } from '../fichero/utils/plate-normalizer';
-import { EstadoOrden, EstadoMotivo, Prisma, TipoItem } from '@prisma/client';
+import { EstadoOrden, EstadoMotivo, MetodoPago, Prisma, TipoItem } from '@prisma/client';
+
+const ARGENTINA_UTC_OFFSET_HOURS = 3;
+const ARGENTINA_UTC_OFFSET_MS = ARGENTINA_UTC_OFFSET_HOURS * 60 * 60 * 1000;
+
+function getArgentinaMonthStartUtc(year: number, month: number): Date {
+  return new Date(Date.UTC(year, month - 1, 1, ARGENTINA_UTC_OFFSET_HOURS, 0, 0));
+}
+
+function getArgentinaYearMonthKey(dateInput: Date | string): string {
+  const shifted = new Date(new Date(dateInput).getTime() - ARGENTINA_UTC_OFFSET_MS);
+  return `${shifted.getUTCFullYear()}-${shifted.getUTCMonth() + 1}`;
+}
+
+function roundCurrency(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function calcDeltaPct(current: number, previous: number): number | null {
+  return previous > 0 ? Math.round(((current - previous) / previous) * 100) : null;
+}
 
 export interface PublicVehicleTrackResponse {
   found: boolean;
@@ -588,21 +610,24 @@ export class OrdersService {
 
   /**
    * Métricas y control mensual para el dashboard de Maxi (incluye comparativa MoM, tendencia 6 meses y cobros).
+   * Usa límites de mes en hora oficial de Argentina (UTC-3).
    */
   async getMonthlyStats(year: number, month: number) {
     if (month < 1 || month > 12) {
       throw new BadRequestException('El mes debe estar comprendido entre 1 y 12');
     }
 
-    const startDate = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0));
-    const endDate = new Date(Date.UTC(month === 12 ? year + 1 : year, month === 12 ? 0 : month, 1, 0, 0, 0));
+    const startDate = getArgentinaMonthStartUtc(year, month);
+    const nextYear = month === 12 ? year + 1 : year;
+    const nextMonth = month === 12 ? 1 : month + 1;
+    const endDate = getArgentinaMonthStartUtc(nextYear, nextMonth);
 
     const prevMonth = month === 1 ? 12 : month - 1;
     const prevYear = month === 1 ? year - 1 : year;
-    const prevStartDate = new Date(Date.UTC(prevYear, prevMonth - 1, 1, 0, 0, 0));
+    const prevStartDate = getArgentinaMonthStartUtc(prevYear, prevMonth);
 
-    // Ventana de 6 meses para tendencia (incluye el mes consultado y los 5 anteriores)
-    const trendStart = new Date(Date.UTC(year, month - 6, 1, 0, 0, 0));
+    // Ventana de 6 meses para tendencia (incluye el mes consultado y los 5 anteriores) en UTC-3
+    const trendStart = new Date(Date.UTC(year, month - 6, 1, ARGENTINA_UTC_OFFSET_HOURS, 0, 0));
 
     const ordenesDelMes = await this.prisma.ordenServicio.findMany({
       where: {
@@ -629,10 +654,13 @@ export class OrdersService {
             },
           },
         },
+        pagos: {
+          select: { monto: true },
+        },
       },
     });
 
-    const [ordenesPrevMes, ordenes6Meses, pagosDelMes] = await Promise.all([
+    const [ordenesPrevMes, ordenes6Meses, pagosDelMes, pagosPrevMes, pagos6Meses] = await Promise.all([
       this.prisma.ordenServicio.findMany({
         where: {
           fechaIngreso: { gte: prevStartDate, lt: startDate },
@@ -649,8 +677,29 @@ export class OrdersService {
       }),
       this.prisma.pagoOrden
         ? this.prisma.pagoOrden.findMany({
-            where: { fechaPago: { gte: startDate, lt: endDate } },
+            where: {
+              fechaPago: { gte: startDate, lt: endDate },
+              orden: { estado: { not: EstadoOrden.CANCELADO } },
+            },
+            select: { monto: true, metodo: true, esSena: true, fechaPago: true },
+          })
+        : Promise.resolve([]),
+      this.prisma.pagoOrden
+        ? this.prisma.pagoOrden.findMany({
+            where: {
+              fechaPago: { gte: prevStartDate, lt: startDate },
+              orden: { estado: { not: EstadoOrden.CANCELADO } },
+            },
             select: { monto: true },
+          })
+        : Promise.resolve([]),
+      this.prisma.pagoOrden
+        ? this.prisma.pagoOrden.findMany({
+            where: {
+              fechaPago: { gte: trendStart, lt: endDate },
+              orden: { estado: { not: EstadoOrden.CANCELADO } },
+            },
+            select: { monto: true, fechaPago: true },
           })
         : Promise.resolve([]),
     ]);
@@ -687,6 +736,7 @@ export class OrdersService {
 
     let montoCotizadoMes = 0;
     let montoAprobadoMes = 0;
+    let saldoPendienteMes = 0;
     let manoDeObraAprobada = 0;
     let repuestosAprobados = 0;
     let ordenesAprobadasCount = 0;
@@ -698,12 +748,17 @@ export class OrdersService {
       if (orden.estado === EstadoOrden.CANCELADO) continue;
 
       desgloseVehiculos[orden.vehiculo.tipo] = (desgloseVehiculos[orden.vehiculo.tipo] || 0) + 1;
-      montoCotizadoMes += Number(orden.totalCotizado);
+      const cot = Number(orden.totalCotizado);
       const apr = Number(orden.totalAprobado);
+      montoCotizadoMes += cot;
       montoAprobadoMes += apr;
       if (apr > 0 || APPROVED_POST_STATES.has(orden.estado)) {
         ordenesAprobadasCount += 1;
       }
+
+      const objetivo = apr > 0 ? apr : cot;
+      const cobradoOrden = (orden.pagos || []).reduce((acc, p) => acc + Number(p.monto), 0);
+      saldoPendienteMes += Math.max(0, objetivo - cobradoOrden);
 
       if (orden.estado === EstadoOrden.ENTREGADO && orden.fechaEntregaReal && orden.fechaIngreso) {
         const diffMs = new Date(orden.fechaEntregaReal).getTime() - new Date(orden.fechaIngreso).getTime();
@@ -725,9 +780,34 @@ export class OrdersService {
       }
     }
 
-    const totalCobradoMes = (pagosDelMes || []).reduce((acc, p) => acc + Number(p.monto), 0);
+    const pagosValidosMes = pagosDelMes || [];
+    const totalCobradoMes = pagosValidosMes.reduce((acc, p) => acc + Number(p.monto), 0);
+    const cantidadCobrosMes = pagosValidosMes.length;
+    const totalSenasMes = pagosValidosMes.reduce(
+      (acc, p) => (p.esSena ? acc + Number(p.monto) : acc),
+      0,
+    );
+
+    const cobrosPorMetodoMap = new Map<MetodoPago, { total: number; cantidad: number }>();
+    for (const pago of pagosValidosMes) {
+      if (!pago.metodo) continue;
+      const current = cobrosPorMetodoMap.get(pago.metodo) || { total: 0, cantidad: 0 };
+      current.total += Number(pago.monto);
+      current.cantidad += 1;
+      cobrosPorMetodoMap.set(pago.metodo, current);
+    }
+
+    const cobrosPorMetodo = Array.from(cobrosPorMetodoMap.entries())
+      .filter(([, data]) => data.cantidad > 0)
+      .map(([metodo, data]) => ({
+        metodo,
+        total: roundCurrency(data.total),
+        cantidad: data.cantidad,
+      }))
+      .sort((a, b) => b.total - a.total || b.cantidad - a.cantidad);
+
     const ticketPromedioAprobado =
-      ordenesAprobadasCount > 0 ? Math.round((montoAprobadoMes / ordenesAprobadasCount) * 100) / 100 : 0;
+      ordenesAprobadasCount > 0 ? roundCurrency(montoAprobadoMes / ordenesAprobadasCount) : 0;
     const tasaAprobacionPorcentaje =
       montoCotizadoMes > 0 ? Math.round((montoAprobadoMes / montoCotizadoMes) * 100) : 0;
     const tiempoPromedioEstadiaHoras =
@@ -736,16 +816,24 @@ export class OrdersService {
     // Comparativa mes anterior
     const prevIngresados = (ordenesPrevMes || []).length;
     const prevAprobado = (ordenesPrevMes || []).reduce((acc, o) => acc + Number(o.totalAprobado), 0);
-    const totalIngresadosDeltaPct =
-      prevIngresados > 0
-        ? Math.round(((totalVehiculosIngresados - prevIngresados) / prevIngresados) * 100)
-        : null;
-    const montoAprobadoDeltaPct =
-      prevAprobado > 0 ? Math.round(((montoAprobadoMes - prevAprobado) / prevAprobado) * 100) : null;
+    const prevCobrado = (pagosPrevMes || []).reduce((acc, p) => acc + Number(p.monto), 0);
+    const totalIngresadosDeltaPct = calcDeltaPct(totalVehiculosIngresados, prevIngresados);
+    const montoAprobadoDeltaPct = calcDeltaPct(montoAprobadoMes, prevAprobado);
+    const totalCobradoDeltaPct = calcDeltaPct(totalCobradoMes, prevCobrado);
 
-    // Tendencia últimos 6 meses
+    // Tendencia últimos 6 meses (agrupada por hora de Argentina UTC-3)
     const monthLabels = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-    const buckets = new Map<string, { anio: number; mes: number; label: string; ingresados: number; montoAprobado: number }>();
+    const buckets = new Map<
+      string,
+      {
+        anio: number;
+        mes: number;
+        label: string;
+        ingresados: number;
+        montoAprobado: number;
+        totalCobrado: number;
+      }
+    >();
     for (let offset = 5; offset >= 0; offset--) {
       const d = new Date(Date.UTC(year, month - 1 - offset, 1));
       const y = d.getUTCFullYear();
@@ -757,15 +845,22 @@ export class OrdersService {
         label: `${monthLabels[m - 1]} ${String(y).slice(-2)}`,
         ingresados: 0,
         montoAprobado: 0,
+        totalCobrado: 0,
       });
     }
     for (const o of ordenes6Meses || []) {
-      const d = new Date(o.fechaIngreso);
-      const key = `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}`;
+      const key = getArgentinaYearMonthKey(o.fechaIngreso);
       const bucket = buckets.get(key);
       if (bucket) {
         bucket.ingresados += 1;
         bucket.montoAprobado += Number(o.totalAprobado);
+      }
+    }
+    for (const p of pagos6Meses || []) {
+      const key = getArgentinaYearMonthKey(p.fechaPago);
+      const bucket = buckets.get(key);
+      if (bucket) {
+        bucket.totalCobrado += Number(p.monto);
       }
     }
 
@@ -780,9 +875,12 @@ export class OrdersService {
         totalIngresados: totalVehiculosIngresados,
         enTaller: vehiculosEnTallerActivos,
         entregados: vehiculosEntregados,
-        montoCotizadoTotal: Math.round(montoCotizadoMes * 100) / 100,
-        montoAprobadoTotal: Math.round(montoAprobadoMes * 100) / 100,
-        totalCobradoMes: Math.round(totalCobradoMes * 100) / 100,
+        montoCotizadoTotal: roundCurrency(montoCotizadoMes),
+        montoAprobadoTotal: roundCurrency(montoAprobadoMes),
+        totalCobradoMes: roundCurrency(totalCobradoMes),
+        cantidadCobrosMes,
+        totalSenasMes: roundCurrency(totalSenasMes),
+        saldoPendienteMes: roundCurrency(saldoPendienteMes),
         ticketPromedioAprobado,
         tasaAprobacionPorcentaje,
         tiempoPromedioEstadiaHoras,
@@ -790,16 +888,19 @@ export class OrdersService {
       desglosePorVehiculo: desgloseVehiculos,
       desglosePorEstado: desgloseEstados,
       desglosePorTipoItem: {
-        manoDeObraAprobada: Math.round(manoDeObraAprobada * 100) / 100,
-        repuestosAprobados: Math.round(repuestosAprobados * 100) / 100,
+        manoDeObraAprobada: roundCurrency(manoDeObraAprobada),
+        repuestosAprobados: roundCurrency(repuestosAprobados),
       },
+      cobrosPorMetodo,
       comparativaMesAnterior: {
         totalIngresadosDeltaPct,
         montoAprobadoDeltaPct,
+        totalCobradoDeltaPct,
       },
       tendencia6Meses: Array.from(buckets.values()).map((b) => ({
         ...b,
-        montoAprobado: Math.round(b.montoAprobado * 100) / 100,
+        montoAprobado: roundCurrency(b.montoAprobado),
+        totalCobrado: roundCurrency(b.totalCobrado),
       })),
     };
   }
@@ -811,8 +912,10 @@ export class OrdersService {
     if (month < 1 || month > 12) {
       throw new BadRequestException('El mes debe estar comprendido entre 1 y 12');
     }
-    const startDate = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0));
-    const endDate = new Date(Date.UTC(month === 12 ? year + 1 : year, month === 12 ? 0 : month, 1, 0, 0, 0));
+    const startDate = getArgentinaMonthStartUtc(year, month);
+    const nextYear = month === 12 ? year + 1 : year;
+    const nextMonth = month === 12 ? 1 : month + 1;
+    const endDate = getArgentinaMonthStartUtc(nextYear, nextMonth);
 
     const orders = await this.prisma.ordenServicio.findMany({
       where: { fechaIngreso: { gte: startDate, lt: endDate } },
@@ -1030,6 +1133,151 @@ export class OrdersService {
     if (!payment) throw new NotFoundException('Pago no encontrado en esta orden');
 
     await this.prisma.pagoOrden.delete({ where: { id: paymentId } });
+    return this.getOrderById(orderId);
+  }
+
+  /**
+   * Actualiza el estado de un motivo (APROBADO o RECHAZADO) incluso post-firma sin alterar el registro inmutable FirmaCliente.
+   */
+  async updateMotivoEstado(orderId: string, motivoId: string, dto: UpdateMotivoEstadoDto) {
+    if (dto.estado !== EstadoMotivo.APROBADO && dto.estado !== EstadoMotivo.RECHAZADO) {
+      throw new BadRequestException('El estado del trabajo debe ser APROBADO o RECHAZADO');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      const orden = await tx.ordenServicio.findUnique({
+        where: { id: orderId },
+        include: {
+          motivos: {
+            orderBy: { ordenVisual: 'asc' },
+            include: { items: true },
+          },
+        },
+      });
+
+      if (!orden) {
+        throw new NotFoundException('Orden no encontrada');
+      }
+
+      if (orden.estado === EstadoOrden.CANCELADO) {
+        throw new ConflictException('No se pueden modificar trabajos de una orden cancelada');
+      }
+
+      const motivoExistente = orden.motivos.find((m) => m.id === motivoId);
+      if (!motivoExistente) {
+        throw new NotFoundException('Trabajo no encontrado en esta orden');
+      }
+
+      await tx.motivoIngreso.update({
+        where: { id: motivoId },
+        data: { estado: dto.estado },
+      });
+
+      const motivosParaCalculo = orden.motivos.map((m) => ({
+        estado: m.id === motivoId ? dto.estado : m.estado,
+        items: m.items.map((it) => ({ subtotal: Number(it.subtotal) })),
+      }));
+
+      const { totalCotizado, totalAprobado } = calculateDualTotals(motivosParaCalculo);
+      const shouldPromoteToApproved =
+        orden.estado === EstadoOrden.COTIZADO && totalAprobado > 0;
+
+      await tx.ordenServicio.update({
+        where: { id: orderId },
+        data: {
+          totalCotizado,
+          totalAprobado,
+          ...(shouldPromoteToApproved ? { estado: EstadoOrden.APROBADO } : {}),
+        },
+      });
+    });
+
+    return this.getOrderById(orderId);
+  }
+
+  /**
+   * Agrega un trabajo adicional aprobado (post-firma o en curso) preservando la firma original intacta.
+   */
+  async addAdditionalMotivo(orderId: string, dto: AddAdditionalMotivoDto) {
+    const tituloLimpio = (dto.titulo || '').trim();
+    if (tituloLimpio.length < 2) {
+      throw new BadRequestException('El título del trabajo debe tener al menos 2 caracteres');
+    }
+
+    if (!dto.items || dto.items.length === 0) {
+      throw new BadRequestException('Debés agregar al menos un ítem al trabajo adicional');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      const orden = await tx.ordenServicio.findUnique({
+        where: { id: orderId },
+        include: {
+          motivos: {
+            orderBy: { ordenVisual: 'asc' },
+            include: { items: true },
+          },
+        },
+      });
+
+      if (!orden) {
+        throw new NotFoundException('Orden no encontrada');
+      }
+
+      if (orden.estado === EstadoOrden.CANCELADO) {
+        throw new ConflictException('No se pueden agregar trabajos a una orden cancelada');
+      }
+
+      const nextOrdenVisual =
+        orden.motivos.reduce((max, m) => Math.max(max, m.ordenVisual ?? 0), 0) + 1;
+      const itemsCalculados = dto.items.map((item) => calculateItemFinancials(item));
+
+      await tx.motivoIngreso.create({
+        data: {
+          ordenId: orderId,
+          titulo: tituloLimpio,
+          diagnostico: (dto.diagnostico || '').trim(),
+          estado: EstadoMotivo.APROBADO,
+          ordenVisual: nextOrdenVisual,
+          items: {
+            create: itemsCalculados.map((it) => ({
+              tipo: it.tipo,
+              descripcion: it.descripcion,
+              precioUnitario: it.precioUnitario,
+              cantidad: it.cantidad,
+              descuentoPorcentaje: it.descuentoPorcentaje,
+              baseImponible: it.baseImponible,
+              impuestoPorcentaje: it.impuestoPorcentaje,
+              subtotal: it.subtotal,
+            })),
+          },
+        },
+      });
+
+      const motivosParaCalculo = [
+        ...orden.motivos.map((m) => ({
+          estado: m.estado,
+          items: m.items.map((it) => ({ subtotal: Number(it.subtotal) })),
+        })),
+        {
+          estado: EstadoMotivo.APROBADO,
+          items: itemsCalculados.map((it) => ({ subtotal: Number(it.subtotal) })),
+        },
+      ];
+
+      const { totalCotizado, totalAprobado } = calculateDualTotals(motivosParaCalculo);
+      const shouldPromoteToApproved =
+        orden.estado === EstadoOrden.COTIZADO && totalAprobado > 0;
+
+      await tx.ordenServicio.update({
+        where: { id: orderId },
+        data: {
+          totalCotizado,
+          totalAprobado,
+          ...(shouldPromoteToApproved ? { estado: EstadoOrden.APROBADO } : {}),
+        },
+      });
+    });
+
     return this.getOrderById(orderId);
   }
 

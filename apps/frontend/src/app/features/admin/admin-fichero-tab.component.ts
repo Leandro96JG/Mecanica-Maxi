@@ -37,7 +37,7 @@ type FicheroSubTab = 'vehiculos' | 'clientes' | 'catalogo';
     <section class="fade-up space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <span class="font-tech text-[11px] font-bold uppercase tracking-widest text-volt">Base de Datos del Taller</span>
+          <span class="font-tech text-[11px] font-bold uppercase tracking-widest text-volt">Archivo del Taller</span>
           <h1 class="font-display text-lg sm:text-2xl font-bold uppercase tracking-wider text-primary">Fichero &amp; <span class="text-volt">Catálogo</span></h1>
           <p class="text-xs sm:text-sm text-muted">Vehículos, clientes frecuentes y precios base del taller.</p>
         </div>
@@ -181,8 +181,13 @@ type FicheroSubTab = 'vehiculos' | 'clientes' | 'catalogo';
                         @if (ord.codigoOrden) { · <span class="font-mono text-xs">{{ ord.codigoOrden }}</span> }
                         @if (ord.kilometrajeIngreso) { · {{ ord.kilometrajeIngreso | number }} km }
                       </p>
-                      <p class="text-sm text-secondary font-mono">
-                        $ {{ (ord.totalAprobado > 0 ? ord.totalAprobado : ord.totalCotizado) | number:'1.0-0' }}
+                      <p class="text-sm text-secondary font-mono flex flex-wrap items-center gap-x-2">
+                        <span>$ {{ (ord.totalAprobado > 0 ? ord.totalAprobado : ord.totalCotizado) | number:'1.0-0' }}</span>
+                        @if (getOrderCobrado(ord) > 0) {
+                          <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                            · Cobrado $ {{ getOrderCobrado(ord) | number:'1.0-0' }}
+                          </span>
+                        }
                       </p>
                     </div>
                     <a
@@ -608,6 +613,17 @@ export class AdminFicheroTabComponent implements OnInit {
 
   onFicheroSearch(): void {
     this.vehicleSearch$.next(this.ficheroSearchInput);
+  }
+
+  getOrderCobrado(ord: NonNullable<VehicleFichaDetail['ordenes']>[number]): number {
+    if (typeof ord.totalCobrado === 'number') {
+      return ord.totalCobrado;
+    }
+    if (Array.isArray(ord.pagos) && ord.pagos.length > 0) {
+      return ord.pagos.reduce((acc, p) => acc + Number(p.monto || 0), 0);
+    }
+    const cached = this.ws.ordersList().find((o) => o.id === ord.id);
+    return cached ? this.ws.getTotalCobrado(cached) : 0;
   }
 
   onSelectVehicleFicha(patente: string): void {

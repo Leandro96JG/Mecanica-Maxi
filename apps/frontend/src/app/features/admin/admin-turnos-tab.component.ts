@@ -20,9 +20,9 @@ type TurnoFilter = 'ALL' | EstadoTurno;
     <section class="fade-up space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <span class="font-tech text-[11px] font-bold uppercase tracking-widest text-volt">Programación de Boxes</span>
+          <span class="font-tech text-[11px] font-bold uppercase tracking-widest text-volt">Agenda Diaria</span>
           <h1 class="font-display text-lg sm:text-2xl font-bold uppercase tracking-wider text-primary">Agenda de <span class="text-volt">Turnos</span></h1>
-          <p class="text-xs sm:text-sm text-muted">Solicitudes online de clientes y reservas del taller.</p>
+          <p class="text-xs sm:text-sm text-muted">Solicitudes de clientes desde la web y reservas del taller.</p>
         </div>
 
         <div class="flex items-center gap-2">
@@ -84,7 +84,7 @@ type TurnoFilter = 'ALL' | EstadoTurno;
                   class="px-2.5 py-1 rounded-full text-[11px] font-bold border uppercase"
                   [class]="badgeClass(t.estado)"
                 >
-                  {{ t.estado }}
+                  {{ estadoLabel(t.estado) }}
                 </span>
               </div>
 
@@ -366,6 +366,20 @@ export class AdminTurnosTabComponent implements OnInit {
     const phone = digits ? (digits.startsWith('54') ? digits : `549${digits}`) : '';
     const msg = `Hola ${t.clienteNombre}! Te escribimos de Mecánica Gordillo por tu turno del ${t.fechaTurno.slice(0, 10)} (${t.franjaHoraria}).`;
     return `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
+  }
+
+  estadoLabel(estado: EstadoTurno): string {
+    switch (estado) {
+      case 'CONFIRMADO':
+        return 'Confirmado';
+      case 'INGRESADO':
+        return 'Ingresado';
+      case 'CANCELADO':
+        return 'Cancelado';
+      case 'PENDIENTE':
+      default:
+        return 'Pendiente';
+    }
   }
 
   badgeClass(estado: EstadoTurno): string {

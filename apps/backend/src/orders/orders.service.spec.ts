@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { MediaService } from '../media/media.service';
 import { ConflictException, BadRequestException, NotFoundException } from '@nestjs/common';
 import { ClientDecisionEnum } from './dto/confirm-quote.dto';
-import { EstadoOrden, EstadoMotivo } from '@prisma/client';
+import { EstadoOrden, EstadoMotivo, MetodoPago, TipoItem } from '@prisma/client';
 
 describe('OrdersService - confirmPublicOrder', () => {
   let service: OrdersService;
@@ -32,6 +32,7 @@ describe('OrdersService - confirmPublicOrder', () => {
         delete: jest.fn(),
       },
       motivoIngreso: {
+        create: jest.fn(),
         update: jest.fn(),
         deleteMany: jest.fn(),
       },
@@ -615,6 +616,466 @@ describe('OrdersService - confirmPublicOrder', () => {
       const csv = await service.exportMonthlyCsv(2026, 11);
       expect(csv).toContain(`"'=CMD(""calc"")"`);
       expect(csv).toContain(',30000,');
+    });
+  });
+
+  describe('Post-firma: updateMotivoEstado y addAdditionalMotivo', () => {
+    it('updateMotivoEstado debe aprobar un motivo rechazado post-firma, recalcular totalAprobado, mantener estado y dejar firma intacta', async () => {
+      const ordenConFirma = {
+        id: 'ord-signed',
+        estado: EstadoOrden.EN_REPARACION,
+        firma: { id: 'firma-1', firmaUrl: 'https://res.cloudinary.com/demo/firmas/sig.png' },
+        motivos: [
+          {
+            id: 'm1',
+            titulo: 'Service Aceite',
+            estado: EstadoMotivo.APROBADO,
+            ordenVisual: 1,
+            items: [{ subtotal: 50000 }],
+          },
+          {
+            id: 'm2',
+            titulo: 'Pastillas de Freno',
+            estado: EstadoMotivo.RECHAZADO,
+            ordenVisual: 2,
+            items: [{ subtotal: 30000 }],
+          },
+        ],
+      };
+
+      const ordenActualizada = {
+        ...ordenConFirma,
+        totalCotizado: 80000,
+        totalAprobado: 80000,
+        motivos: [
+          ordenConFirma.motivos[0],
+          { ...ordenConFirma.motivos[1], estado: EstadoMotivo.APROBADO },
+        ],
+      };
+
+      prisma.ordenServicio.findUnique
+        .mockResolvedValueOnce(ordenConFirma)
+        .mockResolvedValueOnce(ordenActualizada);
+      prisma.motivoIngreso.update.mockResolvedValue({ id: 'm2', estado: EstadoMotivo.APROBADO });
+      prisma.ordenServicio.update.mockResolvedValue(ordenActualizada);
+
+      const result = await service.updateMotivoEstado('ord-signed', 'm2', {
+        estado: EstadoMotivo.APROBADO,
+      });
+
+      expect(prisma.motivoIngreso.update).toHaveBeenCalledWith({
+        where: { id: 'm2' },
+        data: { estado: EstadoMotivo.APROBADO },
+      });
+      expect(prisma.ordenServicio.update).toHaveBeenCalledWith({
+        where: { id: 'ord-signed' },
+        data: {
+          totalCotizado: 80000,
+          totalAprobado: 80000,
+        },
+      });
+      expect(prisma.firmaCliente.create).not.toHaveBeenCalled();
+      expect(result.totalAprobado).toBe(80000);
+      expect(result.firma).toEqual(ordenConFirma.firma);
+    });
+
+    it('updateMotivoEstado debe promover COTIZADO a APROBADO cuando totalAprobado > 0', async () => {
+      const ordenCotizada = {
+        id: 'ord-cot',
+        estado: EstadoOrden.COTIZADO,
+        motivos: [
+          {
+            id: 'm1',
+            titulo: 'Alineación',
+            estado: EstadoMotivo.PENDIENTE,
+            ordenVisual: 1,
+            items: [{ subtotal: 25000 }],
+          },
+        ],
+      };
+
+      prisma.ordenServicio.findUnique
+        .mockResolvedValueOnce(ordenCotizada)
+        .mockResolvedValueOnce({ ...ordenCotizada, estado: EstadoOrden.APROBADO, totalAprobado: 25000 });
+      prisma.motivoIngreso.update.mockResolvedValue({ id: 'm1', estado: EstadoMotivo.APROBADO });
+      prisma.ordenServicio.update.mockResolvedValue({ id: 'ord-cot' });
+
+      await service.updateMotivoEstado('ord-cot', 'm1', { estado: EstadoMotivo.APROBADO });
+
+      expect(prisma.ordenServicio.update).toHaveBeenCalledWith({
+        where: { id: 'ord-cot' },
+        data: {
+          totalCotizado: 25000,
+          totalAprobado: 25000,
+          estado: EstadoOrden.APROBADO,
+        },
+      });
+    });
+
+    it('updateMotivoEstado debe rechazar con ConflictException si la orden está CANCELADO', async () => {
+      prisma.ordenServicio.findUnique.mockResolvedValue({
+        id: 'ord-cancel',
+        estado: EstadoOrden.CANCELADO,
+        motivos: [{ id: 'm1', estado: EstadoMotivo.RECHAZADO, items: [] }],
+      });
+
+      await expect(
+        service.updateMotivoEstado('ord-cancel', 'm1', { estado: EstadoMotivo.APROBADO }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('updateMotivoEstado debe rechazar con NotFoundException si el motivo no pertenece a la orden', async () => {
+      prisma.ordenServicio.findUnique.mockResolvedValue({
+        id: 'ord-1',
+        estado: EstadoOrden.APROBADO,
+        motivos: [{ id: 'm1', estado: EstadoMotivo.APROBADO, items: [] }],
+      });
+
+      await expect(
+        service.updateMotivoEstado('ord-1', 'm-ajeno', { estado: EstadoMotivo.APROBADO }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('updateMotivoEstado debe rechazar EstadoMotivo.PENDIENTE y no regresar estado LISTO al rechazar un motivo', async () => {
+      await expect(
+        service.updateMotivoEstado('ord-1', 'm1', { estado: EstadoMotivo.PENDIENTE }),
+      ).rejects.toThrow(BadRequestException);
+
+      const ordenLista = {
+        id: 'ord-listo',
+        estado: EstadoOrden.LISTO,
+        motivos: [
+          { id: 'm1', estado: EstadoMotivo.APROBADO, ordenVisual: 1, items: [{ subtotal: 40000 }] },
+        ],
+      };
+      prisma.ordenServicio.findUnique
+        .mockResolvedValueOnce(ordenLista)
+        .mockResolvedValueOnce({ ...ordenLista, totalCotizado: 40000, totalAprobado: 0 });
+      prisma.motivoIngreso.update.mockResolvedValue({ id: 'm1', estado: EstadoMotivo.RECHAZADO });
+      prisma.ordenServicio.update.mockResolvedValue({ id: 'ord-listo' });
+
+      await service.updateMotivoEstado('ord-listo', 'm1', { estado: EstadoMotivo.RECHAZADO });
+
+      expect(prisma.ordenServicio.update).toHaveBeenCalledWith({
+        where: { id: 'ord-listo' },
+        data: { totalCotizado: 40000, totalAprobado: 0 },
+      });
+    });
+
+    it('addAdditionalMotivo debe agregar un motivo APROBADO post-firma, calcular ítems en servidor y recalcular totales sin tocar firma', async () => {
+      const ordenEnReparacion = {
+        id: 'ord-rep',
+        estado: EstadoOrden.EN_REPARACION,
+        firma: { id: 'firma-1', firmaUrl: 'https://res.cloudinary.com/demo/firmas/sig.png' },
+        motivos: [
+          {
+            id: 'm1',
+            titulo: 'Frenos',
+            estado: EstadoMotivo.APROBADO,
+            ordenVisual: 2,
+            items: [{ subtotal: 60000 }],
+          },
+          {
+            id: 'm2',
+            titulo: 'Alineación',
+            estado: EstadoMotivo.RECHAZADO,
+            ordenVisual: 1,
+            items: [{ subtotal: 20000 }],
+          },
+        ],
+      };
+
+      const ordenFinal = {
+        ...ordenEnReparacion,
+        totalCotizado: 125000,
+        totalAprobado: 105000,
+      };
+
+      prisma.ordenServicio.findUnique
+        .mockResolvedValueOnce(ordenEnReparacion)
+        .mockResolvedValueOnce(ordenFinal);
+      prisma.motivoIngreso.create.mockResolvedValue({ id: 'm3' });
+      prisma.ordenServicio.update.mockResolvedValue(ordenFinal);
+
+      const res = await service.addAdditionalMotivo('ord-rep', {
+        titulo: 'Cambio de bujías adicional',
+        diagnostico: 'Se detectaron bujías gastadas al desarmar',
+        items: [
+          {
+            tipo: TipoItem.REPUESTO,
+            descripcion: 'Juego de bujías NGK',
+            precioUnitario: 10000,
+            cantidad: 4,
+            descuentoPorcentaje: 10,
+            impuestoPorcentaje: 0,
+          },
+          {
+            tipo: TipoItem.MANO_DE_OBRA,
+            descripcion: 'Colocación bujías',
+            precioUnitario: 9000,
+            cantidad: 1,
+          },
+        ],
+      });
+
+      expect(prisma.motivoIngreso.create).toHaveBeenCalledWith({
+        data: {
+          ordenId: 'ord-rep',
+          titulo: 'Cambio de bujías adicional',
+          diagnostico: 'Se detectaron bujías gastadas al desarmar',
+          estado: EstadoMotivo.APROBADO,
+          ordenVisual: 3,
+          items: {
+            create: [
+              {
+                tipo: TipoItem.REPUESTO,
+                descripcion: 'Juego de bujías NGK',
+                precioUnitario: 10000,
+                cantidad: 4,
+                descuentoPorcentaje: 10,
+                baseImponible: 36000,
+                impuestoPorcentaje: 0,
+                subtotal: 36000,
+              },
+              {
+                tipo: TipoItem.MANO_DE_OBRA,
+                descripcion: 'Colocación bujías',
+                precioUnitario: 9000,
+                cantidad: 1,
+                descuentoPorcentaje: 0,
+                baseImponible: 9000,
+                impuestoPorcentaje: 0,
+                subtotal: 9000,
+              },
+            ],
+          },
+        },
+      });
+      // Cotizado: 60000 + 20000 + (36000 + 9000) = 125000
+      // Aprobado: 60000 + (36000 + 9000) = 105000
+      expect(prisma.ordenServicio.update).toHaveBeenCalledWith({
+        where: { id: 'ord-rep' },
+        data: {
+          totalCotizado: 125000,
+          totalAprobado: 105000,
+        },
+      });
+      expect(prisma.firmaCliente.create).not.toHaveBeenCalled();
+      expect(res.totalCotizado).toBe(125000);
+      expect(res.totalAprobado).toBe(105000);
+    });
+
+    it('addAdditionalMotivo debe rechazar con ConflictException si la orden está CANCELADO', async () => {
+      prisma.ordenServicio.findUnique.mockResolvedValue({
+        id: 'ord-cancel',
+        estado: EstadoOrden.CANCELADO,
+        motivos: [],
+      });
+
+      await expect(
+        service.addAdditionalMotivo('ord-cancel', {
+          titulo: 'Trabajo extra',
+          items: [
+            {
+              tipo: TipoItem.MANO_DE_OBRA,
+              descripcion: 'Revisión',
+              precioUnitario: 15000,
+              cantidad: 1,
+            },
+          ],
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('addAdditionalMotivo debe rechazar título corto o lista de ítems vacía con BadRequestException', async () => {
+      await expect(
+        service.addAdditionalMotivo('ord-1', {
+          titulo: ' ',
+          items: [
+            {
+              tipo: TipoItem.MANO_DE_OBRA,
+              descripcion: 'Revisión',
+              precioUnitario: 15000,
+              cantidad: 1,
+            },
+          ],
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.addAdditionalMotivo('ord-1', {
+          titulo: 'Trabajo adicional',
+          items: [],
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('Métricas mensuales (Argentina UTC-3, pagos válidos y analítica enriquecida)', () => {
+    it('debe usar límites UTC-3 de Argentina, excluir pagos de órdenes CANCELADO y calcular métricas enriquecidas', async () => {
+      // 2026-11-30T23:30:00-03:00 === 2026-12-01T02:30:00.000Z (pertenece a Noviembre en Argentina)
+      const lateNovArgentinaUtc = new Date('2026-12-01T02:30:00.000Z');
+      const octMidUtc = new Date('2026-10-15T15:00:00.000Z');
+
+      prisma.ordenServicio.findMany
+        // 1) ordenesDelMes
+        .mockResolvedValueOnce([
+          {
+            estado: EstadoOrden.ENTREGADO,
+            totalCotizado: 100000,
+            totalAprobado: 100000,
+            fechaIngreso: lateNovArgentinaUtc,
+            fechaEntregaReal: new Date('2026-12-01T04:30:00.000Z'),
+            vehiculo: { tipo: 'AUTO' },
+            motivos: [
+              {
+                estado: EstadoMotivo.APROBADO,
+                items: [{ tipo: TipoItem.MANO_DE_OBRA, subtotal: 100000 }],
+              },
+            ],
+            pagos: [{ monto: 70000 }],
+          },
+          {
+            estado: EstadoOrden.COTIZADO,
+            totalCotizado: 40000,
+            totalAprobado: 0,
+            fechaIngreso: new Date('2026-11-20T14:00:00.000Z'),
+            fechaEntregaReal: null,
+            vehiculo: { tipo: 'MOTO' },
+            motivos: [],
+            pagos: [{ monto: 10000 }],
+          },
+          {
+            estado: EstadoOrden.CANCELADO,
+            totalCotizado: 500000,
+            totalAprobado: 500000,
+            fechaIngreso: new Date('2026-11-10T14:00:00.000Z'),
+            fechaEntregaReal: null,
+            vehiculo: { tipo: 'AUTO' },
+            motivos: [],
+            pagos: [{ monto: 50000 }],
+          },
+        ])
+        // 2) ordenesPrevMes
+        .mockResolvedValueOnce([{ totalAprobado: 50000 }])
+        // 3) ordenes6Meses
+        .mockResolvedValueOnce([
+          { fechaIngreso: octMidUtc, totalAprobado: 50000 },
+          { fechaIngreso: lateNovArgentinaUtc, totalAprobado: 100000 },
+        ]);
+
+      prisma.pagoOrden.findMany
+        // 1) pagosDelMes
+        .mockResolvedValueOnce([
+          {
+            monto: 50000,
+            metodo: MetodoPago.TRANSFERENCIA,
+            esSena: false,
+            fechaPago: lateNovArgentinaUtc,
+          },
+          {
+            monto: 20000,
+            metodo: MetodoPago.EFECTIVO,
+            esSena: true,
+            fechaPago: new Date('2026-11-25T16:00:00.000Z'),
+          },
+          {
+            monto: 10000,
+            metodo: MetodoPago.TRANSFERENCIA,
+            esSena: true,
+            fechaPago: new Date('2026-11-21T12:00:00.000Z'),
+          },
+        ])
+        // 2) pagosPrevMes
+        .mockResolvedValueOnce([{ monto: 40000 }])
+        // 3) pagos6Meses
+        .mockResolvedValueOnce([
+          { monto: 40000, fechaPago: octMidUtc },
+          { monto: 50000, fechaPago: lateNovArgentinaUtc },
+          { monto: 30000, fechaPago: new Date('2026-11-25T16:00:00.000Z') },
+        ]);
+
+      const stats = await service.getMonthlyStats(2026, 11);
+
+      // Verificar límites UTC-3 (03:00Z = 00:00 ART)
+      expect(stats.periodo.desde).toBe('2026-11-01T03:00:00.000Z');
+      expect(stats.periodo.hasta).toBe('2026-12-01T03:00:00.000Z');
+
+      // Verificar que las 3 consultas de pagoOrden filtran ordenes CANCELADO y usan límites UTC-3
+      expect(prisma.pagoOrden.findMany).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          where: {
+            fechaPago: {
+              gte: new Date('2026-11-01T03:00:00.000Z'),
+              lt: new Date('2026-12-01T03:00:00.000Z'),
+            },
+            orden: { estado: { not: EstadoOrden.CANCELADO } },
+          },
+        }),
+      );
+      expect(prisma.pagoOrden.findMany).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          where: {
+            fechaPago: {
+              gte: new Date('2026-10-01T03:00:00.000Z'),
+              lt: new Date('2026-11-01T03:00:00.000Z'),
+            },
+            orden: { estado: { not: EstadoOrden.CANCELADO } },
+          },
+        }),
+      );
+      expect(prisma.pagoOrden.findMany).toHaveBeenNthCalledWith(
+        3,
+        expect.objectContaining({
+          where: {
+            fechaPago: {
+              gte: new Date('2026-06-01T03:00:00.000Z'),
+              lt: new Date('2026-12-01T03:00:00.000Z'),
+            },
+            orden: { estado: { not: EstadoOrden.CANCELADO } },
+          },
+        }),
+      );
+
+      // Resumen enriquecido
+      expect(stats.resumen.totalCobradoMes).toBe(80000);
+      expect(stats.resumen.cantidadCobrosMes).toBe(3);
+      expect(stats.resumen.totalSenasMes).toBe(30000);
+      // Saldo pendiente: orden 1 (100000 - 70000 = 30000) + orden 2 (40000 - 10000 = 30000) = 60000 (CANCELADO excluida)
+      expect(stats.resumen.saldoPendienteMes).toBe(60000);
+
+      // Comparativa mes anterior: cobrado 80000 vs 40000 => +100%
+      expect(stats.comparativaMesAnterior.totalCobradoDeltaPct).toBe(100);
+
+      // Cobros por método ordenados DESC por total y solo con cantidad > 0
+      expect(stats.cobrosPorMetodo).toEqual([
+        { metodo: MetodoPago.TRANSFERENCIA, total: 60000, cantidad: 2 },
+        { metodo: MetodoPago.EFECTIVO, total: 20000, cantidad: 1 },
+      ]);
+
+      // Tendencia 6 meses: lateNovArgentinaUtc (2026-12-01T02:30Z = 30 Nov 23:30 ART) cae en Noviembre 2026
+      const novBucket = stats.tendencia6Meses.find((b) => b.anio === 2026 && b.mes === 11);
+      const octBucket = stats.tendencia6Meses.find((b) => b.anio === 2026 && b.mes === 10);
+      expect(novBucket).toBeDefined();
+      expect(novBucket?.ingresados).toBe(1);
+      expect(novBucket?.montoAprobado).toBe(100000);
+      expect(novBucket?.totalCobrado).toBe(80000);
+      expect(octBucket?.totalCobrado).toBe(40000);
+    });
+
+    it('debe dejar fuera de diciembre los pagos del 30 de noviembre a las 23:30 hora Argentina (02:30Z del 1 de diciembre)', async () => {
+      prisma.ordenServicio.findMany.mockResolvedValue([]);
+      prisma.pagoOrden.findMany.mockResolvedValue([]);
+
+      const decStats = await service.getMonthlyStats(2026, 12);
+      const lateNovArgentinaUtc = new Date('2026-12-01T02:30:00.000Z');
+      const decStart = new Date(decStats.periodo.desde);
+
+      expect(decStats.periodo.desde).toBe('2026-12-01T03:00:00.000Z');
+      expect(decStats.periodo.hasta).toBe('2027-01-01T03:00:00.000Z');
+      expect(lateNovArgentinaUtc.getTime()).toBeLessThan(decStart.getTime());
     });
   });
 });

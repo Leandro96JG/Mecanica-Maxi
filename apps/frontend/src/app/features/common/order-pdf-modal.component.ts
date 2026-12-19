@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, input, output, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, computed, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { BrandLogoComponent } from './brand-logo.component';
 import { AppModalShellComponent } from './modal-shell.component';
@@ -25,6 +25,15 @@ export interface PrintableOrderEvidence {
   url: string;
   tipo?: string;
   descripcion?: string | null;
+}
+
+export interface PrintableOrderPayment {
+  id: string;
+  monto: number | string;
+  metodo?: string;
+  esSena?: boolean;
+  nota?: string | null;
+  fechaPago?: string;
 }
 
 export interface PrintableOrderData {
@@ -63,6 +72,7 @@ export interface PrintableOrderData {
   };
   motivos?: PrintableOrderMotivo[];
   evidencias?: PrintableOrderEvidence[];
+  pagos?: PrintableOrderPayment[];
   firma?: {
     firmaUrl?: string;
     trazoSvgUrl?: string;
@@ -155,7 +165,7 @@ export interface PrintableOrderData {
                 Fecha: {{ (order().createdAt || order().fechaIngreso || order().orden?.fechaIngreso) | date:'dd/MM/yyyy HH:mm' }}
               </p>
               <p class="text-[10px] text-zinc-500 font-mono truncate max-w-xs">
-                Hash: {{ order().hashToken || order().orden?.hashToken || 'VERIFICADO-MG' }}
+                Comprobante de taller · Mecánica Gordillo
               </p>
             </div>
           </div>
@@ -283,6 +293,23 @@ export interface PrintableOrderData {
                 <span>TOTAL APROBADO:</span>
                 <span class="text-emerald-700 font-extrabold">\${{ order().totalAprobado | number:'1.0-0' }} ARS</span>
               </div>
+              @if (hasPagos()) {
+                <div class="flex items-center justify-between text-xs font-mono text-zinc-700 border-t border-zinc-300 pt-1.5">
+                  <span>Total cobrado ({{ pagosCount() }}):</span>
+                  <span class="font-bold text-carbon">\${{ totalCobrado() | number:'1.0-0' }} ARS</span>
+                </div>
+                @if (saldoPendiente() > 0) {
+                  <div class="flex items-center justify-between text-xs font-mono font-bold text-amber-800">
+                    <span>Saldo pendiente:</span>
+                    <span>\${{ saldoPendiente() | number:'1.0-0' }} ARS</span>
+                  </div>
+                } @else {
+                  <div class="flex items-center justify-between text-xs font-mono font-bold text-emerald-700">
+                    <span>Estado de pago:</span>
+                    <span>Pagado completo</span>
+                  </div>
+                }
+              }
             </div>
           </div>
 
@@ -296,12 +323,12 @@ export interface PrintableOrderData {
                 <div class="h-16 flex items-center justify-center">
                   <img
                     [src]="order().firma?.firmaUrl || order().firma?.trazoSvgUrl || order().firmaCliente?.trazoSvgUrl || order().firmaCliente?.firmaUrl"
-                    alt="Firma Digital Cliente"
+                    alt="Firma del cliente"
                     class="h-full max-w-[200px] object-contain"
                   />
                 </div>
                 <div class="text-[9px] font-mono text-zinc-500 mt-1">
-                  Firmado digitalmente el {{ (order().firma?.fechaHora || order().firma?.firmadoEn || order().firmaCliente?.firmadoEn || order().firmaCliente?.fechaHora) | date:'dd/MM/yyyy HH:mm' }}
+                  Firmado por el cliente el {{ (order().firma?.fechaHora || order().firma?.firmadoEn || order().firmaCliente?.firmadoEn || order().firmaCliente?.fechaHora) | date:'dd/MM/yyyy HH:mm' }}
                 </div>
               } @else {
                 <div class="h-14 border-b border-dashed border-zinc-400 mx-6 mb-2"></div>
@@ -347,6 +374,22 @@ export class OrderPdfModalComponent {
   order = input.required<PrintableOrderData>();
   close = output<void>();
   readonly includePhotos = signal(true);
+
+  readonly pagosCount = computed(() => this.order().pagos?.length ?? 0);
+
+  readonly hasPagos = computed(() => this.pagosCount() > 0);
+
+  readonly totalCobrado = computed(() => {
+    const pagos = this.order().pagos ?? [];
+    return pagos.reduce((acc, p) => acc + (Number(p.monto) || 0), 0);
+  });
+
+  readonly saldoPendiente = computed(() => {
+    const aprobado = Number(this.order().totalAprobado) || 0;
+    const cotizado = Number(this.order().totalCotizado) || 0;
+    const objetivo = aprobado > 0 ? aprobado : cotizado;
+    return Math.max(0, objetivo - this.totalCobrado());
+  });
 
   formattedCode(): string {
     const raw = String(this.order().codigoOrden || this.order().orden?.codigoOrden || '').trim();

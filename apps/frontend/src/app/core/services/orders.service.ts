@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { PublicOrderData, PublicVehicleTrackResponse, EstadoOrden } from '../models/order.model';
 import {
+  AddAdditionalMotivoPayload,
   MetodoPago,
   MonthlyStatsResponse,
   OrderCard,
@@ -111,6 +112,27 @@ export class OrdersService {
 
   updateOrderBudget(id: string, motivos: unknown[]): Observable<OrderCard> {
     return this.http.patch<OrderCard>(`${this.apiUrl}/${id}/budget`, { motivos });
+  }
+
+  updateMotivoEstado(
+    orderId: string,
+    motivoId: string,
+    estado: 'APROBADO' | 'RECHAZADO'
+  ): Observable<OrderCard> {
+    return this.http.patch<OrderCard>(
+      `${this.apiUrl}/${orderId}/motivos/${motivoId}/estado`,
+      { estado }
+    );
+  }
+
+  addAdditionalMotivo(
+    orderId: string,
+    payload: AddAdditionalMotivoPayload
+  ): Observable<OrderCard> {
+    return this.http.post<OrderCard>(
+      `${this.apiUrl}/${orderId}/motivos/adicional`,
+      payload
+    );
   }
 
   updateOrderStatus(id: string, estado: EstadoOrden): Observable<OrderCard> {

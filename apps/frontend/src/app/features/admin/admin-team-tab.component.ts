@@ -15,8 +15,8 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
   template: `
     <section class="fade-up space-y-4">
       <div>
-        <span class="font-tech text-[11px] font-bold uppercase tracking-widest text-volt">Control de Accesos</span>
-        <h1 class="font-display text-lg sm:text-2xl font-bold uppercase tracking-wider text-primary">Equipo y <span class="text-volt">Roles</span></h1>
+        <span class="font-tech text-[11px] font-bold uppercase tracking-widest text-volt">Equipo del Taller</span>
+        <h1 class="font-display text-lg sm:text-2xl font-bold uppercase tracking-wider text-primary">Equipo y <span class="text-volt">Permisos</span></h1>
         <p class="text-xs sm:text-sm text-muted">Mecánicos y administradores con acceso al panel del taller.</p>
       </div>
 
@@ -46,11 +46,11 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
           />
           <select
             [(ngModel)]="rol"
-            aria-label="Rol del integrante"
+            aria-label="Permiso del integrante"
             class="sm:col-span-2 h-11 px-2.5 rounded-xl bg-canvas border border-border-subtle text-xs font-semibold text-primary"
           >
             <option value="MECANICO">Mecánico</option>
-            <option value="ADMIN">Admin</option>
+            <option value="ADMIN">Administrador</option>
           </select>
           <button
             type="button"
@@ -85,7 +85,7 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
                     class="px-2 py-0.5 rounded text-[10px] font-mono font-bold"
                     [class]="u.rol === 'ADMIN' ? 'bg-volt/15 text-volt' : 'bg-sky-500/15 text-sky-600 dark:text-sky-400'"
                   >
-                    {{ u.rol }}
+                    {{ u.rol === 'ADMIN' ? 'Administrador' : 'Mecánico' }}
                   </span>
                   @if (!u.activo) {
                     <span class="px-2 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400 text-[10px] font-bold">INACTIVO</span>

@@ -48,7 +48,7 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
           <div class="flex items-center gap-2.5 min-w-0">
             <app-brand-logo [compact]="true" [showSubtitle]="false" class="shrink-0" />
             <span class="hidden sm:inline-block px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 font-mono text-[9px] text-zinc-600 dark:text-zinc-300 font-bold border border-border-subtle whitespace-nowrap">
-              PRESUPUESTO INTERACTIVO
+              TU PRESUPUESTO
             </span>
           </div>
 
@@ -72,7 +72,7 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
               routerLink="/"
               class="h-9 px-2.5 sm:px-3 rounded-xl bg-elevated hover:bg-card border border-border-subtle text-[11px] sm:text-xs font-tech text-primary font-bold uppercase tracking-wider transition-colors flex items-center gap-1 whitespace-nowrap"
             >
-              <span class="hidden sm:inline">Web Comercial</span>
+              <span class="hidden sm:inline">Ir al inicio</span>
               <span class="sm:hidden">Inicio</span>
               <i class="bx bx-up-arrow-alt rotate-45 text-volt text-sm"></i>
             </a>
@@ -156,7 +156,7 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
                     [class.border-amber-500/30]="!esAprobacionTotal()"
                   >
                     <span class="h-2 w-2 rounded-full" [class.bg-emerald-500]="esAprobacionTotal()" [class.bg-amber-500]="!esAprobacionTotal()"></span>
-                    <span>{{ esAprobacionTotal() ? 'APROBADO TOTAL · CERTIFICADO' : ('APROBADO PARCIAL (' + aprobadosCount() + '/' + totalMotivosCount() + ')') }}</span>
+                    <span>{{ esAprobacionTotal() ? 'APROBADO COMPLETO' : ('APROBADO PARCIAL (' + aprobadosCount() + '/' + totalMotivosCount() + ')') }}</span>
                   </span>
                 } @else {
                   <span class="px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider font-tech flex items-center gap-1.5 bg-amber-500/15 text-amber-400 border border-amber-500/30">
@@ -278,83 +278,141 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
             </div>
           } @else {
           <div class="rounded-3xl bg-card p-5 sm:p-6 border border-border-subtle shadow-sm mb-6">
-            <div class="flex items-center justify-between pb-4 border-b border-border-subtle">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border-subtle">
               <div>
                 <h3 class="font-display text-base font-bold uppercase tracking-wider text-primary">
-                  {{ data.orden.estaAprobada ? 'Trabajos y Presupuesto Certificado' : 'Presupuesto Detallado' }}
+                  {{ data.orden.estaAprobada ? 'Trabajos y presupuesto aprobado' : 'Presupuesto detallado' }}
                 </h3>
-                <p class="text-xs text-muted font-sans">
-                  {{ data.orden.estaAprobada ? 'Constancia oficial de los trabajos autorizados y rechazados por el titular' : 'Seleccioná los trabajos que deseás autorizar' }}
+                <p class="text-xs text-muted font-sans mt-0.5">
+                  {{ data.orden.estaAprobada ? 'Detalle de los trabajos aprobados y los que decidiste no realizar' : 'Revisá cada trabajo y dejá incluidos los que quieras hacer' }}
                 </p>
               </div>
 
-              <!-- Selector Maestro (Solo en modo interactivo) -->
-              @if (!data.orden.estaAprobada) {
-                <button
-                  type="button"
-                  (click)="toggleAprobarTodo()"
-                  class="px-3.5 py-1.5 rounded-full border border-border-subtle hover:bg-elevated text-xs font-sans font-bold uppercase tracking-wider text-primary transition-colors cursor-pointer"
-                >
-                  {{ todosAprobados() ? 'Desmarcar Todos' : 'Aprobar Todo' }}
-                </button>
+              <!-- Selector Maestro (Solo en modo interactivo con más de un trabajo) -->
+              @if (!data.orden.estaAprobada && localMotivos().length > 1) {
+                <div class="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    (click)="setAllMotivos(true)"
+                    [disabled]="todosAprobados()"
+                    class="px-3.5 py-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-xs font-sans font-bold text-emerald-600 dark:text-emerald-400 transition-colors disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    Incluir todos
+                  </button>
+                  <button
+                    type="button"
+                    (click)="setAllMotivos(false)"
+                    [disabled]="!hasAtLeastOneApproved()"
+                    class="px-3.5 py-2 rounded-xl border border-border-subtle hover:bg-elevated text-xs font-sans font-bold text-secondary hover:text-primary transition-colors disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    Quitar todos
+                  </button>
+                </div>
               }
             </div>
 
-            <div class="divide-y divide-border-subtle mt-2">
-              @for (motivo of localMotivos(); track motivo.id) {
-                <div class="py-4">
+            <!-- Guía clara para el cliente -->
+            @if (!data.orden.estaAprobada) {
+              <div class="mt-4 rounded-2xl bg-sky-500/10 border border-sky-500/25 px-4 py-3 flex items-start gap-2.5 text-xs sm:text-sm text-primary">
+                <i class="bx bx-info-circle text-sky-500 text-lg shrink-0 mt-0.5"></i>
+                <p class="leading-relaxed">
+                  @if (localMotivos().length > 1) {
+                    Tenés <strong>{{ localMotivos().length }} trabajos presupuestados</strong>. Todos vienen incluidos — destildá solo el que no quieras hacer.
+                  } @else {
+                    Revisá el trabajo presupuestado abajo. Viene incluido por defecto — si estás de acuerdo, firmá al final para aprobarlo.
+                  }
+                </p>
+              </div>
+            }
+
+            <div class="space-y-4 mt-4">
+              @for (motivo of localMotivos(); track motivo.id; let i = $index) {
+                <div
+                  class="rounded-2xl p-4 sm:p-5 border transition-all"
+                  [class]="
+                    motivo.aprobado
+                      ? 'bg-surface/60 border-emerald-500/35 shadow-sm'
+                      : 'bg-elevated/40 border-border-subtle opacity-85'
+                  "
+                >
                   <!-- Cabecera del Motivo -->
-                  <div class="flex items-start justify-between gap-3">
-                    <div class="flex items-start gap-3 min-w-0 flex-1">
-                      @if (!data.orden.estaAprobada) {
-                        <input
-                          type="checkbox"
-                          [checked]="motivo.aprobado"
-                          (change)="toggleMotivo(motivo.id)"
-                          class="mt-1 h-5 w-5 rounded-lg border-border-subtle text-volt focus:ring-volt accent-volt cursor-pointer shrink-0"
-                        />
-                      }
-                      <div class="min-w-0">
-                        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                          <h4 class="font-display text-sm font-bold uppercase tracking-wider text-primary">
-                            {{ motivo.titulo }}
-                          </h4>
-                          @if (data.orden.estaAprobada) {
-                            <span
-                              class="px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-wider border whitespace-nowrap"
-                              [class.bg-emerald-500/15]="motivo.aprobado"
-                              [class.text-emerald-400]="motivo.aprobado"
-                              [class.border-emerald-500/30]="motivo.aprobado"
-                              [class.bg-zinc-800]="!motivo.aprobado"
-                              [class.text-muted]="!motivo.aprobado"
-                              [class.border-zinc-700]="!motivo.aprobado"
-                            >
-                              {{ motivo.aprobado ? '✓ AUTORIZADO' : '✗ RECHAZADO' }}
-                            </span>
-                          }
-                        </div>
-                        @if (motivo.diagnostico) {
-                          <p class="text-xs text-muted font-sans mt-0.5">{{ motivo.diagnostico }}</p>
+                  <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    <div class="min-w-0 flex-1 space-y-1.5">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-elevated border border-border-subtle font-mono text-[10px] font-bold uppercase tracking-wider text-secondary">
+                          Trabajo {{ i + 1 }} de {{ localMotivos().length }}
+                        </span>
+                        @if (data.orden.estaAprobada) {
+                          <span
+                            class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider border whitespace-nowrap"
+                            [class.bg-emerald-500/15]="motivo.aprobado"
+                            [class.text-emerald-500]="motivo.aprobado"
+                            [class.border-emerald-500/30]="motivo.aprobado"
+                            [class.bg-rose-500/10]="!motivo.aprobado"
+                            [class.text-rose-500]="!motivo.aprobado"
+                            [class.border-rose-500/30]="!motivo.aprobado"
+                          >
+                            {{ motivo.aprobado ? '✓ Incluido' : '✕ No realizar' }}
+                          </span>
                         }
                       </div>
+
+                      <h4 class="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-primary">
+                        {{ motivo.titulo }}
+                      </h4>
+
+                      @if (motivo.diagnostico) {
+                        <p class="text-xs text-muted font-sans">{{ motivo.diagnostico }}</p>
+                      }
+
+                      @if (!data.orden.estaAprobada && !motivo.aprobado) {
+                        <p class="text-xs font-semibold text-rose-500 dark:text-rose-400 flex items-center gap-1 pt-0.5">
+                          <i class="bx bx-x-circle text-sm"></i>
+                          <span>Este trabajo no se va a realizar</span>
+                        </p>
+                      }
                     </div>
 
-                    <div class="text-right shrink-0">
-                      <span class="font-mono text-sm font-bold text-primary whitespace-nowrap">
-                        $ {{ motivo.subtotalMotivo | number:'1.0-0' }}
-                      </span>
-                      <span
-                        class="block text-[10px] font-bold uppercase tracking-wider"
-                        [class.text-emerald-500]="motivo.aprobado"
-                        [class.text-muted]="!motivo.aprobado"
-                      >
-                        {{ motivo.aprobado ? 'Aprobado' : (data.orden.estaAprobada ? 'No Autorizado' : 'Pausado') }}
-                      </span>
+                    <div class="flex sm:flex-col items-center sm:items-end justify-between gap-2.5 shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0 border-border-subtle/60">
+                      <div class="sm:text-right">
+                        <span
+                          class="font-mono text-base sm:text-lg font-bold whitespace-nowrap"
+                          [class]="motivo.aprobado ? 'text-primary' : 'text-muted line-through'"
+                        >
+                          $ {{ motivo.subtotalMotivo | number:'1.0-0' }}
+                        </span>
+                        @if (data.orden.estaAprobada) {
+                          <span
+                            class="block text-[10px] font-bold uppercase tracking-wider"
+                            [class.text-emerald-500]="motivo.aprobado"
+                            [class.text-muted]="!motivo.aprobado"
+                          >
+                            {{ motivo.aprobado ? 'Aprobado' : 'No autorizado' }}
+                          </span>
+                        }
+                      </div>
+
+                      @if (!data.orden.estaAprobada) {
+                        <button
+                          type="button"
+                          (click)="toggleMotivo(motivo.id)"
+                          [attr.aria-pressed]="motivo.aprobado"
+                          [attr.aria-label]="(motivo.aprobado ? 'Quitar trabajo ' : 'Incluir trabajo ') + motivo.titulo"
+                          class="min-h-[44px] px-4 py-2 rounded-xl border font-tech text-xs sm:text-sm font-bold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer whitespace-nowrap"
+                          [class]="
+                            motivo.aprobado
+                              ? 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-500 shadow-sm'
+                              : 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-500/35'
+                          "
+                        >
+                          <span>{{ motivo.aprobado ? '✓ Incluido' : '✕ No realizar' }}</span>
+                        </button>
+                      }
                     </div>
                   </div>
 
                   <!-- Ítems del Motivo -->
-                  <div class="mt-3" [class.pl-8]="!data.orden.estaAprobada">
+                  <div class="mt-3">
                     <div class="rounded-xl bg-elevated p-3 border border-border-subtle overflow-x-auto">
                       <table class="w-full text-left text-xs font-sans">
                         <thead>
@@ -408,28 +466,28 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
                   $ {{ calculatedAprobado() | number:'1.0-0' }} ARS
                 </p>
                 <p class="text-[11px] text-muted mt-1">
-                  {{ data.orden.estaAprobada ? 'Monto legalmente certificado y confirmado' : 'Monto final sujeto a tu confirmación' }}
+                  {{ data.orden.estaAprobada ? 'Monto confirmado con tu firma' : 'Monto final sujeto a tu confirmación' }}
                 </p>
               </div>
             </div>
           </div>
 
-          <!-- 6. Terminal de Certificación y Firma Digital -->
+          <!-- 6. Comprobante y Firma de Conformidad -->
           @if (data.orden.estaAprobada) {
-            <!-- Constancia Oficial Inmutable (Modo Bloqueado) -->
+            <!-- Comprobante Confirmado -->
             <div class="rounded-3xl bg-card p-5 sm:p-6 border border-emerald-500/30 shadow-sm mb-6 tech-bracket">
-              <div class="flex items-center justify-between pb-3 border-b border-border-subtle text-[10px] font-mono mb-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border-subtle text-[10px] font-mono mb-4">
                 <span class="text-emerald-500 font-bold uppercase tracking-wider flex items-center gap-2">
                   <i class="bx bx-shield-quarter text-lg"></i>
-                  CERTIFICACIÓN DIGITAL DE CONFORMIDAD
+                  COMPROBANTE DE APROBACIÓN FIRMADO
                 </span>
                 <span class="px-2.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold uppercase">
-                  ✓ DOCUMENTO INMUTABLE
+                  ✓ APROBACIÓN CONFIRMADA
                 </span>
               </div>
 
               <p class="text-xs text-muted font-sans mb-4">
-                El titular del vehículo ha firmado y confirmado la conformidad de los trabajos seleccionados bajo la normativa de taller de Mecánica Gordillo.
+                Confirmaste los trabajos seleccionados con tu firma en Mecánica Gordillo.
               </p>
 
               <!-- Recuadro Blanco Papel Físico con la Firma Estampada -->
@@ -442,23 +500,23 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
                   @if (data.firma?.firmaUrl) {
                     <img
                       [src]="data.firma!.firmaUrl"
-                      alt="Firma del Titular"
+                      alt="Firma del cliente"
                       class="max-h-28 object-contain"
                     />
                   } @else {
-                    <span class="font-mono text-xs text-zinc-500 italic">Firma Digital Registrada en Sistema</span>
+                    <span class="font-mono text-xs text-zinc-500 italic">Firma registrada en el taller</span>
                   }
                 </div>
 
                 <div class="z-10 w-full pt-2 border-t border-dashed border-zinc-300 flex justify-between items-center text-[9px] font-mono text-zinc-600">
-                  <span>FIRMA CERTIFICADA DEL TITULAR</span>
+                  <span>FIRMA DEL CLIENTE</span>
                   <span>{{ (data.firma?.fechaHora || data.orden.fechaIngreso) | date:'dd/MM/yyyy · HH:mm:ss' }}</span>
                 </div>
               </div>
 
               <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-muted">
-                <span>Sello Hash: {{ (data.orden.hashToken || '').slice(0, 16) }}...</span>
-                <span>IP Origen: {{ data.firma?.ipOrigen || 'Registrada' }}</span>
+                <span>Comprobante guardado · Orden {{ formatOrderCode(data.orden.codigoOrden) }}</span>
+                <span>Mecánica Gordillo · La Rioja</span>
               </div>
             </div>
 
@@ -481,25 +539,87 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
                 class="w-full sm:w-auto h-14 px-8 rounded-2xl bg-elevated hover:bg-surface text-primary font-tech text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors border border-border-subtle cursor-pointer"
               >
                 <i class="bx bx-printer text-xl text-volt"></i>
-                <span>Descargar Comprobante PDF A4</span>
+                <span>Descargar comprobante PDF</span>
               </button>
             </div>
           } @else {
-            <!-- Terminal de Firma Activa (Modo Interactivo) -->
+            <!-- Resumen de elección antes de firmar -->
+            <div class="rounded-3xl bg-card p-5 sm:p-6 border border-border-subtle shadow-sm mb-6">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border-subtle mb-3">
+                <h3 class="font-display text-sm sm:text-base font-bold uppercase tracking-wider text-primary flex items-center gap-2">
+                  <i class="bx bx-list-check text-volt text-xl"></i>
+                  <span>Resumen de tu elección</span>
+                </h3>
+                <span class="px-3 py-1 rounded-full bg-elevated border border-border-subtle font-mono text-xs font-bold text-primary">
+                  Vas a aprobar {{ aprobadosCount() }} de {{ totalMotivosCount() }} {{ totalMotivosCount() === 1 ? 'trabajo' : 'trabajos' }}
+                </span>
+              </div>
+
+              <ul class="divide-y divide-border-subtle/60">
+                @for (motivo of localMotivos(); track motivo.id) {
+                  <li class="py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm">
+                    <div class="min-w-0 flex items-center gap-2">
+                      <span
+                        class="shrink-0 inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] sm:text-xs font-tech font-bold uppercase tracking-wider border"
+                        [class]="
+                          motivo.aprobado
+                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                            : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30'
+                        "
+                      >
+                        {{ motivo.aprobado ? '✓ Incluido' : '✕ No realizar' }}
+                      </span>
+                      <span
+                        class="font-semibold truncate"
+                        [class]="motivo.aprobado ? 'text-primary' : 'text-muted line-through'"
+                      >
+                        {{ motivo.titulo }}
+                      </span>
+                    </div>
+                    <span
+                      class="font-mono font-bold shrink-0"
+                      [class]="motivo.aprobado ? 'text-primary' : 'text-muted line-through'"
+                    >
+                      $ {{ motivo.subtotalMotivo | number:'1.0-0' }}
+                    </span>
+                  </li>
+                }
+              </ul>
+            </div>
+
+            <!-- Alerta clara si el cliente dejó algún trabajo sin incluir -->
+            @if (rejectedCount() > 0) {
+              <div
+                role="alert"
+                class="rounded-2xl bg-amber-500/15 border-2 border-amber-500/45 p-4 sm:p-5 mb-6 flex items-start gap-3 text-amber-900 dark:text-amber-200"
+              >
+                <i class="bx bx-error text-amber-500 text-2xl shrink-0 mt-0.5"></i>
+                <p class="text-xs sm:text-sm font-sans leading-relaxed">
+                  <strong>Atención:</strong>
+                  @if (rejectedCount() === 1) {
+                    dejaste <strong>1 trabajo sin incluir</strong> y no se va a realizar. Si fue sin querer, podés volver a tildarlo arriba.
+                  } @else {
+                    dejaste <strong>{{ rejectedCount() }} trabajos sin incluir</strong> y no se van a realizar. Si fue sin querer, podés volver a tildarlos arriba.
+                  }
+                </p>
+              </div>
+            }
+
+            <!-- Recuadro de Firma Activa (Modo Interactivo) -->
             <div class="rounded-3xl bg-card p-5 sm:p-6 border border-border-subtle shadow-sm mb-6 tech-bracket">
-              <!-- Barra Superior Terminal -->
+              <!-- Barra Superior -->
               <div class="flex items-center justify-between pb-3 border-b border-border-subtle text-[10px] font-mono mb-4">
                 <span class="text-secondary font-bold uppercase tracking-wider flex items-center gap-2">
                   <i class="bx bx-pen text-volt text-base"></i>
-                  FIRMA DIGITAL DE CONFORMIDAD
+                  TU FIRMA DE CONFORMIDAD
                 </span>
-                <span class="text-emerald-500 font-bold uppercase">
-                  {{ hasSignature() ? '✓ TRAZO CAPTURADO' : '● ESPERANDO TRAZO' }}
+                <span class="font-bold uppercase" [class]="hasSignature() ? 'text-emerald-500' : 'text-amber-500'">
+                  {{ hasSignature() ? '✓ FIRMA LISTA' : '● FALTA TU FIRMA' }}
                 </span>
               </div>
 
               <p class="text-xs text-muted font-sans mb-4">
-                Dibujá tu firma con el dedo en el recuadro para autorizar legalmente las reparaciones seleccionadas.
+                Dibujá tu firma con el dedo en el recuadro para confirmar los trabajos elegidos.
               </p>
 
               <!-- Recuadro Blanco Papel Físico para Trazado Fiel -->
@@ -541,7 +661,7 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
                 </button>
 
                 <span class="text-[11px] text-muted font-mono">
-                  Certificación vinculante · Mecánica Gordillo
+                  Comprobante de conformidad · Mecánica Gordillo
                 </span>
               </div>
             </div>
@@ -553,9 +673,9 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
                   type="button"
                   [disabled]="isConfirming() || !hasSignature() || !hasAtLeastOneApproved()"
                   (click)="confirmarOrden('SI')"
-                  class="hypercar-press w-full sm:flex-1 h-14 rounded-2xl bg-volt hover:bg-volt-hover text-white font-tech text-xs sm:text-sm font-bold uppercase tracking-wider shadow-volt-glow flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  class="hypercar-press w-full sm:flex-1 h-14 px-5 rounded-2xl bg-volt hover:bg-volt-hover text-white font-tech text-xs sm:text-sm font-bold uppercase tracking-wider shadow-volt-glow flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
-                  <span>{{ isConfirming() ? 'ENVIANDO APROBACIÓN...' : '✓ SÍ, APRUEBO EL TRABAJO' }}</span>
+                  <span>{{ submitCtaLabel() }}</span>
                 </button>
 
                 <a
@@ -570,7 +690,11 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
 
               @if (!hasAtLeastOneApproved()) {
                 <p class="text-xs text-amber-500 font-sans text-center">
-                  ⚠️ Debés seleccionar al menos un trabajo para aprobar el presupuesto, o consultar con Maxi por WhatsApp.
+                  ⚠️ Debés incluir al menos un trabajo para aprobar el presupuesto, o consultar con Maxi por WhatsApp.
+                </p>
+              } @else if (!hasSignature()) {
+                <p class="text-xs text-muted font-sans text-center">
+                  Dibujá tu firma arriba para habilitar el botón de confirmación.
                 </p>
               }
               @if (confirmError()) {
@@ -773,8 +897,34 @@ export class PublicOrderViewComponent implements OnInit {
     return this.localMotivos().filter((m) => m.aprobado).length;
   });
 
+  readonly approvedCount = this.aprobadosCount;
+
+  readonly rejectedCount = computed(() => {
+    return this.localMotivos().filter((m) => !m.aprobado).length;
+  });
+
   readonly totalMotivosCount = computed(() => {
     return this.localMotivos().length;
+  });
+
+  readonly totalCount = this.totalMotivosCount;
+
+  readonly submitCtaLabel = computed(() => {
+    if (this.isConfirming()) {
+      return 'ENVIANDO APROBACIÓN...';
+    }
+    const approved = this.aprobadosCount();
+    const total = this.totalMotivosCount();
+    if (approved === 0) {
+      return 'SELECCIONÁ AL MENOS UN TRABAJO';
+    }
+    if (total === 1) {
+      return '✓ Confirmar y aprobar este trabajo';
+    }
+    if (approved === total) {
+      return `✓ Confirmar y aprobar los ${approved} trabajos`;
+    }
+    return `✓ Confirmar y aprobar ${approved} de ${total} trabajos`;
   });
 
   readonly esAprobacionTotal = computed(() => {
@@ -824,7 +974,7 @@ export class PublicOrderViewComponent implements OnInit {
     const tipo = esTotal ? 'Aprobación Total' : 'Aprobación Parcial';
     const monto = new Intl.NumberFormat('es-AR').format(orden.totalAprobado || this.calculatedAprobado());
     return whatsappLink(
-      `Hola Maxi, acabo de firmar y aprobar el presupuesto de mi ${veh.marcaModelo} ${veh.patente} (Orden ${codigo}) por $${monto} ARS (${tipo}). Ya quedó registrada mi firma digital.`,
+      `Hola Maxi, acabo de firmar y aprobar el presupuesto de mi ${veh.marcaModelo} ${veh.patente} (Orden ${codigo}) por $${monto} ARS (${tipo}). Ya quedó registrada mi firma.`,
       this.getTallerPhone(),
     );
   });
@@ -844,7 +994,7 @@ export class PublicOrderViewComponent implements OnInit {
   private loadPublicOrder(): void {
     const hashToken = this.route.snapshot.paramMap.get('hashToken');
     if (!hashToken) {
-      this.errorMessage.set('Token de orden inválido');
+      this.errorMessage.set('El enlace de tu presupuesto no es válido.');
       this.isLoading.set(false);
       return;
     }
@@ -852,7 +1002,12 @@ export class PublicOrderViewComponent implements OnInit {
     this.ordersService.getPublicOrder(hashToken).subscribe({
       next: (data) => {
         this.orderData.set(data);
-        this.localMotivos.set(data.motivos);
+        const normalizedMotivos = data.orden.estaAprobada
+          ? data.motivos
+          : data.motivos.map((m) =>
+              m.estado === 'PENDIENTE' ? { ...m, aprobado: true } : m,
+            );
+        this.localMotivos.set(normalizedMotivos);
         this.isLoading.set(false);
       },
       error: (err: { error?: { message?: string | string[] } }) => {
@@ -869,12 +1024,16 @@ export class PublicOrderViewComponent implements OnInit {
     );
   }
 
+  setAllMotivos(aprobado: boolean) {
+    if (this.orderData()?.orden.estaAprobada) return;
+    this.localMotivos.update((motivos) =>
+      motivos.map((m) => ({ ...m, aprobado }))
+    );
+  }
+
   toggleAprobarTodo() {
     if (this.orderData()?.orden.estaAprobada) return;
-    const current = this.todosAprobados();
-    this.localMotivos.update((motivos) =>
-      motivos.map((m) => ({ ...m, aprobado: !current }))
-    );
+    this.setAllMotivos(!this.todosAprobados());
   }
 
   // Métodos de firma táctil en Canvas (con soporte ResizeObserver)
@@ -1086,7 +1245,7 @@ export class PublicOrderViewComponent implements OnInit {
         error: (err: { status?: number; error?: { message?: string | string[] } }) => {
           this.isConfirming.set(false);
           if (err?.status === 0) {
-            this.confirmError.set('Sin conexión con el servidor. Verificá tu señal e intentá de nuevo.');
+            this.confirmError.set('Sin conexión a internet. Verificá tu señal e intentá de nuevo.');
             return;
           }
           if (err?.status === 409) {
@@ -1103,7 +1262,7 @@ export class PublicOrderViewComponent implements OnInit {
             this.confirmError.set(
               this.formatErrorMessage(
                 err?.error?.message,
-                'Ocurrió un problema en el servidor al registrar tu firma. Intentá nuevamente en unos segundos.',
+                'Ocurrió un problema al guardar tu firma. Intentá nuevamente en unos segundos.',
               ),
             );
             return;

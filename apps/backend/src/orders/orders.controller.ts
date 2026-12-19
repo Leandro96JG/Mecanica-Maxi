@@ -5,7 +5,9 @@ import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { ConfirmQuoteDto } from './dto/confirm-quote.dto';
 import {
+  AddAdditionalMotivoDto,
   CreateOrderPaymentDto,
+  UpdateMotivoEstadoDto,
   UpdateOrderBudgetDto,
   UpdateOrderDetailsDto,
   UpdateOrderStatusDto,
@@ -101,9 +103,9 @@ export class OrdersController {
     @Query('year') year?: string,
     @Query('month') month?: string,
   ) {
-    const now = new Date();
-    const y = year ? parseInt(year, 10) : now.getFullYear();
-    const m = month ? parseInt(month, 10) : now.getMonth() + 1;
+    const nowArg = new Date(Date.now() - 3 * 60 * 60 * 1000);
+    const y = year ? parseInt(year, 10) : nowArg.getUTCFullYear();
+    const m = month ? parseInt(month, 10) : nowArg.getUTCMonth() + 1;
     return this.ordersService.getMonthlyStats(y, m);
   }
 
@@ -117,9 +119,9 @@ export class OrdersController {
     @Query('year') year?: string,
     @Query('month') month?: string,
   ) {
-    const now = new Date();
-    const y = year ? parseInt(year, 10) : now.getFullYear();
-    const m = month ? parseInt(month, 10) : now.getMonth() + 1;
+    const nowArg = new Date(Date.now() - 3 * 60 * 60 * 1000);
+    const y = year ? parseInt(year, 10) : nowArg.getUTCFullYear();
+    const m = month ? parseInt(month, 10) : nowArg.getUTCMonth() + 1;
     const csv = await this.ordersService.exportMonthlyCsv(y, m);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader(
@@ -172,6 +174,29 @@ export class OrdersController {
   @ApiOperation({ summary: 'Eliminar cobro registrado en una orden' })
   async deleteOrderPayment(@Param('id') id: string, @Param('paymentId') paymentId: string) {
     return this.ordersService.deleteOrderPayment(id, paymentId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Patch(':id/motivos/:motivoId/estado')
+  @ApiOperation({ summary: 'Aprobar o rechazar un trabajo de la orden (incluso después de la firma del cliente)' })
+  async updateMotivoEstado(
+    @Param('id') id: string,
+    @Param('motivoId') motivoId: string,
+    @Body() dto: UpdateMotivoEstadoDto,
+  ) {
+    return this.ordersService.updateMotivoEstado(id, motivoId, dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Post(':id/motivos/adicional')
+  @ApiOperation({ summary: 'Agregar un trabajo adicional aprobado a una orden (conservando la firma original)' })
+  async addAdditionalMotivo(
+    @Param('id') id: string,
+    @Body() dto: AddAdditionalMotivoDto,
+  ) {
+    return this.ordersService.addAdditionalMotivo(id, dto);
   }
 
   @UseGuards(JwtAuthGuard)

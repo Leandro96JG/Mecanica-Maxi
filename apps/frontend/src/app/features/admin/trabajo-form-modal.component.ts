@@ -172,7 +172,7 @@ interface PendingNewPhoto {
             <label class="flex items-center justify-between gap-3 rounded-2xl bg-surface border border-border-subtle p-3 cursor-pointer">
               <div>
                 <p class="text-xs font-bold text-primary">Publicado en la web</p>
-                <p class="text-[11px] text-muted">Visible en landing y /trabajos</p>
+                <p class="text-[11px] text-muted">Visible en la página principal y en la galería</p>
               </div>
               <input
                 type="checkbox"

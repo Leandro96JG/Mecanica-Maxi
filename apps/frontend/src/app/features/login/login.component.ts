@@ -121,7 +121,7 @@ import { InteractiveDotGridComponent } from '../common/interactive-dot-grid.comp
           <div class="text-center mt-6 pt-4 border-t border-border-subtle">
             <a routerLink="/" class="text-xs font-sans text-muted hover:text-primary transition-colors inline-flex items-center gap-1">
               <i class="bx bx-arrow-back"></i>
-              <span>Volver a la Web Comercial</span>
+              <span>Volver al inicio</span>
             </a>
           </div>
         </div>
