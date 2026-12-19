@@ -1,7 +1,18 @@
-import { Component, ChangeDetectionStrategy, signal, inject } from '@angular/core';
+import { Component, ChangeDetectionStrategy, OnInit, signal, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { ThemeService } from '../../core/services/theme.service';
+import { TrabajosService } from '../../core/services/trabajos.service';
+import {
+  CategoriaTrabajo,
+  TrabajoPublico,
+  categoriaTrabajoLabel,
+  cloudinaryThumbUrl,
+  etapaFotoBadgeClass,
+  etapaFotoLabel,
+} from '../../core/models/trabajo.models';
 import { BrandLogoComponent } from '../common/brand-logo.component';
+import { TrabajoLightboxModalComponent } from '../common/trabajo-lightbox-modal.component';
 import { ScrollRevealDirective } from '../../core/directives/scroll-reveal.directive';
 import { TALLER_INFO, whatsappLink } from '../../core/config/taller.config';
 import { LOGO_PATHS, LOGO_VIEWBOX } from '../common/brand-logo.paths';
@@ -30,7 +41,7 @@ interface PilarConfianza {
 @Component({
   selector: 'app-public-landing',
   standalone: true,
-  imports: [RouterLink, BrandLogoComponent, ScrollRevealDirective, VehicleTrackerWidgetComponent, RequestTurnoModalComponent],
+  imports: [RouterLink, BrandLogoComponent, ScrollRevealDirective, VehicleTrackerWidgetComponent, RequestTurnoModalComponent, TrabajoLightboxModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:scroll)': 'onScroll()' },
   template: `
@@ -41,16 +52,21 @@ interface PilarConfianza {
         class="fixed inset-x-0 top-0 z-[60] transition-all duration-300"
         [class.nav-solid]="scrolled() || mobileMenuOpen()"
       >
-        <div class="mx-auto flex h-16 sm:h-20 max-w-6xl items-center justify-between gap-2 px-3 sm:px-6">
-          <a href="#inicio" class="min-w-0 shrink" [class.text-white]="!scrolled() && !mobileMenuOpen()" aria-label="Inicio">
+        <div class="mx-auto flex h-16 sm:h-20 max-w-6xl items-center justify-between gap-3 lg:gap-5 px-3 sm:px-6">
+          <a href="#inicio" class="min-w-0 shrink-0" [class.text-white]="!scrolled() && !mobileMenuOpen()" aria-label="Inicio">
             <app-brand-logo [compact]="true" [showSubtitle]="false" [variant]="scrolled() || mobileMenuOpen() ? 'auto' : 'dark'" />
           </a>
 
-          <nav class="hidden md:flex items-center gap-7 font-tech text-xs lg:text-sm font-semibold uppercase tracking-wider">
-            <a href="#seguimiento" class="nav-link" [class.text-white]="!scrolled()">Seguir mi auto</a>
-            <a href="#servicios" class="nav-link" [class.text-white]="!scrolled()">Servicios</a>
-            <a href="#presupuesto" class="nav-link" [class.text-white]="!scrolled()">Cómo funciona</a>
-            <a href="#ubicacion" class="nav-link" [class.text-white]="!scrolled()">Ubicación</a>
+          <nav class="hidden md:flex items-center gap-4 lg:gap-5 xl:gap-6 font-tech text-xs lg:text-[13px] font-semibold uppercase tracking-wider">
+            <a href="#seguimiento" class="nav-link whitespace-nowrap" [class.text-white]="!scrolled()">Seguir mi auto</a>
+            @if (trabajosRecientes().length > 0) {
+              <a href="#trabajos" class="nav-link whitespace-nowrap" [class.text-white]="!scrolled()">Trabajos</a>
+            } @else {
+              <a routerLink="/trabajos" class="nav-link whitespace-nowrap" [class.text-white]="!scrolled()">Trabajos</a>
+            }
+            <a href="#servicios" class="nav-link whitespace-nowrap" [class.text-white]="!scrolled()">Servicios</a>
+            <a href="#presupuesto" class="nav-link whitespace-nowrap" [class.text-white]="!scrolled()">Cómo funciona</a>
+            <a href="#ubicacion" class="nav-link whitespace-nowrap" [class.text-white]="!scrolled()">Ubicación</a>
           </nav>
 
           <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -101,6 +117,15 @@ interface PilarConfianza {
             >
               <span>Seguir mi auto por patente</span>
               <i class="bx bx-radar text-volt text-lg"></i>
+            </a>
+            <a
+              [routerLink]="trabajosRecientes().length > 0 ? null : '/trabajos'"
+              [attr.href]="trabajosRecientes().length > 0 ? '#trabajos' : null"
+              (click)="mobileMenuOpen.set(false)"
+              class="flex items-center justify-between rounded-xl px-3 py-2.5 font-tech text-sm font-bold uppercase tracking-wider text-primary hover:bg-elevated"
+            >
+              <span>Trabajos realizados</span>
+              <i class="bx bx-images text-volt text-lg"></i>
             </a>
             <a
               href="#servicios"
@@ -232,6 +257,89 @@ interface PilarConfianza {
           }
         </div>
       </div>
+
+      <!-- ============ TRABAJOS REALIZADOS ============ -->
+      @if (trabajosRecientes().length > 0) {
+        <section id="trabajos" class="relative py-20 sm:py-24 scroll-mt-20">
+          <div class="mx-auto max-w-6xl px-5 sm:px-6">
+            <div appScrollReveal class="mb-12 text-center">
+              <span class="font-tech text-xs font-bold uppercase tracking-[0.3em] text-volt">Galería real</span>
+              <h2 class="mt-3 font-tech text-3xl sm:text-5xl font-bold uppercase tracking-tight text-primary">
+                Trabajos realizados
+              </h2>
+              <div class="mx-auto mt-4 h-1 w-16 rounded-full bg-volt"></div>
+              <p class="mx-auto mt-4 max-w-xl text-sm sm:text-base text-secondary">
+                Fotos reales de arreglos, services y diagnósticos terminados en nuestro taller.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+              @for (item of trabajosRecientes(); track item.id; let i = $index) {
+                <article
+                  appScrollReveal
+                  [delay]="(i % 3) * 80"
+                  (click)="selectedTrabajo.set(item)"
+                  class="group rounded-2xl sm:rounded-3xl border border-border-subtle bg-card overflow-hidden hover:border-volt/50 transition-all duration-300 shadow-sm hover:shadow-xl flex flex-col cursor-pointer"
+                >
+                  <div class="relative aspect-[4/3] bg-elevated overflow-hidden">
+                    @if (trabajoCoverUrl(item); as img) {
+                      <img
+                        [src]="img"
+                        [alt]="item.titulo"
+                        class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        loading="lazy"
+                      />
+                    }
+                    <div class="absolute inset-x-3 top-3 flex items-center justify-between gap-2">
+                      <span class="px-2.5 py-1 rounded-full bg-black/70 backdrop-blur text-white text-[10px] font-tech font-bold uppercase tracking-wider">
+                        {{ categoriaLabel(item.categoria) }}
+                      </span>
+                      <span class="px-2.5 py-1 rounded-full bg-black/70 backdrop-blur text-white text-[11px] font-mono inline-flex items-center gap-1">
+                        <i class="bx bx-images text-sm"></i>
+                        {{ item.fotos.length }}
+                      </span>
+                    </div>
+                    @if (item.fotos[0]?.etiqueta; as etapa) {
+                      <span
+                        class="absolute bottom-3 left-3 px-2.5 py-0.5 rounded-full text-[10px] font-tech font-bold uppercase tracking-wider shadow"
+                        [class]="etapaBadgeClass(etapa)"
+                      >
+                        {{ etapaLabel(etapa) }}
+                      </span>
+                    }
+                  </div>
+                  <div class="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-2">
+                    <div>
+                      @if (item.vehiculo) {
+                        <p class="text-[11px] font-tech font-bold uppercase tracking-wider text-volt mb-1">
+                          {{ item.vehiculo }}
+                        </p>
+                      }
+                      <h3 class="font-tech text-base sm:text-lg font-bold leading-snug text-primary line-clamp-2">
+                        {{ item.titulo }}
+                      </h3>
+                    </div>
+                    <div class="pt-2 flex items-center justify-between text-xs font-tech font-bold uppercase tracking-wider text-muted group-hover:text-volt transition-colors">
+                      <span>Ver fotos</span>
+                      <i class="bx bx-right-arrow-alt text-lg"></i>
+                    </div>
+                  </div>
+                </article>
+              }
+            </div>
+
+            <div class="mt-10 text-center">
+              <a
+                routerLink="/trabajos"
+                class="inline-flex h-12 items-center gap-2 rounded-full bg-elevated hover:bg-volt hover:text-white border border-border-subtle px-7 font-tech text-xs sm:text-sm font-bold uppercase tracking-wider text-primary transition-colors"
+              >
+                <span>Ver biblioteca completa</span>
+                <i class="bx bx-right-arrow-alt text-xl"></i>
+              </a>
+            </div>
+          </div>
+        </section>
+      }
 
       <!-- ============ SERVICIOS ============ -->
       <section id="servicios" class="relative py-20 sm:py-24 scroll-mt-20">
@@ -453,6 +561,13 @@ interface PilarConfianza {
       @if (showTurnoModal()) {
         <app-request-turno-modal (close)="showTurnoModal.set(false)" />
       }
+
+      @if (selectedTrabajo(); as current) {
+        <app-trabajo-lightbox-modal
+          [trabajo]="current"
+          (closed)="selectedTrabajo.set(null)"
+        />
+      }
     </div>
   `,
   styles: [`
@@ -537,8 +652,9 @@ interface PilarConfianza {
     }
   `],
 })
-export class PublicLandingComponent {
+export class PublicLandingComponent implements OnInit {
   readonly themeService = inject(ThemeService);
+  private readonly trabajosService = inject(TrabajosService);
 
   protected readonly taller = TALLER_INFO;
   protected readonly logoPaths = LOGO_PATHS;
@@ -551,6 +667,8 @@ export class PublicLandingComponent {
   readonly scrolled = signal(false);
   readonly mobileMenuOpen = signal(false);
   readonly showTurnoModal = signal(false);
+  readonly trabajosRecientes = signal<TrabajoPublico[]>([]);
+  readonly selectedTrabajo = signal<TrabajoPublico | null>(null);
 
   readonly pilares: PilarConfianza[] = [
     { icon: 'bx-radar', valor: 'Tracking vivo', etiqueta: 'Estado por patente' },
@@ -576,6 +694,38 @@ export class PublicLandingComponent {
     { numero: '02', icon: 'bxl-whatsapp', titulo: 'Te llega el presupuesto', detalle: 'Por WhatsApp, con el detalle de cada trabajo.' },
     { numero: '03', icon: 'bx-pen', titulo: 'Aprobás y firmás', detalle: 'Elegís qué trabajos hacer y firmás desde el celular.' },
   ];
+
+  ngOnInit(): void {
+    void this.loadTrabajosRecientes();
+  }
+
+  private async loadTrabajosRecientes(): Promise<void> {
+    try {
+      const res = await firstValueFrom(
+        this.trabajosService.getPublicTrabajos({ limit: 6, page: 1 })
+      );
+      this.trabajosRecientes.set(res.items);
+    } catch {
+      this.trabajosRecientes.set([]);
+    }
+  }
+
+  trabajoCoverUrl(item: TrabajoPublico): string {
+    const cover = item.fotos.find((f) => f.esPortada) ?? item.fotos[0];
+    return cover ? cloudinaryThumbUrl(cover.url, 640, 480) : '';
+  }
+
+  categoriaLabel(categoria: CategoriaTrabajo): string {
+    return categoriaTrabajoLabel(categoria);
+  }
+
+  etapaLabel(etiqueta?: 'ANTES' | 'PROCESO' | 'DESPUES' | null): string {
+    return etapaFotoLabel(etiqueta);
+  }
+
+  etapaBadgeClass(etiqueta?: 'ANTES' | 'PROCESO' | 'DESPUES' | null): string {
+    return etapaFotoBadgeClass(etiqueta);
+  }
 
   onScroll(): void {
     const isScrolled = window.scrollY > 40;

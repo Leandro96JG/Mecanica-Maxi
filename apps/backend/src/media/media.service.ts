@@ -143,6 +143,32 @@ export class MediaService {
   }
 
   /**
+   * Sube un buffer genérico de imagen a Cloudinary (o Data URL en desarrollo).
+   */
+  async uploadImageBuffer(
+    buffer: Buffer,
+    folder: string,
+    mimetype?: string,
+  ): Promise<{ url: string; publicId: string; bytes: number }> {
+    const format: 'webp' | 'png' = mimetype === 'image/png' ? 'png' : 'webp';
+    return this.uploadBuffer(buffer, folder, format);
+  }
+
+  /**
+   * Elimina de forma best-effort un recurso de Cloudinary a partir de su publicId.
+   */
+  async destroyAsset(publicId: string): Promise<void> {
+    if (!this.isCloudinaryConfigured || !publicId || publicId.includes('/mock_')) {
+      return;
+    }
+    try {
+      await cloudinary.uploader.destroy(publicId);
+    } catch (err) {
+      this.logger.warn(`No se pudo eliminar ${publicId} en Cloudinary: ${String(err)}`);
+    }
+  }
+
+  /**
    * Sube una foto de evidencia tomada desde el celular del taller y la asocia a la orden.
    */
   async uploadEvidence(

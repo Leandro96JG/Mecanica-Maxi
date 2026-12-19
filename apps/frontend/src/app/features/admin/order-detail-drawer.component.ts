@@ -15,6 +15,10 @@ import { A11yModule } from '@angular/cdk/a11y';
 import { firstValueFrom } from 'rxjs';
 import { OrdersService } from '../../core/services/orders.service';
 import { MetodoPago, OrderCard } from '../../core/models/workshop.models';
+import {
+  buildClientWhatsAppUrl,
+  buildOrderWhatsAppMessage,
+} from '../../core/utils/whatsapp.utils';
 import { OrderStatusTimelineComponent } from '../common/order-status-timeline.component';
 import { SkeletonCardComponent } from '../common/skeleton-card.component';
 import { ConfirmDialogComponent } from '../common/confirm-dialog.component';
@@ -115,6 +119,34 @@ import { AdminWorkspaceService } from './admin-workspace.service';
                   {{ ord.observacionesRecepcion }}
                 </div>
               }
+
+              <div class="pt-2 border-t border-border-subtle grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <a
+                  [href]="whatsappUrl(ord)"
+                  target="_blank"
+                  rel="noopener"
+                  class="h-10 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <i class="bx bxl-whatsapp text-lg"></i>
+                  <span>WhatsApp</span>
+                </a>
+                <button
+                  type="button"
+                  (click)="copyOrderLink(ord)"
+                  class="h-10 px-3 rounded-xl bg-elevated hover:bg-border-subtle border border-border-subtle text-xs font-semibold text-primary flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <i class="bx bx-copy text-base text-volt"></i>
+                  <span>Copiar link</span>
+                </button>
+                <button
+                  type="button"
+                  (click)="publishToGallery(ord)"
+                  class="h-10 px-3 rounded-xl bg-volt/10 hover:bg-volt text-volt hover:text-white border border-volt/25 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <i class="bx bx-images text-base"></i>
+                  <span>A galería</span>
+                </button>
+              </div>
             </div>
 
             <!-- Resumen Financiero & Cobros / Señas (Fase 5) -->
@@ -313,6 +345,27 @@ export class OrderDetailDrawerComponent {
   orderId = input.required<string>();
   close = output<void>();
   orderUpdated = output<OrderCard>();
+
+  whatsappUrl(ord: OrderCard): string {
+    return buildClientWhatsAppUrl(
+      ord.cliente?.telefono,
+      buildOrderWhatsAppMessage(ord)
+    );
+  }
+
+  async copyOrderLink(ord: OrderCard): Promise<void> {
+    const link = `${window.location.origin}/orden/${ord.hashToken}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      this.ws.showToast('Link de orden copiado');
+    } catch {
+      this.ws.showToast('No se pudo copiar el link');
+    }
+  }
+
+  publishToGallery(ord: OrderCard): void {
+    this.ws.openCreateTrabajo(ord);
+  }
 
   readonly detail = signal<OrderCard | null>(null);
   readonly isLoading = signal(true);

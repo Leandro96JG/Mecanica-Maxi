@@ -175,7 +175,7 @@ interface PendingUpload {
             <!-- Etapa de la foto -->
             <div>
               <span class="block text-xs font-semibold text-secondary mb-1.5">Momento</span>
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 @for (st of stages; track st.value) {
                   <button
                     type="button"
@@ -303,7 +303,8 @@ export class OrderPhotosModalComponent {
   readonly stages: ReadonlyArray<{ value: TipoEvidenciaOption; label: string }> = [
     { value: 'INGRESO', label: 'Ingreso' },
     { value: 'DIAGNOSTICO', label: 'En revisión' },
-    { value: 'REPUESTO_DANIADO', label: 'Repuesto' },
+    { value: 'REPUESTO_DANIADO', label: 'Repuesto dañado' },
+    { value: 'REPUESTO_NUEVO', label: 'Repuesto nuevo' },
     { value: 'ENTREGA', label: 'Terminado' },
   ];
 

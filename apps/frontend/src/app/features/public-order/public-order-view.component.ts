@@ -15,6 +15,10 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { OrdersService, ConfirmPublicOrderResponse } from '../../core/services/orders.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { PublicOrderData, MotivoIngreso } from '../../core/models/order.model';
+import {
+  evidenciaTipoBadgeClass,
+  evidenciaTipoLabel,
+} from '../../core/models/trabajo.models';
 import { TALLER_INFO, whatsappLink } from '../../core/config/taller.config';
 import { BrandLogoComponent } from '../common/brand-logo.component';
 import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
@@ -218,7 +222,7 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
               <div class="flex items-center justify-between gap-2 mb-3">
                 <h3 class="font-display text-sm font-bold uppercase tracking-wider text-primary flex items-center gap-2">
                   <i class="bx bx-camera text-volt text-lg"></i>
-                  <span>Evidencias Fotográficas de Inspección</span>
+                  <span>Fotos y resultados del trabajo</span>
                 </h3>
                 <span class="text-[11px] font-mono text-muted">Tocá para ampliar</span>
               </div>
@@ -232,6 +236,12 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
                   >
                     <div class="relative overflow-hidden">
                       <img [src]="ev.url" [alt]="ev.descripcion || 'Evidencia del vehículo'" class="w-full h-36 object-cover transition-transform duration-300 group-hover:scale-105" />
+                      <span
+                        class="absolute left-2 top-2 px-2 py-0.5 rounded-full text-[9px] font-tech font-bold uppercase tracking-wider shadow"
+                        [class]="evidenceBadgeClass(ev.tipo)"
+                      >
+                        {{ evidenceStageLabel(ev.tipo) }}
+                      </span>
                       <span class="absolute right-2 bottom-2 h-7 w-7 rounded-full bg-black/60 text-white flex items-center justify-center text-sm opacity-90">
                         <i class="bx bx-zoom-in"></i>
                       </span>
@@ -595,10 +605,18 @@ import { SkeletonCardComponent } from '../common/skeleton-card.component';
               class="fixed inset-0 z-[80] bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4"
               (click)="closeLightbox()"
             >
-              <div class="w-full max-w-4xl flex items-center justify-between text-white mb-3" (click)="$event.stopPropagation()">
-                <span class="font-mono text-xs uppercase tracking-wider text-white/80">
-                  Foto {{ lightboxIndex()! + 1 }} de {{ data.evidencias.length }}
-                </span>
+              <div class="w-full max-w-4xl flex items-center justify-between gap-3 text-white mb-3" (click)="$event.stopPropagation()">
+                <div class="flex items-center gap-2">
+                  <span
+                    class="px-2.5 py-0.5 rounded-full text-[10px] font-tech font-bold uppercase tracking-wider"
+                    [class]="evidenceBadgeClass(photo.tipo)"
+                  >
+                    {{ evidenceStageLabel(photo.tipo) }}
+                  </span>
+                  <span class="font-mono text-xs uppercase tracking-wider text-white/80">
+                    Foto {{ lightboxIndex()! + 1 }} de {{ data.evidencias.length }}
+                  </span>
+                </div>
                 <button
                   type="button"
                   (click)="closeLightbox()"
@@ -653,6 +671,9 @@ export class PublicOrderViewComponent implements OnInit {
   readonly themeService = inject(ThemeService);
   private route = inject(ActivatedRoute);
   private ordersService = inject(OrdersService);
+
+  protected readonly evidenceStageLabel = evidenciaTipoLabel;
+  protected readonly evidenceBadgeClass = evidenciaTipoBadgeClass;
   private destroyRef = inject(DestroyRef);
 
   canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('signatureCanvas');

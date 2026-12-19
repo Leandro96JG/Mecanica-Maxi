@@ -19,6 +19,8 @@ import { OrderPhotosModalComponent } from './order-photos-modal.component';
 import { OrderBudgetModalComponent } from './order-budget-modal.component';
 import { OrderEditDetailsModalComponent } from './order-edit-details-modal.component';
 import { OrderDetailDrawerComponent } from './order-detail-drawer.component';
+import { OrderReadyModalComponent } from './order-ready-modal.component';
+import { TrabajoFormModalComponent } from './trabajo-form-modal.component';
 import { AdminWorkspaceService } from './admin-workspace.service';
 
 @Component({
@@ -36,6 +38,8 @@ import { AdminWorkspaceService } from './admin-workspace.service';
     OrderBudgetModalComponent,
     OrderEditDetailsModalComponent,
     OrderDetailDrawerComponent,
+    OrderReadyModalComponent,
+    TrabajoFormModalComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -73,6 +77,13 @@ import { AdminWorkspaceService } from './admin-workspace.service';
             >
               Fichero
             </a>
+            <a
+              routerLink="/admin/trabajos"
+              routerLinkActive="bg-volt text-white"
+              class="h-9 px-3.5 rounded-full text-xs xl:text-sm font-semibold flex items-center text-secondary hover:text-primary whitespace-nowrap transition-colors"
+            >
+              Trabajos
+            </a>
             @if (authService.isAdmin()) {
               <a
                 routerLink="/admin/metricas"
@@ -103,6 +114,17 @@ import { AdminWorkspaceService } from './admin-workspace.service';
                 <span class="hidden xl:inline">Instalar App</span>
               </button>
             }
+
+            <!-- Acceso móvil directo a Galería de Trabajos -->
+            <a
+              routerLink="/admin/trabajos"
+              routerLinkActive="!bg-volt !text-white !border-volt"
+              aria-label="Galería de Trabajos"
+              title="Galería de Trabajos"
+              class="lg:hidden h-10 w-10 rounded-xl bg-card hover:bg-elevated border border-border-subtle flex items-center justify-center text-primary transition-colors"
+            >
+              <i class="bx bx-images text-xl"></i>
+            </a>
 
             <!-- Acceso móvil directo a Equipo (solo ADMIN) -->
             @if (authService.isAdmin()) {
@@ -333,6 +355,26 @@ import { AdminWorkspaceService } from './admin-workspace.service';
         }
       }
 
+      @defer (when !!ws.readyOrderTarget()) {
+        @if (ws.readyOrderTarget(); as readyOrd) {
+          <app-order-ready-modal
+            [order]="readyOrd"
+            (close)="ws.closeReadyModal()"
+            (publishToGallery)="onPublishOrderFromReady($event)"
+          />
+        }
+      }
+
+      @defer (when !!ws.trabajoFormContext()) {
+        @if (ws.trabajoFormContext(); as ctx) {
+          <app-trabajo-form-modal
+            [context]="ctx"
+            (close)="ws.closeTrabajoForm()"
+            (saved)="onTrabajoSaved()"
+          />
+        }
+      }
+
       @if (ws.toastMessage()) {
         <div
           role="status"
@@ -423,5 +465,16 @@ export class AdminShellComponent implements OnInit {
       void this.ws.loadMonthlyStats();
     }
     this.ws.showToast('Pago actualizado');
+  }
+
+  onPublishOrderFromReady(order: OrderCard): void {
+    this.ws.closeReadyModal();
+    this.ws.openCreateTrabajo(order);
+  }
+
+  onTrabajoSaved(): void {
+    this.ws.closeTrabajoForm();
+    this.ws.notifyTrabajosChanged();
+    this.ws.showToast('Trabajo guardado en la galería');
   }
 }

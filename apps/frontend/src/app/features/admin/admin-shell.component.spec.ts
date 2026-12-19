@@ -63,6 +63,7 @@ describe('AdminShellComponent', () => {
     const el = fixture.nativeElement as HTMLElement;
 
     expect(getMonthlyStatsMock).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('a[href="/admin/trabajos"]')).toBeTruthy();
     expect(el.querySelector('a[href="/admin/metricas"]')).toBeTruthy();
     expect(el.querySelector('a[href="/admin/equipo"]')).toBeTruthy();
 
@@ -78,6 +79,7 @@ describe('AdminShellComponent', () => {
     const el = fixture.nativeElement as HTMLElement;
 
     expect(getMonthlyStatsMock).not.toHaveBeenCalled();
+    expect(el.querySelector('a[href="/admin/trabajos"]')).toBeTruthy();
     expect(el.querySelector('a[href="/admin/metricas"]')).toBeNull();
     expect(el.querySelector('a[href="/admin/equipo"]')).toBeNull();
   });

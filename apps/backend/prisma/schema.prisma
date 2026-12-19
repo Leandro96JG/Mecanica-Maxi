@@ -71,6 +71,24 @@ enum EstadoTurno {
   CANCELADO
 }
 
+enum CategoriaTrabajo {
+  MECANICA_GENERAL
+  SERVICE_ACEITE
+  FRENOS
+  TREN_DELANTERO
+  EMBRAGUE_CAJA
+  DIAGNOSTICO
+  ELECTRICIDAD
+  DISTRIBUCION
+  OTROS
+}
+
+enum EtapaFotoTrabajo {
+  ANTES
+  PROCESO
+  DESPUES
+}
+
 // -------------------------------------------------------------
 // MODELOS DE AUTENTICACIÓN Y USUARIOS
 // -------------------------------------------------------------
@@ -85,7 +103,8 @@ model Usuario {
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
-  ordenesAsignadas OrdenServicio[]
+  ordenesAsignadas   OrdenServicio[]
+  trabajosRealizados TrabajoRealizado[]
 
   @@map("usuarios")
 }
@@ -195,7 +214,8 @@ model OrdenServicio {
   motivos    MotivoIngreso[]
   evidencias EvidenciaFoto[]
   firma      FirmaCliente?
-  pagos      PagoOrden[]
+  pagos              PagoOrden[]
+  trabajosRealizados TrabajoRealizado[]
 
   @@index([codigoOrden])
   @@index([hashToken])
@@ -257,7 +277,8 @@ model EvidenciaFoto {
   altoPx      Int?
   createdAt   DateTime      @default(now())
 
-  orden OrdenServicio @relation(fields: [ordenId], references: [id], onDelete: Cascade)
+  orden         OrdenServicio @relation(fields: [ordenId], references: [id], onDelete: Cascade)
+  trabajosFotos TrabajoFoto[]
 
   @@index([ordenId])
   @@map("evidencias_fotos")
@@ -335,4 +356,50 @@ model CatalogoServicio {
 
   @@index([activo])
   @@map("catalogo_servicios")
+}
+
+// -------------------------------------------------------------
+// GALERÍA / BIBLIOTECA PÚBLICA DE TRABAJOS REALIZADOS
+// -------------------------------------------------------------
+
+model TrabajoRealizado {
+  id          String           @id @default(uuid())
+  titulo      String
+  descripcion String?          @db.Text
+  vehiculo    String?          // Ej: "VW Gol Trend 2018" (sin patente)
+  categoria   CategoriaTrabajo @default(MECANICA_GENERAL)
+  publicado   Boolean          @default(true)
+  destacado   Boolean          @default(false)
+  ordenId     String?          // Trazabilidad interna opcional (NUNCA expuesto públicamente)
+  creadoPorId String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  orden     OrdenServicio? @relation(fields: [ordenId], references: [id], onDelete: SetNull)
+  creadoPor Usuario?       @relation(fields: [creadoPorId], references: [id], onDelete: SetNull)
+  fotos     TrabajoFoto[]
+
+  @@index([publicado, destacado, createdAt(sort: Desc)])
+  @@index([categoria, publicado])
+  @@index([ordenId])
+  @@map("trabajos_realizados")
+}
+
+model TrabajoFoto {
+  id              String            @id @default(uuid())
+  trabajoId       String
+  url             String
+  publicId        String?           // Solo poblado si se subió directo a la galería
+  evidenciaFotoId String?           // Referencia a EvidenciaFoto cuando proviene de una orden
+  etiqueta        EtapaFotoTrabajo?
+  esPortada       Boolean           @default(false)
+  ordenVisual     Int               @default(0)
+  createdAt       DateTime          @default(now())
+
+  trabajo       TrabajoRealizado @relation(fields: [trabajoId], references: [id], onDelete: Cascade)
+  evidenciaFoto EvidenciaFoto?   @relation(fields: [evidenciaFotoId], references: [id], onDelete: Cascade)
+
+  @@index([trabajoId, ordenVisual])
+  @@index([evidenciaFotoId])
+  @@map("trabajos_fotos")
 }

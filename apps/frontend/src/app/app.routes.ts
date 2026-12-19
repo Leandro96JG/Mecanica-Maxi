@@ -13,6 +13,15 @@ export const routes: Routes = [
     data: { robots: 'index, follow' },
   },
   {
+    path: 'trabajos',
+    loadComponent: () =>
+      import('./features/public-trabajos/public-trabajos.component').then(
+        (m) => m.PublicTrabajosComponent
+      ),
+    title: 'Trabajos Realizados · Mecánica Gordillo',
+    data: { robots: 'index, follow' },
+  },
+  {
     path: 'login',
     loadComponent: () =>
       import('./features/login/login.component').then((m) => m.LoginComponent),
@@ -62,6 +71,14 @@ export const routes: Routes = [
             (m) => m.AdminFicheroTabComponent
           ),
         title: 'Fichero · Mecánica Gordillo',
+      },
+      {
+        path: 'trabajos',
+        loadComponent: () =>
+          import('./features/admin/admin-trabajos-tab.component').then(
+            (m) => m.AdminTrabajosTabComponent
+          ),
+        title: 'Trabajos · Mecánica Gordillo',
       },
       {
         path: 'metricas',

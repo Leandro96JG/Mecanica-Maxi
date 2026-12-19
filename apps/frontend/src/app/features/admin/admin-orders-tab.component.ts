@@ -8,6 +8,10 @@ import { AuthService } from '../../core/services/auth.service';
 import { OrdersService } from '../../core/services/orders.service';
 import { EstadoOrden } from '../../core/models/order.model';
 import { OrderCard } from '../../core/models/workshop.models';
+import {
+  buildClientWhatsAppUrl,
+  buildOrderWhatsAppMessage,
+} from '../../core/utils/whatsapp.utils';
 import { AdminWorkspaceService } from './admin-workspace.service';
 import { SkeletonCardComponent } from '../common/skeleton-card.component';
 import { ConfirmDialogComponent } from '../common/confirm-dialog.component';
@@ -314,6 +318,14 @@ export type OrderFilter =
                       <i class="bx bx-copy text-base text-volt"></i>
                       <span>Copiar link</span>
                     </button>
+                    <button
+                      type="button"
+                      (click)="openMenuOrderId.set(null); ws.openCreateTrabajo(ord)"
+                      class="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-primary hover:bg-elevated flex items-center gap-2 cursor-pointer"
+                    >
+                      <i class="bx bx-images text-base text-emerald-500"></i>
+                      <span>Publicar en galería</span>
+                    </button>
                     @if (ws.previousStatusOf(ord); as prev) {
                       <button
                         type="button"
@@ -481,7 +493,17 @@ export type OrderFilter =
                     <span>{{ statusUpdatingId() === ord.id ? '...' : 'Marcar entregado' }}</span>
                   </button>
                 </div>
-              } @else if (ord.estado !== 'ENTREGADO' && ord.estado !== 'CANCELADO') {
+              } @else if (ord.estado === 'ENTREGADO') {
+                <a
+                  [href]="whatsappUrl(ord)"
+                  target="_blank"
+                  rel="noopener"
+                  class="h-11 rounded-xl bg-emerald-500/15 hover:bg-emerald-600 text-emerald-600 dark:text-emerald-400 hover:text-white border border-emerald-500/30 text-sm font-bold flex items-center justify-center gap-2 transition-colors"
+                >
+                  <i class="bx bxl-whatsapp text-xl"></i>
+                  <span>Reenviar resumen por WhatsApp</span>
+                </a>
+              } @else if (ord.estado !== 'CANCELADO') {
                 <a
                   [href]="whatsappUrl(ord)"
                   target="_blank"
@@ -867,6 +889,9 @@ export class AdminOrdersTabComponent {
       if (this.authService.isAdmin()) {
         void this.ws.loadMonthlyStats();
       }
+      if (nextStatus === 'LISTO') {
+        this.ws.openReadyModal(updated);
+      }
     } catch {
       this.ws.showToast('No se pudo actualizar el estado de la orden');
     } finally {
@@ -879,24 +904,10 @@ export class AdminOrdersTabComponent {
   }
 
   whatsappUrl(order: OrderCard): string {
-    const link = `${window.location.origin}/orden/${order.hashToken}`;
-    const nombre = order.cliente?.nombre?.trim();
-    const auto = [order.vehiculo?.marca, order.vehiculo?.modelo].filter(Boolean).join(' ');
-    const patente = order.vehiculo?.patente ? ` (${order.vehiculo.patente})` : '';
-    const hasBudget = this.ws.hasMotivos(order);
-
-    let text: string;
-    if (order.estado === 'LISTO') {
-      text = `Hola${nombre ? ' ' + nombre : ''}! Tu ${auto || 'vehículo'}${patente} ya está listo para retirar en Mecánica Gordillo. Podés ver el detalle acá: ${link}`;
-    } else if (hasBudget) {
-      text = `Hola${nombre ? ' ' + nombre : ''}! Te mando el presupuesto de tu ${auto || 'vehículo'}${patente}. Podés verlo y aprobarlo desde acá: ${link}`;
-    } else {
-      text = `Hola${nombre ? ' ' + nombre : ''}! Registramos el ingreso de tu ${auto || 'vehículo'}${patente} en Mecánica Gordillo. Podés seguir el estado acá: ${link}`;
-    }
-
-    const digits = (order.cliente?.telefono ?? '').replace(/\D/g, '').replace(/^0+/, '');
-    const phone = digits ? (digits.startsWith('54') ? digits : `549${digits}`) : '';
-    return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+    return buildClientWhatsAppUrl(
+      order.cliente?.telefono,
+      buildOrderWhatsAppMessage(order)
+    );
   }
 
   getOrderListBadge(ord: OrderCard): string {

@@ -11,6 +11,13 @@ import {
   VehicleSummary,
 } from '../../core/models/workshop.models';
 import { EstadoOrden } from '../../core/models/order.model';
+import { TrabajoAdmin } from '../../core/models/trabajo.models';
+
+export interface TrabajoFormContext {
+  mode: 'create' | 'edit';
+  trabajo?: TrabajoAdmin;
+  fromOrder?: OrderCard;
+}
 
 export interface NewOrderPrefill {
   patente?: string;
@@ -68,6 +75,9 @@ export class AdminWorkspaceService {
   readonly showPhotosModal = signal<boolean>(false);
   readonly showBudgetModal = signal<boolean>(false);
   readonly editDetailsTarget = signal<EditDetailsTarget | null>(null);
+  readonly readyOrderTarget = signal<OrderCard | null>(null);
+  readonly trabajoFormContext = signal<TrabajoFormContext | null>(null);
+  readonly trabajosRefreshTick = signal<number>(0);
 
   // Toast
   readonly toastMessage = signal<string>('');
@@ -236,6 +246,30 @@ export class AdminWorkspaceService {
 
   openEditDetails(target: EditDetailsTarget): void {
     this.editDetailsTarget.set(target);
+  }
+
+  openReadyModal(order: OrderCard): void {
+    this.readyOrderTarget.set(order);
+  }
+
+  closeReadyModal(): void {
+    this.readyOrderTarget.set(null);
+  }
+
+  openCreateTrabajo(fromOrder?: OrderCard): void {
+    this.trabajoFormContext.set({ mode: 'create', fromOrder });
+  }
+
+  openEditTrabajo(trabajo: TrabajoAdmin): void {
+    this.trabajoFormContext.set({ mode: 'edit', trabajo });
+  }
+
+  closeTrabajoForm(): void {
+    this.trabajoFormContext.set(null);
+  }
+
+  notifyTrabajosChanged(): void {
+    this.trabajosRefreshTick.update((n) => n + 1);
   }
 
   showToast(msg: string): void {
