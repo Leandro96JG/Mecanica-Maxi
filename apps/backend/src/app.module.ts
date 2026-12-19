@@ -11,8 +11,6 @@ import { MediaModule } from './media/media.module';
 import { CatalogoModule } from './catalogo/catalogo.module';
 import { TurnosModule } from './turnos/turnos.module';
 import { UsersModule } from './users/users.module';
-import { PushModule } from './push/push.module';
-import { AnunciosModule } from './anuncios/anuncios.module';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 
 @Module({
@@ -29,8 +27,6 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
     CatalogoModule,
     TurnosModule,
     UsersModule,
-    PushModule,
-    AnunciosModule,
   ],
   controllers: [AppController],
   providers: [

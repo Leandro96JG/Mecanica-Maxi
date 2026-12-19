@@ -7,7 +7,6 @@ import { AuthService } from '../../core/services/auth.service';
 import { OrdersService } from '../../core/services/orders.service';
 import { WorkshopService } from '../../core/services/workshop.service';
 import { PwaService } from '../../core/services/pwa.service';
-import { AnunciosService } from '../../core/services/anuncios.service';
 import { AdminWorkspaceService } from './admin-workspace.service';
 
 describe('AdminShellComponent', () => {
@@ -50,12 +49,6 @@ describe('AdminShellComponent', () => {
             applyUpdate: vi.fn(),
           },
         },
-        {
-          provide: AnunciosService,
-          useValue: {
-            getAdminAnuncios: vi.fn().mockReturnValue(of({ items: [], pendingDraftsCount: 2 })),
-          },
-        },
       ],
     }).compileComponents();
 
@@ -70,7 +63,6 @@ describe('AdminShellComponent', () => {
     const el = fixture.nativeElement as HTMLElement;
 
     expect(getMonthlyStatsMock).toHaveBeenCalledTimes(1);
-    expect(el.querySelector('a[href="/admin/anuncios"]')).toBeTruthy();
     expect(el.querySelector('a[href="/admin/metricas"]')).toBeTruthy();
     expect(el.querySelector('a[href="/admin/equipo"]')).toBeTruthy();
 
@@ -81,12 +73,11 @@ describe('AdminShellComponent', () => {
     expect(toast?.textContent).toContain('Orden guardada');
   });
 
-  it('oculta Números/Equipo pero mantiene Anuncios visible para MECANICO', async () => {
+  it('oculta Números/Equipo y no solicita métricas para MECANICO', async () => {
     const { fixture, getMonthlyStatsMock } = await setup('MECANICO');
     const el = fixture.nativeElement as HTMLElement;
 
     expect(getMonthlyStatsMock).not.toHaveBeenCalled();
-    expect(el.querySelector('a[href="/admin/anuncios"]')).toBeTruthy();
     expect(el.querySelector('a[href="/admin/metricas"]')).toBeNull();
     expect(el.querySelector('a[href="/admin/equipo"]')).toBeNull();
   });

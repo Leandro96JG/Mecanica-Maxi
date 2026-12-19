@@ -20,7 +20,6 @@ import { BrandLogoComponent } from '../common/brand-logo.component';
 import { OrderPdfModalComponent } from '../common/order-pdf-modal.component';
 import { OrderStatusTimelineComponent } from '../common/order-status-timeline.component';
 import { SkeletonCardComponent } from '../common/skeleton-card.component';
-import { PushOptinCardComponent } from '../common/push-optin-card.component';
 
 @Component({
   selector: 'app-public-order-view',
@@ -32,7 +31,6 @@ import { PushOptinCardComponent } from '../common/push-optin-card.component';
     OrderPdfModalComponent,
     OrderStatusTimelineComponent,
     SkeletonCardComponent,
-    PushOptinCardComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -584,10 +582,6 @@ import { PushOptinCardComponent } from '../common/push-optin-card.component';
             </div>
           }
           }
-
-          <div class="mt-6">
-            <app-push-optin-card variant="order" />
-          </div>
 
           @if (showPdfModal() && pdfOrderPayload()) {
             <app-order-pdf-modal

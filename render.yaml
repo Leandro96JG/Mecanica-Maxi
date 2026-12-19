@@ -33,9 +33,3 @@ services:
         value: "+5493804201750"
       - key: TALLER_DIRECCION
         value: Barrio Argentino, entre calle Cdad de San Rafael y Pcia de Formosa, La Rioja, Argentina
-      - key: VAPID_PUBLIC_KEY
-        sync: false
-      - key: VAPID_PRIVATE_KEY
-        sync: false
-      - key: VAPID_SUBJECT
-        value: mailto:maxi@mecanicagordillo.com

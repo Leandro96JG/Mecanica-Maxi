@@ -1,24 +1,12 @@
-import {
-  Component,
-  ChangeDetectionStrategy,
-  DestroyRef,
-  OnInit,
-  signal,
-  inject,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Component, ChangeDetectionStrategy, signal, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { ThemeService } from '../../core/services/theme.service';
-import { AuthService } from '../../core/services/auth.service';
-import { AnunciosService } from '../../core/services/anuncios.service';
-import { PushNotificationService } from '../../core/services/push-notification.service';
 import { BrandLogoComponent } from '../common/brand-logo.component';
 import { ScrollRevealDirective } from '../../core/directives/scroll-reveal.directive';
 import { TALLER_INFO, whatsappLink } from '../../core/config/taller.config';
 import { LOGO_PATHS, LOGO_VIEWBOX } from '../common/brand-logo.paths';
 import { VehicleTrackerWidgetComponent } from './vehicle-tracker-widget.component';
 import { RequestTurnoModalComponent } from './request-turno-modal.component';
-import { AnnouncementsDrawerComponent } from './announcements-drawer.component';
 
 interface Servicio {
   icon: string;
@@ -42,14 +30,7 @@ interface PilarConfianza {
 @Component({
   selector: 'app-public-landing',
   standalone: true,
-  imports: [
-    RouterLink,
-    BrandLogoComponent,
-    ScrollRevealDirective,
-    VehicleTrackerWidgetComponent,
-    RequestTurnoModalComponent,
-    AnnouncementsDrawerComponent,
-  ],
+  imports: [RouterLink, BrandLogoComponent, ScrollRevealDirective, VehicleTrackerWidgetComponent, RequestTurnoModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:scroll)': 'onScroll()' },
   template: `
@@ -60,37 +41,6 @@ interface PilarConfianza {
         class="fixed inset-x-0 top-0 z-[60] transition-all duration-300"
         [class.nav-solid]="scrolled() || mobileMenuOpen()"
       >
-        @if (anunciosService.featuredBanner(); as banner) {
-          <div class="bg-volt text-white border-b border-white/15">
-            <div class="mx-auto max-w-6xl px-3 sm:px-6 py-2 flex items-center justify-between gap-2 text-xs">
-              <button
-                type="button"
-                (click)="openNovedades(banner.id)"
-                class="flex items-center gap-2 min-w-0 text-left cursor-pointer group"
-              >
-                <span class="px-2 py-0.5 rounded bg-black/25 font-tech text-[10px] font-bold uppercase tracking-wider shrink-0">
-                  {{ banner.tipo }}
-                </span>
-                <span class="font-semibold truncate group-hover:underline">
-                  {{ banner.titulo }}
-                </span>
-                <span class="hidden sm:inline text-white/85 truncate">
-                  — {{ banner.mensaje }}
-                </span>
-                <i class="bx bx-chevron-right text-base shrink-0"></i>
-              </button>
-              <button
-                type="button"
-                (click)="anunciosService.dismissBanner(banner.id)"
-                aria-label="Ocultar anuncio"
-                class="h-7 w-7 rounded-full hover:bg-black/20 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
-              >
-                <i class="bx bx-x text-lg"></i>
-              </button>
-            </div>
-          </div>
-        }
-
         <div class="mx-auto flex h-16 sm:h-20 max-w-6xl items-center justify-between gap-2 px-3 sm:px-6">
           <a href="#inicio" class="min-w-0 shrink" [class.text-white]="!scrolled() && !mobileMenuOpen()" aria-label="Inicio">
             <app-brand-logo [compact]="true" [showSubtitle]="false" [variant]="scrolled() || mobileMenuOpen() ? 'auto' : 'dark'" />
@@ -104,23 +54,6 @@ interface PilarConfianza {
           </nav>
 
           <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button
-              type="button"
-              (click)="openNovedades()"
-              aria-label="Novedades y anuncios del taller"
-              class="relative h-9 w-9 sm:h-10 sm:w-10 rounded-full flex items-center justify-center transition-colors cursor-pointer"
-              [class]="scrolled() || mobileMenuOpen() ? 'bg-elevated text-primary hover:bg-border-subtle' : 'bg-white/10 text-white hover:bg-white/20 backdrop-blur'"
-            >
-              <i class="bx bx-bell text-base sm:text-lg"></i>
-              @if (anunciosService.unseenCount() > 0) {
-                <span class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-volt text-white font-mono text-[10px] font-bold flex items-center justify-center shadow">
-                  {{ anunciosService.unseenCount() }}
-                </span>
-              } @else if (anunciosService.publicAnuncios().length > 0) {
-                <span class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-volt"></span>
-              }
-            </button>
-
             <button
               type="button"
               (click)="themeService.toggleTheme()"
@@ -206,14 +139,7 @@ interface PilarConfianza {
       </header>
 
       <!-- ============ HERO + SEGUIMIENTO RÁPIDO ============ -->
-      <section
-        id="inicio"
-        class="relative min-h-[100svh] flex items-center justify-center overflow-hidden bg-carbon pb-16 sm:pb-20"
-        [class.pt-24]="!anunciosService.featuredBanner()"
-        [class.sm:pt-28]="!anunciosService.featuredBanner()"
-        [class.pt-32]="!!anunciosService.featuredBanner()"
-        [class.sm:pt-36]="!!anunciosService.featuredBanner()"
-      >
+      <section id="inicio" class="relative min-h-[100svh] flex items-center justify-center overflow-hidden bg-carbon pt-24 pb-16 sm:pt-28 sm:pb-20">
         <img
           src="/images/hero-taller.jpg"
           alt="Taller mecánico Mecánica Gordillo"
@@ -524,21 +450,8 @@ interface PilarConfianza {
         <i class="bx bxl-whatsapp text-2xl"></i>
       </a>
 
-      @if (showNovedadesDrawer()) {
-        <app-announcements-drawer
-          [anuncios]="anunciosService.publicAnuncios()"
-          [loading]="anunciosService.loadingPublic()"
-          [highlightedId]="highlightedAnuncioId()"
-          (closed)="showNovedadesDrawer.set(false)"
-          (requestTurno)="openTurnoFromAnuncio($event)"
-        />
-      }
-
       @if (showTurnoModal()) {
-        <app-request-turno-modal
-          [initialMotivo]="turnoInitialMotivo()"
-          (close)="closeTurnoModal()"
-        />
+        <app-request-turno-modal (close)="showTurnoModal.set(false)" />
       }
     </div>
   `,
@@ -624,14 +537,8 @@ interface PilarConfianza {
     }
   `],
 })
-export class PublicLandingComponent implements OnInit {
+export class PublicLandingComponent {
   readonly themeService = inject(ThemeService);
-  readonly anunciosService = inject(AnunciosService);
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly authService = inject(AuthService);
-  private readonly pushService = inject(PushNotificationService);
 
   protected readonly taller = TALLER_INFO;
   protected readonly logoPaths = LOGO_PATHS;
@@ -644,56 +551,6 @@ export class PublicLandingComponent implements OnInit {
   readonly scrolled = signal(false);
   readonly mobileMenuOpen = signal(false);
   readonly showTurnoModal = signal(false);
-  readonly turnoInitialMotivo = signal('');
-  readonly showNovedadesDrawer = signal(false);
-  readonly highlightedAnuncioId = signal<string | null>(null);
-
-  ngOnInit(): void {
-    void this.pushService.status();
-    this.anunciosService
-      .loadPublicAnuncios()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe();
-
-    this.route.queryParamMap
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((params) => {
-        if (params.get('source') === 'pwa') {
-          if (this.authService.isAuthenticated()) {
-            void this.router.navigateByUrl('/admin/taller', { replaceUrl: true });
-            return;
-          }
-          const anuncioParam = params.get('anuncio');
-          void this.router.navigate([], {
-            relativeTo: this.route,
-            replaceUrl: true,
-            queryParams: anuncioParam ? { anuncio: anuncioParam } : {},
-          });
-        }
-
-        const anuncioId = params.get('anuncio');
-        if (anuncioId) {
-          this.openNovedades(anuncioId);
-        }
-      });
-  }
-
-  openNovedades(highlightId?: string): void {
-    this.highlightedAnuncioId.set(highlightId ?? null);
-    this.showNovedadesDrawer.set(true);
-    this.anunciosService.markAllPublicSeen();
-  }
-
-  openTurnoFromAnuncio(motivo: string): void {
-    this.showNovedadesDrawer.set(false);
-    this.turnoInitialMotivo.set(motivo);
-    this.showTurnoModal.set(true);
-  }
-
-  closeTurnoModal(): void {
-    this.showTurnoModal.set(false);
-    this.turnoInitialMotivo.set('');
-  }
 
   readonly pilares: PilarConfianza[] = [
     { icon: 'bx-radar', valor: 'Tracking vivo', etiqueta: 'Estado por patente' },
