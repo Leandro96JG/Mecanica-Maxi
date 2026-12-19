@@ -11,19 +11,19 @@
   "theme_color": "#0A0B0D",
   "icons": [
     {
-      "src": "/icons/icon-192x192.png",
+      "src": "/icons/icon-192x192.png?v=2",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-512x512.png",
+      "src": "/icons/icon-512x512.png?v=2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-maskable-512x512.png",
+      "src": "/icons/icon-maskable-512x512.png?v=2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -34,19 +34,19 @@
       "name": "Taller",
       "short_name": "Taller",
       "url": "/admin/taller",
-      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "/icons/icon-192x192.png?v=2", "sizes": "192x192", "type": "image/png" }]
     },
     {
       "name": "Turnos",
       "short_name": "Turnos",
       "url": "/admin/turnos",
-      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "/icons/icon-192x192.png?v=2", "sizes": "192x192", "type": "image/png" }]
     },
     {
       "name": "Fichero",
       "short_name": "Fichero",
       "url": "/admin/fichero",
-      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "/icons/icon-192x192.png?v=2", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }
