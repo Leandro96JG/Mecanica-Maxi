@@ -83,4 +83,19 @@ describe('AdminShellComponent', () => {
     expect(el.querySelector('a[href="/admin/metricas"]')).toBeNull();
     expect(el.querySelector('a[href="/admin/equipo"]')).toBeNull();
   });
+
+  it('limpia el estado de modales/drawers al destruirse el shell', async () => {
+    const { fixture } = await setup('ADMIN');
+    const ws = TestBed.inject(AdminWorkspaceService);
+
+    ws.openCreateTrabajo();
+    ws.drawerOrderId.set('ord-1');
+    expect(ws.trabajoFormContext()).not.toBeNull();
+    expect(ws.drawerOrderId()).toBe('ord-1');
+
+    fixture.destroy();
+
+    expect(ws.trabajoFormContext()).toBeNull();
+    expect(ws.drawerOrderId()).toBeNull();
+  });
 });

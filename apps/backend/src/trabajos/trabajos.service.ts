@@ -148,6 +148,7 @@ export class TrabajosService {
   }
 
   async findAdmin(query: ListTrabajosAdminQueryDto) {
+    const limit = Math.min(200, Math.max(1, query.limit ?? 100));
     const search = query.q?.trim();
     const where: Prisma.TrabajoRealizadoWhereInput = {};
 
@@ -173,6 +174,7 @@ export class TrabajosService {
       where,
       select: ADMIN_TRABAJO_SELECT,
       orderBy: [{ destacado: 'desc' }, { createdAt: 'desc' }],
+      take: limit,
     });
   }
 
@@ -300,38 +302,53 @@ export class TrabajosService {
       file.mimetype,
     );
 
-    const shouldBeCover = existingCount === 0 || options.esPortada === true;
-
-    return this.prisma.$transaction(async (tx) => {
-      if (shouldBeCover && existingCount > 0) {
-        await tx.trabajoFoto.updateMany({
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const currentCount = await tx.trabajoFoto.count({
           where: { trabajoId },
-          data: { esPortada: false },
         });
-      }
 
-      return tx.trabajoFoto.create({
-        data: {
-          trabajoId,
-          url: uploaded.url,
-          publicId: uploaded.publicId,
-          evidenciaFotoId: null,
-          etiqueta: options.etiqueta ?? null,
-          esPortada: shouldBeCover,
-          ordenVisual: existingCount,
-        },
-        select: {
-          id: true,
-          url: true,
-          publicId: true,
-          evidenciaFotoId: true,
-          etiqueta: true,
-          esPortada: true,
-          ordenVisual: true,
-          createdAt: true,
-        },
+        if (currentCount >= MAX_FOTOS_POR_TRABAJO) {
+          throw new BadRequestException(
+            `Este trabajo ya alcanzó el límite máximo de ${MAX_FOTOS_POR_TRABAJO} fotos.`,
+          );
+        }
+
+        const shouldBeCover = currentCount === 0 || options.esPortada === true;
+
+        if (shouldBeCover && currentCount > 0) {
+          await tx.trabajoFoto.updateMany({
+            where: { trabajoId },
+            data: { esPortada: false },
+          });
+        }
+
+        return tx.trabajoFoto.create({
+          data: {
+            trabajoId,
+            url: uploaded.url,
+            publicId: uploaded.publicId,
+            evidenciaFotoId: null,
+            etiqueta: options.etiqueta ?? null,
+            esPortada: shouldBeCover,
+            ordenVisual: currentCount,
+          },
+          select: {
+            id: true,
+            url: true,
+            publicId: true,
+            evidenciaFotoId: true,
+            etiqueta: true,
+            esPortada: true,
+            ordenVisual: true,
+            createdAt: true,
+          },
+        });
       });
-    });
+    } catch (err) {
+      await this.mediaService.destroyAsset(uploaded.publicId);
+      throw err;
+    }
   }
 
   async update(id: string, dto: UpdateTrabajoDto) {
@@ -375,8 +392,15 @@ export class TrabajosService {
 
     const fotoUpdates = dto.fotos ?? [];
     if (fotoUpdates.length > 0) {
+      const seenIds = new Set<string>();
       const validIds = new Set(existing.fotos.map((f) => f.id));
       for (const item of fotoUpdates) {
+        if (seenIds.has(item.id)) {
+          throw new BadRequestException(
+            'No se pueden repetir fotos en la actualización.',
+          );
+        }
+        seenIds.add(item.id);
         if (!validIds.has(item.id)) {
           throw new BadRequestException(
             'Una o más fotos no pertenecen a este trabajo.',

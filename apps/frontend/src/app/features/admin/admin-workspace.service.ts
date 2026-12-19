@@ -272,6 +272,19 @@ export class AdminWorkspaceService {
     this.trabajosRefreshTick.update((n) => n + 1);
   }
 
+  resetOverlayState(): void {
+    this.selectedOrder.set(null);
+    this.drawerOrderId.set(null);
+    this.showNewOrderModal.set(false);
+    this.newOrderPrefill.set(null);
+    this.showPdfModal.set(false);
+    this.showPhotosModal.set(false);
+    this.showBudgetModal.set(false);
+    this.editDetailsTarget.set(null);
+    this.readyOrderTarget.set(null);
+    this.trabajoFormContext.set(null);
+  }
+
   showToast(msg: string): void {
     if (this.toastTimer) clearTimeout(this.toastTimer);
     this.toastMessage.set(msg);

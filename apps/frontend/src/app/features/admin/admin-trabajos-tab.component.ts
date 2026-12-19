@@ -1,11 +1,11 @@
 import {
   Component,
   ChangeDetectionStrategy,
-  OnInit,
   computed,
   effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -162,14 +162,14 @@ import { AdminWorkspaceService } from './admin-workspace.service';
                 <div class="absolute inset-x-2.5 top-2.5 flex items-center justify-between gap-2">
                   <span
                     class="px-2 py-0.5 rounded-full text-[10px] font-tech font-bold uppercase tracking-wider"
-                    [class]="item.publicado && item.fotos.length > 0 ? 'bg-emerald-600 text-white' : 'bg-zinc-900/80 text-zinc-200'"
+                    [class]="item.publicado && fotosCount(item) > 0 ? 'bg-emerald-600 text-white' : 'bg-zinc-900/80 text-zinc-200'"
                   >
-                    {{ item.publicado ? (item.fotos.length > 0 ? 'Publicado' : 'Sin fotos') : 'Oculto' }}
+                    {{ item.publicado ? (fotosCount(item) > 0 ? 'Publicado' : 'Sin fotos') : 'Oculto' }}
                   </span>
 
                   <button
                     type="button"
-                    [disabled]="togglingId() === item.id"
+                    [disabled]="isToggling(item.id)"
                     (click)="toggleDestacado(item)"
                     [title]="item.destacado ? 'Quitar destacado' : 'Destacar trabajo'"
                     class="h-8 w-8 rounded-full bg-black/65 hover:bg-black text-white flex items-center justify-center cursor-pointer disabled:opacity-50"
@@ -180,7 +180,7 @@ import { AdminWorkspaceService } from './admin-workspace.service';
 
                 <span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-mono inline-flex items-center gap-1">
                   <i class="bx bx-images text-xs"></i>
-                  {{ item.fotos.length }}
+                  {{ fotosCount(item) }}
                 </span>
               </div>
 
@@ -208,7 +208,7 @@ import { AdminWorkspaceService } from './admin-workspace.service';
                 <div class="pt-3 border-t border-border-subtle flex items-center justify-between gap-1.5">
                   <button
                     type="button"
-                    [disabled]="togglingId() === item.id"
+                    [disabled]="isToggling(item.id)"
                     (click)="togglePublicado(item)"
                     class="h-8 px-3 rounded-lg text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50"
                     [class]="item.publicado ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500/25' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/25'"
@@ -264,7 +264,7 @@ import { AdminWorkspaceService } from './admin-workspace.service';
     }
   `,
 })
-export class AdminTrabajosTabComponent implements OnInit {
+export class AdminTrabajosTabComponent {
   readonly authService = inject(AuthService);
   readonly ws = inject(AdminWorkspaceService);
   private readonly trabajosService = inject(TrabajosService);
@@ -278,7 +278,7 @@ export class AdminTrabajosTabComponent implements OnInit {
 
   readonly items = signal<TrabajoAdmin[]>([]);
   readonly loading = signal(true);
-  readonly togglingId = signal<string | null>(null);
+  readonly togglingIds = signal<ReadonlySet<string>>(new Set());
   readonly confirmDeleteTarget = signal<TrabajoAdmin | null>(null);
   readonly deleting = signal(false);
 
@@ -310,36 +310,52 @@ export class AdminTrabajosTabComponent implements OnInit {
     });
   });
 
-  private initialized = false;
+  private loadSeq = 0;
 
   constructor() {
     effect(() => {
       this.ws.trabajosRefreshTick();
-      if (this.initialized) {
+      untracked(() => {
         void this.loadItems();
-      }
+      });
     });
   }
 
-  ngOnInit(): void {
-    this.initialized = true;
-    void this.loadItems();
+  isToggling(id: string): boolean {
+    return this.togglingIds().has(id);
+  }
+
+  private setToggling(id: string, busy: boolean): void {
+    this.togglingIds.update((prev) => {
+      const next = new Set(prev);
+      if (busy) {
+        next.add(id);
+      } else {
+        next.delete(id);
+      }
+      return next;
+    });
   }
 
   async loadItems(): Promise<void> {
+    const seq = ++this.loadSeq;
     this.loading.set(true);
     try {
       const list = await firstValueFrom(this.trabajosService.getAdminTrabajos());
+      if (seq !== this.loadSeq) return;
       this.items.set(list);
     } catch {
+      if (seq !== this.loadSeq) return;
       this.ws.showToast('No se pudieron cargar los trabajos de la galería');
     } finally {
-      this.loading.set(false);
+      if (seq === this.loadSeq) {
+        this.loading.set(false);
+      }
     }
   }
 
   async togglePublicado(item: TrabajoAdmin): Promise<void> {
-    this.togglingId.set(item.id);
+    this.setToggling(item.id, true);
     try {
       const updated = await firstValueFrom(
         this.trabajosService.updateTrabajo(item.id, { publicado: !item.publicado })
@@ -349,12 +365,12 @@ export class AdminTrabajosTabComponent implements OnInit {
     } catch {
       this.ws.showToast('No se pudo actualizar la visibilidad');
     } finally {
-      this.togglingId.set(null);
+      this.setToggling(item.id, false);
     }
   }
 
   async toggleDestacado(item: TrabajoAdmin): Promise<void> {
-    this.togglingId.set(item.id);
+    this.setToggling(item.id, true);
     try {
       const updated = await firstValueFrom(
         this.trabajosService.updateTrabajo(item.id, { destacado: !item.destacado })
@@ -364,7 +380,7 @@ export class AdminTrabajosTabComponent implements OnInit {
     } catch {
       this.ws.showToast('No se pudo actualizar el destacado');
     } finally {
-      this.togglingId.set(null);
+      this.setToggling(item.id, false);
     }
   }
 
@@ -396,8 +412,13 @@ export class AdminTrabajosTabComponent implements OnInit {
     }
   }
 
+  fotosCount(item: TrabajoAdmin): number {
+    return Array.isArray(item.fotos) ? item.fotos.length : 0;
+  }
+
   coverUrl(item: TrabajoAdmin): string {
-    const cover = item.fotos.find((f) => f.esPortada) ?? item.fotos[0];
+    const fotos = Array.isArray(item.fotos) ? item.fotos : [];
+    const cover = fotos.find((f) => f.esPortada) ?? fotos[0];
     return cover ? cloudinaryThumbUrl(cover.url, 560, 420) : '';
   }
 

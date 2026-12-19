@@ -3,11 +3,16 @@ import {
   ChangeDetectionStrategy,
   DestroyRef,
   OnInit,
+  computed,
   inject,
   input,
   output,
 } from '@angular/core';
 import { A11yModule } from '@angular/cdk/a11y';
+import {
+  acquireBodyScrollLock,
+  releaseBodyScrollLock,
+} from '../../core/utils/body-scroll-lock';
 
 @Component({
   selector: 'app-modal-shell',
@@ -49,25 +54,22 @@ export class AppModalShellComponent implements OnInit {
 
   closed = output<void>();
 
-  panelClass(): string {
-    return [
+  readonly panelClass = computed(() =>
+    [
       'fade-up relative w-full bg-surface shadow-2xl border border-border-subtle overflow-hidden flex flex-col max-h-[94dvh]',
       this.maxWidthClass(),
       this.roundedClass(),
       this.extraPanelClass(),
     ]
       .filter(Boolean)
-      .join(' ');
-  }
+      .join(' ')
+  );
 
   ngOnInit(): void {
-    if (typeof document !== 'undefined') {
-      const prevOverflow = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-      this.destroyRef.onDestroy(() => {
-        document.body.style.overflow = prevOverflow;
-      });
-    }
+    acquireBodyScrollLock();
+    this.destroyRef.onDestroy(() => {
+      releaseBodyScrollLock();
+    });
   }
 
   onBackdropClick(): void {

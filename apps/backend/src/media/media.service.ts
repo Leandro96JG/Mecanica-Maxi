@@ -18,6 +18,9 @@ const CLOUDINARY_PLACEHOLDERS = new Set([
   'tu_api_secret',
 ]);
 
+const CLOUDINARY_UPLOAD_TIMEOUT_MS = 25_000;
+const CLOUDINARY_DESTROY_TIMEOUT_MS = 10_000;
+
 @Injectable()
 export class MediaService {
   private readonly logger = new Logger(MediaService.name);
@@ -89,9 +92,19 @@ export class MediaService {
 
     return new Promise((resolve, reject) => {
       let settled = false;
+      let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+
+      const clearTimer = () => {
+        if (timeoutHandle !== undefined) {
+          clearTimeout(timeoutHandle);
+          timeoutHandle = undefined;
+        }
+      };
+
       const fail = (err: unknown) => {
         if (settled) return;
         settled = true;
+        clearTimer();
         const errObj = err as { message?: string; http_code?: number; name?: string } | null;
         const httpCode = errObj?.http_code;
         const detail =
@@ -128,7 +141,9 @@ export class MediaService {
         (error, result: UploadApiResponse | undefined) => {
           if (error) return fail(error);
           if (!result) return fail(new Error('Respuesta vacía de Cloudinary'));
+          if (settled) return;
           settled = true;
+          clearTimer();
           resolve({
             url: result.secure_url,
             publicId: result.public_id,
@@ -136,6 +151,13 @@ export class MediaService {
           });
         },
       );
+
+      timeoutHandle = setTimeout(() => {
+        if (typeof uploadStream.destroy === 'function') {
+          uploadStream.destroy();
+        }
+        fail(new Error('Tiempo de espera agotado al subir la imagen a Cloudinary'));
+      }, CLOUDINARY_UPLOAD_TIMEOUT_MS);
 
       uploadStream.on('error', fail);
       uploadStream.end(buffer);
@@ -161,10 +183,25 @@ export class MediaService {
     if (!this.isCloudinaryConfigured || !publicId || publicId.includes('/mock_')) {
       return;
     }
+    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
     try {
-      await cloudinary.uploader.destroy(publicId);
+      const destroyPromise = Promise.resolve(cloudinary.uploader.destroy(publicId));
+      destroyPromise.catch(() => undefined);
+
+      await Promise.race([
+        destroyPromise,
+        new Promise<never>((_resolve, reject) => {
+          timeoutHandle = setTimeout(() => {
+            reject(new Error(`Timeout eliminando ${publicId} en Cloudinary`));
+          }, CLOUDINARY_DESTROY_TIMEOUT_MS);
+        }),
+      ]);
     } catch (err) {
       this.logger.warn(`No se pudo eliminar ${publicId} en Cloudinary: ${String(err)}`);
+    } finally {
+      if (timeoutHandle !== undefined) {
+        clearTimeout(timeoutHandle);
+      }
     }
   }
 

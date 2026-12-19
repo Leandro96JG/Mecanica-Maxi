@@ -8,6 +8,7 @@ import {
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
@@ -207,8 +208,8 @@ interface PendingNewPhoto {
               <span class="text-[11px] text-muted">Máx. {{ maxFotos }} · 1 portada</span>
             </div>
 
-            <!-- Fotos existentes (modo edición) -->
-            @if (isEdit() && existingFotos().length > 0) {
+            <!-- Fotos existentes (modo edición o ya subidas tras reintento) -->
+            @if (existingFotos().length > 0) {
               <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 @for (foto of existingFotos(); track foto.id) {
                   <div class="rounded-2xl bg-surface border overflow-hidden" [class]="foto.esPortada ? 'border-volt ring-1 ring-volt/40' : 'border-border-subtle'">
@@ -424,6 +425,9 @@ export class TrabajoFormModalComponent implements OnDestroy {
   context = input.required<TrabajoFormContext>();
   close = output<void>();
   saved = output<void>();
+  partialSaved = output<number>();
+
+  private createdTrabajoId: string | null = null;
 
   readonly categorias = CATEGORIA_TRABAJO_OPTIONS;
   readonly etapas = ETAPA_FOTO_OPTIONS;
@@ -466,64 +470,67 @@ export class TrabajoFormModalComponent implements OnDestroy {
   constructor() {
     effect(() => {
       const ctx = this.context();
-      this.clearPendingPreviews();
-      this.errorMessage.set('');
+      untracked(() => {
+        this.createdTrabajoId = null;
+        this.clearPendingPreviews();
+        this.errorMessage.set('');
 
-      if (ctx.mode === 'edit' && ctx.trabajo) {
-        const t = ctx.trabajo;
-        this.titulo.set(t.titulo);
-        this.vehiculo.set(t.vehiculo ?? '');
-        this.categoria.set(t.categoria);
-        this.descripcion.set(t.descripcion ?? '');
-        this.publicado.set(t.publicado);
-        this.destacado.set(t.destacado);
-        this.existingFotos.set(t.fotos.map((f) => ({ ...f })));
-        this.orderEvidencias.set([]);
-      } else if (ctx.fromOrder) {
-        const ord = ctx.fromOrder;
-        const vehiculoTxt = [ord.vehiculo?.marca, ord.vehiculo?.modelo, ord.vehiculo?.anio || '']
-          .filter(Boolean)
-          .join(' ')
-          .trim();
-        const motivosTitulos = (ord.motivos ?? [])
-          .map((m) => m.titulo)
-          .filter(Boolean)
-          .slice(0, 2)
-          .join(' + ');
+        if (ctx.mode === 'edit' && ctx.trabajo) {
+          const t = ctx.trabajo;
+          this.titulo.set(t.titulo);
+          this.vehiculo.set(t.vehiculo ?? '');
+          this.categoria.set(t.categoria);
+          this.descripcion.set(t.descripcion ?? '');
+          this.publicado.set(t.publicado);
+          this.destacado.set(t.destacado);
+          this.existingFotos.set((t.fotos ?? []).map((f) => ({ ...f })));
+          this.orderEvidencias.set([]);
+        } else if (ctx.fromOrder) {
+          const ord = ctx.fromOrder;
+          const vehiculoTxt = [ord.vehiculo?.marca, ord.vehiculo?.modelo, ord.vehiculo?.anio || '']
+            .filter(Boolean)
+            .join(' ')
+            .trim();
+          const motivosTitulos = (ord.motivos ?? [])
+            .map((m) => m.titulo)
+            .filter(Boolean)
+            .slice(0, 2)
+            .join(' + ');
 
-        this.titulo.set(motivosTitulos || `Trabajo en ${vehiculoTxt || 'vehículo'}`);
-        this.vehiculo.set(vehiculoTxt);
-        this.categoria.set('MECANICA_GENERAL');
-        this.descripcion.set('');
-        this.publicado.set(true);
-        this.destacado.set(false);
-        this.existingFotos.set([]);
+          this.titulo.set(motivosTitulos || `Trabajo en ${vehiculoTxt || 'vehículo'}`);
+          this.vehiculo.set(vehiculoTxt);
+          this.categoria.set('MECANICA_GENERAL');
+          this.descripcion.set('');
+          this.publicado.set(true);
+          this.destacado.set(false);
+          this.existingFotos.set([]);
 
-        const evs = (ord.evidencias ?? []).slice(0, MAX_FOTOS_POR_TRABAJO);
-        const preferredCoverIdx = Math.max(
-          0,
-          evs.findIndex((e) => e.tipo === 'ENTREGA')
-        );
-        this.orderEvidencias.set(
-          evs.map((e, i) => ({
-            evidenciaFotoId: e.id,
-            url: e.url,
-            descripcion: e.descripcion,
-            selected: true,
-            etiqueta: mapEvidenciaTipoToEtapa(e.tipo),
-            esPortada: i === preferredCoverIdx,
-          }))
-        );
-      } else {
-        this.titulo.set('');
-        this.vehiculo.set('');
-        this.categoria.set('MECANICA_GENERAL');
-        this.descripcion.set('');
-        this.publicado.set(true);
-        this.destacado.set(false);
-        this.existingFotos.set([]);
-        this.orderEvidencias.set([]);
-      }
+          const evs = (ord.evidencias ?? []).slice(0, MAX_FOTOS_POR_TRABAJO);
+          const preferredCoverIdx = Math.max(
+            0,
+            evs.findIndex((e) => e.tipo === 'ENTREGA')
+          );
+          this.orderEvidencias.set(
+            evs.map((e, i) => ({
+              evidenciaFotoId: e.id,
+              url: e.url,
+              descripcion: e.descripcion,
+              selected: true,
+              etiqueta: mapEvidenciaTipoToEtapa(e.tipo),
+              esPortada: i === preferredCoverIdx,
+            }))
+          );
+        } else {
+          this.titulo.set('');
+          this.vehiculo.set('');
+          this.categoria.set('MECANICA_GENERAL');
+          this.descripcion.set('');
+          this.publicado.set(true);
+          this.destacado.set(false);
+          this.existingFotos.set([]);
+          this.orderEvidencias.set([]);
+        }
+      });
     });
   }
 
@@ -642,7 +649,7 @@ export class TrabajoFormModalComponent implements OnDestroy {
   }
 
   async removeExistingPhoto(foto: TrabajoFotoAdmin): Promise<void> {
-    const trabajoId = this.context().trabajo?.id;
+    const trabajoId = this.context().trabajo?.id ?? this.createdTrabajoId;
     if (!trabajoId) return;
     this.deletingFotoId.set(foto.id);
     this.errorMessage.set('');
@@ -658,6 +665,8 @@ export class TrabajoFormModalComponent implements OnDestroy {
   }
 
   async submit(): Promise<void> {
+    if (this.isSaving() || this.isCompressing()) return;
+
     this.errorMessage.set('');
     const title = this.titulo().trim();
     if (title.length < 3) {
@@ -673,9 +682,13 @@ export class TrabajoFormModalComponent implements OnDestroy {
     this.isSaving.set(true);
     try {
       let trabajoId: string;
+      const existingId =
+        this.isEdit() && this.context().trabajo
+          ? this.context().trabajo!.id
+          : this.createdTrabajoId;
 
-      if (this.isEdit() && this.context().trabajo) {
-        trabajoId = this.context().trabajo!.id;
+      if (existingId) {
+        trabajoId = existingId;
         this.saveStatus.set('Guardando...');
         await firstValueFrom(
           this.trabajosService.updateTrabajo(trabajoId, {
@@ -716,30 +729,46 @@ export class TrabajoFormModalComponent implements OnDestroy {
           })
         );
         trabajoId = created.id;
+        this.createdTrabajoId = created.id;
+        if ((created.fotos ?? []).length > 0) {
+          this.existingFotos.set(created.fotos.map((f) => ({ ...f })));
+          this.orderEvidencias.set([]);
+        }
       }
 
       const pending = this.pendingPhotos();
       if (pending.length > 0) {
-        let failedCount = 0;
+        const uploadedFotos: TrabajoFotoAdmin[] = [];
+        const failedPhotos: PendingNewPhoto[] = [];
+
         for (let i = 0; i < pending.length; i++) {
+          const photo = pending[i];
           this.saveStatus.set(`Subiendo foto ${i + 1}/${pending.length}...`);
           try {
-            await firstValueFrom(
-              this.trabajosService.uploadTrabajoFoto(trabajoId, pending[i].blob, {
-                filename: pending[i].filename,
-                etiqueta: pending[i].etiqueta,
-                esPortada: pending[i].esPortada,
+            const uploaded = await firstValueFrom(
+              this.trabajosService.uploadTrabajoFoto(trabajoId, photo.blob, {
+                filename: photo.filename,
+                etiqueta: photo.etiqueta,
+                esPortada: photo.esPortada,
               })
             );
+            URL.revokeObjectURL(photo.previewUrl);
+            uploadedFotos.push(uploaded);
           } catch {
-            failedCount++;
+            failedPhotos.push(photo);
           }
         }
-        if (failedCount > 0) {
+
+        if (uploadedFotos.length > 0) {
+          this.existingFotos.update((prev) => [...prev, ...uploadedFotos]);
+        }
+        this.pendingPhotos.set(failedPhotos);
+
+        if (failedPhotos.length > 0) {
           this.errorMessage.set(
-            `El trabajo se guardó, pero ${failedCount} foto(s) no se pudieron subir. Podés reintentar editándolo.`
+            `El trabajo se guardó, pero ${failedPhotos.length} foto(s) no se pudieron subir. Podés reintentar guardar o cerrar este formulario.`
           );
-          this.saved.emit();
+          this.partialSaved.emit(failedPhotos.length);
           return;
         }
       }
@@ -782,7 +811,9 @@ export class TrabajoFormModalComponent implements OnDestroy {
   }
 
   private clearPendingPreviews(): void {
-    for (const p of this.pendingPhotos()) {
+    const current = untracked(() => this.pendingPhotos());
+    if (current.length === 0) return;
+    for (const p of current) {
       URL.revokeObjectURL(p.previewUrl);
     }
     this.pendingPhotos.set([]);

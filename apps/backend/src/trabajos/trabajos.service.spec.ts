@@ -24,6 +24,7 @@ describe('TrabajosService', () => {
     },
     trabajoFoto: {
       findFirst: jest.fn(),
+      count: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
       updateMany: jest.fn(),
@@ -229,6 +230,52 @@ describe('TrabajosService', () => {
     });
   });
 
+  describe('findAdmin (paginación acotada)', () => {
+    it('aplica take=100 por defecto y respeta limit acotado a 200', async () => {
+      prismaMock.trabajoRealizado.findMany.mockResolvedValue([]);
+
+      await service.findAdmin({});
+      expect(prismaMock.trabajoRealizado.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          take: 100,
+        }),
+      );
+
+      await service.findAdmin({ limit: 25 });
+      expect(prismaMock.trabajoRealizado.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          take: 25,
+        }),
+      );
+
+      await service.findAdmin({ limit: 500 });
+      expect(prismaMock.trabajoRealizado.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          take: 200,
+        }),
+      );
+    });
+  });
+
+  describe('update', () => {
+    it('rechaza fotos con IDs duplicados con BadRequestException', async () => {
+      prismaMock.trabajoRealizado.findUnique.mockResolvedValue({
+        id: 't-1',
+        fotos: [{ id: 'f-1' }, { id: 'f-2' }],
+      });
+
+      await expect(
+        service.update('t-1', {
+          fotos: [
+            { id: 'f-1', ordenVisual: 0 },
+            { id: 'f-1', ordenVisual: 1 },
+          ],
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    });
+  });
+
   describe('uploadPhoto', () => {
     const fakeFile = {
       buffer: Buffer.from('fake-webp'),
@@ -252,6 +299,7 @@ describe('TrabajosService', () => {
         id: 't-1',
         _count: { fotos: 0 },
       });
+      prismaMock.trabajoFoto.count.mockResolvedValue(0);
       mediaServiceMock.uploadImageBuffer.mockResolvedValue({
         url: 'https://cdn/nueva.webp',
         publicId: 'mecanica-gordillo/trabajos/t-1/nueva',
@@ -268,6 +316,9 @@ describe('TrabajosService', () => {
         'mecanica-gordillo/trabajos/t-1',
         'image/webp',
       );
+      expect(prismaMock.trabajoFoto.count).toHaveBeenCalledWith({
+        where: { trabajoId: 't-1' },
+      });
       expect(prismaMock.trabajoFoto.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
@@ -279,6 +330,30 @@ describe('TrabajosService', () => {
             ordenVisual: 0,
           }),
         }),
+      );
+    });
+
+    it('re-verifica el límite dentro de $transaction y limpia el asset huérfano en Cloudinary ante concurrencia', async () => {
+      prismaMock.trabajoRealizado.findUnique.mockResolvedValue({
+        id: 't-1',
+        _count: { fotos: MAX_FOTOS_POR_TRABAJO - 1 },
+      });
+      mediaServiceMock.uploadImageBuffer.mockResolvedValue({
+        url: 'https://cdn/huerfana.webp',
+        publicId: 'mecanica-gordillo/trabajos/t-1/huerfana',
+        bytes: 12000,
+      });
+      // Otro upload concurrente ya completó la foto #6 antes de abrir esta transacción
+      prismaMock.trabajoFoto.count.mockResolvedValue(MAX_FOTOS_POR_TRABAJO);
+      mediaServiceMock.destroyAsset.mockResolvedValue(undefined);
+
+      await expect(service.uploadPhoto('t-1', fakeFile)).rejects.toThrow(
+        BadRequestException,
+      );
+
+      expect(prismaMock.trabajoFoto.create).not.toHaveBeenCalled();
+      expect(mediaServiceMock.destroyAsset).toHaveBeenCalledWith(
+        'mecanica-gordillo/trabajos/t-1/huerfana',
       );
     });
   });

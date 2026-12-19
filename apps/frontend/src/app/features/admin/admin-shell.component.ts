@@ -371,6 +371,7 @@ import { AdminWorkspaceService } from './admin-workspace.service';
             [context]="ctx"
             (close)="ws.closeTrabajoForm()"
             (saved)="onTrabajoSaved()"
+            (partialSaved)="onTrabajoPartialSaved($event)"
           />
         }
       }
@@ -411,7 +412,10 @@ export class AdminShellComponent implements OnInit {
       }
     }, 45000);
 
-    this.destroyRef.onDestroy(() => clearInterval(intervalId));
+    this.destroyRef.onDestroy(() => {
+      clearInterval(intervalId);
+      this.ws.resetOverlayState();
+    });
   }
 
   toggleActivityPanel(): void {
@@ -476,5 +480,12 @@ export class AdminShellComponent implements OnInit {
     this.ws.closeTrabajoForm();
     this.ws.notifyTrabajosChanged();
     this.ws.showToast('Trabajo guardado en la galería');
+  }
+
+  onTrabajoPartialSaved(failedCount: number): void {
+    this.ws.notifyTrabajosChanged();
+    this.ws.showToast(
+      `Trabajo guardado, pero ${failedCount} foto(s) no se pudieron subir`
+    );
   }
 }

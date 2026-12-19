@@ -19,6 +19,10 @@ import {
   etapaFotoLabel,
 } from '../../core/models/trabajo.models';
 import { whatsappLink } from '../../core/config/taller.config';
+import {
+  acquireBodyScrollLock,
+  releaseBodyScrollLock,
+} from '../../core/utils/body-scroll-lock';
 
 @Component({
   selector: 'app-trabajo-lightbox-modal',
@@ -192,7 +196,7 @@ export class TrabajoLightboxModalComponent implements OnInit, OnDestroy {
   readonly copied = signal(false);
 
   private copyTimer: ReturnType<typeof setTimeout> | null = null;
-  private previousOverflow = '';
+  private scrollLocked = false;
 
   readonly activePhoto = computed(() => {
     const fotos = this.trabajo().fotos;
@@ -220,12 +224,15 @@ export class TrabajoLightboxModalComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    acquireBodyScrollLock();
+    this.scrollLocked = true;
   }
 
   ngOnDestroy(): void {
-    document.body.style.overflow = this.previousOverflow;
+    if (this.scrollLocked) {
+      releaseBodyScrollLock();
+      this.scrollLocked = false;
+    }
     if (this.copyTimer) clearTimeout(this.copyTimer);
   }
 

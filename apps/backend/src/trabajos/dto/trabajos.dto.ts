@@ -14,15 +14,23 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { Transform, Type } from 'class-transformer';
+import { Transform, TransformFnParams, Type } from 'class-transformer';
 import { CategoriaTrabajo, EtapaFotoTrabajo } from '@prisma/client';
 
-const parseOptionalBoolean = ({ value }: { value: unknown }): boolean | undefined => {
-  if (value === undefined || value === null || value === '') return undefined;
-  if (typeof value === 'boolean') return value;
-  if (value === 'true' || value === '1') return true;
-  if (value === 'false' || value === '0') return false;
-  return value as boolean;
+const parseOptionalBoolean = ({
+  obj,
+  key,
+  value,
+}: TransformFnParams): boolean | undefined => {
+  const source =
+    obj && typeof obj === 'object' && Object.prototype.hasOwnProperty.call(obj, key)
+      ? (obj as Record<string, unknown>)[key]
+      : value;
+  if (source === undefined || source === null || source === '') return undefined;
+  if (typeof source === 'boolean') return source;
+  if (source === 'true' || source === '1') return true;
+  if (source === 'false' || source === '0') return false;
+  return source as boolean;
 };
 
 export class TrabajoEvidenciaInputDto {
@@ -127,6 +135,7 @@ export class UpdateTrabajoDto {
 
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(6)
   @ValidateNested({ each: true })
   @Type(() => UpdateTrabajoFotoItemDto)
   fotos?: UpdateTrabajoFotoItemDto[];
@@ -169,6 +178,13 @@ export class ListTrabajosAdminQueryDto {
   @IsString()
   @MaxLength(80)
   q?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  limit?: number;
 }
 
 export class UploadTrabajoFotoQueryDto {

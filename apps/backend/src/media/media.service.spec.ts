@@ -14,6 +14,7 @@ describe('MediaService', () => {
   const prismaMock = {} as unknown as PrismaService;
 
   afterEach(() => {
+    jest.useRealTimers();
     jest.restoreAllMocks();
   });
 
@@ -128,5 +129,65 @@ describe('MediaService', () => {
       BadRequestException,
     );
     await expect(service.uploadSignatureImage('#202612130001', '   ')).rejects.toThrow(BadRequestException);
+  });
+
+  it('debe cortar upload_stream tras 25s de timeout, destruir el stream y rechazar con BadGatewayException', async () => {
+    jest.useFakeTimers();
+    const destroyMock = jest.fn();
+
+    jest.spyOn(cloudinary.uploader, 'upload_stream').mockImplementation((() => {
+      const stream = new EventEmitter() as EventEmitter & {
+        end: (buf: Buffer) => void;
+        destroy: () => void;
+      };
+      stream.end = () => {
+        // Simula socket colgado que nunca dispara callback ni error
+      };
+      stream.destroy = destroyMock;
+      return stream as never;
+    }) as never);
+
+    const service = new MediaService(
+      createConfigService({
+        CLOUDINARY_CLOUD_NAME: 'real-cloud',
+        CLOUDINARY_API_KEY: '9988776655',
+        CLOUDINARY_API_SECRET: 'secret-real',
+      }),
+      prismaMock,
+    );
+
+    const promise = service.uploadImageBuffer(Buffer.from('fake'), 'mecanica-gordillo/trabajos/t-1');
+    const assertion = expect(promise).rejects.toThrow(BadGatewayException);
+
+    await jest.advanceTimersByTimeAsync(25_000);
+    await assertion;
+    expect(destroyMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('debe resolver destroyAsset sin colgar cuando Cloudinary tarda más de 10s', async () => {
+    jest.useFakeTimers();
+
+    jest.spyOn(cloudinary.uploader, 'destroy').mockImplementation(
+      (() => new Promise(() => undefined)) as never,
+    );
+
+    const service = new MediaService(
+      createConfigService({
+        CLOUDINARY_CLOUD_NAME: 'real-cloud',
+        CLOUDINARY_API_KEY: '9988776655',
+        CLOUDINARY_API_SECRET: 'secret-real',
+      }),
+      prismaMock,
+    );
+
+    const warnSpy = jest.spyOn(
+      (service as unknown as { logger: { warn: (m: string) => void } }).logger,
+      'warn',
+    );
+
+    const promise = service.destroyAsset('mecanica-gordillo/trabajos/t-1/stalled');
+    await jest.advanceTimersByTimeAsync(10_000);
+    await expect(promise).resolves.toBeUndefined();
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('mecanica-gordillo/trabajos/t-1/stalled'));
   });
 });

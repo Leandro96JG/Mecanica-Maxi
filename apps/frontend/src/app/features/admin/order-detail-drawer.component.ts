@@ -7,6 +7,7 @@ import {
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -364,6 +365,7 @@ export class OrderDetailDrawerComponent {
   }
 
   publishToGallery(ord: OrderCard): void {
+    this.close.emit();
     this.ws.openCreateTrabajo(ord);
   }
 
@@ -396,7 +398,9 @@ export class OrderDetailDrawerComponent {
     effect(() => {
       const id = this.orderId();
       if (id) {
-        void this.loadDetail(id);
+        untracked(() => {
+          void this.loadDetail(id);
+        });
       }
     });
   }
